@@ -29,6 +29,23 @@ const productSearch = document.getElementById("productSearch");
 const btnClearSearch = document.getElementById("btnClearSearch");
 const searchCount = document.getElementById("searchCount");
 const noResults = document.getElementById("noResults");
+const btnMenu = document.getElementById("btnMenu");
+const menuBadge = document.getElementById("menuBadge");
+const menuOverlay = document.getElementById("menuOverlay");
+const sideMenu = document.getElementById("sideMenu");
+const btnCloseMenu = document.getElementById("btnCloseMenu");
+const menuTitle = document.getElementById("menuTitle");
+const menuListView = document.getElementById("menuListView");
+const menuDetailView = document.getElementById("menuDetailView");
+const btnBackToList = document.getElementById("btnBackToList");
+const orderList = document.getElementById("orderList");
+const orderDetail = document.getElementById("orderDetail");
+const statToday = document.getElementById("statToday");
+const statAll = document.getElementById("statAll");
+const statRevenue = document.getElementById("statRevenue");
+const btnExportOrders = document.getElementById("btnExportOrders");
+const btnClearOrders = document.getElementById("btnClearOrders");
+const btnSaveOrder = document.getElementById("btnSaveOrder");
 const camLabel = document.getElementById("camLabel");
 const scanHint = document.getElementById("scanHint");
 const toastHost = document.getElementById("toastHost");
@@ -91,8 +108,8 @@ btnWhatsapp.onclick = async () => {
  * Build a jsPDF document from the current receipt text.
  * Returns the jsPDF instance so callers can choose what to do with it.
  */
-function buildPDFDoc() {
-  const text = buildReceiptText();
+function buildPDFDoc(order) {
+  const text = buildReceiptText(order);
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "pt", format: "a4" });
 
@@ -107,40 +124,31 @@ function buildPDFDoc() {
   return doc;
 }
 
-function pdfFileName() {
-  return `Colline_Rechnung_${new Date().toISOString().slice(0, 10)}.pdf`;
+function pdfFileName(order) {
+  const ts = order ? order.ts : Date.now();
+  const no = order ? order.no : (recipt.value.trim() || "ohne-nr");
+  return `Colline_Rechnung_${no}_${new Date(ts).toISOString().slice(0, 10)}.pdf`;
 }
 
-/* ── Save PDF (download) ── */
-btnSavePDF.onclick = () => {
-  const doc = buildPDFDoc();
-  const pdfBlob = doc.output("blob");
-  const url = URL.createObjectURL(pdfBlob);
-
-  // Use an <a> link with download attribute.
-  // On iOS Safari this opens the PDF in-browser where the user can share/save.
+/** Download anstoßen. Auf iOS öffnet Safari das PDF statt es direkt zu speichern. */
+function downloadPDF(doc, fileName) {
+  const url = URL.createObjectURL(doc.output("blob"));
   const a = document.createElement("a");
   a.href = url;
-  a.download = pdfFileName();
+  a.download = fileName;
   a.style.display = "none";
   document.body.appendChild(a);
   a.click();
 
-  // Clean up after a short delay
   setTimeout(() => {
-    document.body.removeChild(a);
+    if (a.parentNode) document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }, 500);
+}
 
-  toast("PDF gespeichert");
-  commitReceiptNumber();
-};
-
-/* ── Print PDF ── */
-btnPrintPDF.onclick = () => {
-  const doc = buildPDFDoc();
+/** Druckdialog über ein verstecktes Iframe. */
+function printPDF(doc) {
   const url = URL.createObjectURL(doc.output("blob"));
-
   const iframe = document.createElement("iframe");
   iframe.style.display = "none";
   iframe.src = url;
@@ -155,8 +163,87 @@ btnPrintPDF.onclick = () => {
       URL.revokeObjectURL(url);
     }, 60000);
   };
+}
 
+btnSavePDF.onclick = () => {
+  downloadPDF(buildPDFDoc(), pdfFileName());
+  toast("PDF gespeichert");
   commitReceiptNumber();
+};
+
+btnPrintPDF.onclick = () => {
+  printPDF(buildPDFDoc());
+  commitReceiptNumber();
+};
+
+btnSaveOrder.onclick = () => { saveOrder(); };
+
+/* ── Export und Massenlöschung ── */
+function csvCell(value) {
+  const s = String(value ?? "");
+  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function exportOrdersCSV() {
+  const orders = readOrders();
+  if (orders.length === 0) return;
+
+  // Semikolon und Komma-Dezimaltrenner: so öffnet Excel auf deutschen Systemen sauber
+  const rows = [[
+    "Datum", "Zeit", "Rechnungsnummer", "Kunde", "Produkte",
+    "Zwischensumme", "Abzug", "Summe", "Bar gegeben", "Rückgeld", "Positionen"
+  ]];
+
+  const num = v => (Number(v) || 0).toFixed(2).replace(".", ",");
+
+  [...orders].sort((a, b) => a.ts - b.ts).forEach(o => {
+    const d = new Date(o.ts);
+    const positions = (o.lines || [])
+      .map(l => `${l.qty}x ${[l.name, l.variant, l.size].filter(Boolean).join(" ")}`)
+      .join(" | ");
+
+    rows.push([
+      d.toLocaleDateString("de-AT"),
+      d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }),
+      o.no, (o.customer && o.customer.name) || "", o.items,
+      num(o.subtotal), num(o.discountAmount), num(o.total),
+      num(o.given), num(o.change), positions
+    ]);
+  });
+
+  const csv = rows.map(r => r.map(csvCell).join(";")).join("\r\n");
+  // BOM, damit Excel die Umlaute richtig liest
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Colline_Belege_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+
+  setTimeout(() => {
+    if (a.parentNode) document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 500);
+
+  toast("CSV exportiert");
+}
+
+btnExportOrders.onclick = exportOrdersCSV;
+
+btnClearOrders.onclick = () => {
+  const orders = readOrders();
+  if (orders.length === 0) return;
+  if (!confirm(
+    `${orders.length} gespeicherte Belege endgültig löschen?\n\n` +
+    `Das lässt sich nicht rückgängig machen. Exportiere vorher die CSV, wenn du die Daten behalten willst.`
+  )) return;
+  storeRemove(STORE.orders);
+  renderOrders();
+  showOrderList();
+  toast("Alle Belege gelöscht", "warn");
 };
 
 btnFreeItem.onclick = () => {
@@ -275,7 +362,8 @@ givenInput.addEventListener('input', updateChange);
 
 const STORE = {
     sale: "colline.sale.v1",
-    seq: "colline.receiptSeq.v1"
+    seq: "colline.receiptSeq.v1",
+    orders: "colline.orders.v1"
 };
 
 function storeGet(key) {
@@ -406,6 +494,309 @@ function ensureReceiptNumber() {
 function commitReceiptNumber() {
     const n = parseInt(recipt.value, 10);
     if (!isNaN(n)) storeSet(STORE.seq, String(n));
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Archiv gespeicherter Bestellungen
+   ══════════════════════════════════════════════════════════════════ */
+
+function dayKey(ts) {
+    const d = new Date(ts);
+    const pad = x => String(x).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function stampFrom(ts) {
+    const d = new Date(ts);
+    const pad = x => String(x).padStart(2, "0");
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} – ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function readOrders() {
+    const raw = storeGet(STORE.orders);
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeOrders(orders) {
+    return storeSet(STORE.orders, JSON.stringify(orders));
+}
+
+/** Speichert den aktuellen Verkauf. Gleiche Rechnungsnummer am selben Tag wird ersetzt. */
+function saveOrder() {
+    if (Object.keys(cart).length === 0) {
+        toast("Warenkorb ist leer", "warn");
+        return null;
+    }
+
+    const order = snapshotOrder();
+    const orders = readOrders();
+    const idx = orders.findIndex(o => o.no === order.no && o.day === order.day && order.no !== "—");
+
+    let replaced = false;
+    if (idx >= 0) {
+        order.key = orders[idx].key;
+        orders[idx] = order;
+        replaced = true;
+    } else {
+        orders.push(order);
+    }
+
+    if (!writeOrders(orders)) {
+        toast("Speichern fehlgeschlagen – Speicher voll oder gesperrt", "error");
+        return null;
+    }
+
+    commitReceiptNumber();
+    renderOrders();
+    toast(replaced ? `Beleg ${order.no} aktualisiert` : `Beleg ${order.no} gespeichert`);
+    showStorageNotice();
+    return order;
+}
+
+function deleteOrder(key) {
+    const orders = readOrders().filter(o => o.key !== key);
+    writeOrders(orders);
+    renderOrders();
+    showOrderList();
+    toast("Beleg gelöscht", "warn");
+}
+
+/** Einmaliger, deutlicher Hinweis nach dem ersten Speichern einer Sitzung. */
+let storageNoticeShown = false;
+function showStorageNotice() {
+    if (storageNoticeShown) return;
+    storageNoticeShown = true;
+    setTimeout(() => {
+        toast("Gespeichert nur in diesem Browser – kein Backup", "warn");
+    }, 2400);
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Seitenmenü
+   ══════════════════════════════════════════════════════════════════ */
+
+function openMenu() {
+    renderOrders();
+    showOrderList();
+    sideMenu.classList.add("open");
+    menuOverlay.classList.remove("hidden");
+    sideMenu.setAttribute("aria-hidden", "false");
+    btnMenu.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden";
+}
+
+function closeMenu() {
+    sideMenu.classList.remove("open");
+    menuOverlay.classList.add("hidden");
+    sideMenu.setAttribute("aria-hidden", "true");
+    btnMenu.setAttribute("aria-expanded", "false");
+    document.body.style.overflow = "";
+}
+
+function showOrderList() {
+    menuListView.classList.remove("hidden");
+    menuDetailView.classList.add("hidden");
+    menuTitle.textContent = "Gespeicherte Belege";
+}
+
+function showOrderDetail(order) {
+    renderOrderDetail(order);
+    menuListView.classList.add("hidden");
+    menuDetailView.classList.remove("hidden");
+    menuTitle.textContent = `Beleg ${order.no}`;
+    menuDetailView.scrollTop = 0;
+}
+
+btnMenu.onclick = () => (sideMenu.classList.contains("open") ? closeMenu() : openMenu());
+btnCloseMenu.onclick = closeMenu;
+menuOverlay.onclick = closeMenu;
+btnBackToList.onclick = showOrderList;
+
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && sideMenu.classList.contains("open")) closeMenu();
+});
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Belegliste und Detailansicht
+   ══════════════════════════════════════════════════════════════════ */
+
+function renderOrders() {
+    const orders = readOrders();
+    const today = dayKey(Date.now());
+    const todays = orders.filter(o => o.day === today);
+
+    statToday.textContent = todays.length;
+    statAll.textContent = orders.length;
+    statRevenue.textContent = euro(todays.reduce((s, o) => s + (Number(o.total) || 0), 0));
+
+    menuBadge.textContent = orders.length;
+    menuBadge.classList.toggle("hidden", orders.length === 0);
+
+    btnExportOrders.disabled = orders.length === 0;
+    btnClearOrders.disabled = orders.length === 0;
+
+    orderList.innerHTML = "";
+
+    if (orders.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "order-empty";
+        empty.textContent = "Noch keine Bestellung gespeichert.";
+        orderList.appendChild(empty);
+        return;
+    }
+
+    // Nach Tag gruppieren, neueste zuerst
+    const byDay = {};
+    orders.forEach(o => (byDay[o.day] = byDay[o.day] || []).push(o));
+
+    Object.keys(byDay).sort().reverse().forEach(day => {
+        const heading = document.createElement("div");
+        heading.className = "order-day";
+        heading.textContent =
+            day === today
+                ? "Heute"
+                : new Date(byDay[day][0].ts).toLocaleDateString("de-AT", {
+                      weekday: "short", day: "2-digit", month: "2-digit", year: "numeric"
+                  });
+        orderList.appendChild(heading);
+
+        byDay[day].sort((a, b) => b.ts - a.ts).forEach(o => {
+            const row = document.createElement("button");
+            row.className = "order-row";
+            row.type = "button";
+
+            const left = document.createElement("div");
+            const no = document.createElement("div");
+            no.className = "order-row-no";
+            no.textContent = `Nr. ${o.no}`;
+
+            const meta = document.createElement("div");
+            meta.className = "order-row-meta";
+            const time = new Date(o.ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+            meta.textContent = [time, `${o.items} Produkte`, o.customer && o.customer.name]
+                .filter(Boolean).join(" · ");
+
+            left.appendChild(no);
+            left.appendChild(meta);
+
+            const total = document.createElement("div");
+            total.className = "order-row-total";
+            total.textContent = euro(Number(o.total) || 0);
+
+            row.appendChild(left);
+            row.appendChild(total);
+            row.onclick = () => showOrderDetail(o);
+            orderList.appendChild(row);
+        });
+    });
+}
+
+function renderOrderDetail(order) {
+    orderDetail.innerHTML = "";
+
+    const el = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+    };
+
+    // Kopf
+    const head = el("div", "detail-head");
+    head.appendChild(el("div", "detail-no", `Beleg ${order.no}`));
+    head.appendChild(el("div", "detail-when", stampFrom(order.ts)));
+    const c = order.customer || {};
+    const who = [c.name, c.number, c.address].filter(Boolean).join(" · ");
+    if (who) head.appendChild(el("div", "detail-customer", who));
+    if (c.info) head.appendChild(el("div", "detail-customer", `„${c.info}"`));
+    orderDetail.appendChild(head);
+
+    // Positionen
+    const addLine = (l, isDiscount) => {
+        const row = el("div", "detail-line" + (isDiscount ? " detail-line--discount" : ""));
+        row.appendChild(el("div", "detail-line-qty", `${isDiscount ? "−" : ""}${l.qty}×`));
+
+        const name = el("div", "detail-line-name");
+        name.appendChild(document.createTextNode(l.name));
+        const sub = [l.variant, l.size].filter(Boolean).join(" · ");
+        if (sub) name.appendChild(el("span", "detail-line-sub", `${sub} · à ${euro(l.price)}`));
+        else name.appendChild(el("span", "detail-line-sub", `à ${euro(l.price)}`));
+        row.appendChild(name);
+
+        row.appendChild(el("div", "detail-line-sum",
+            (isDiscount ? "−" : "") + euro(l.price * l.qty)));
+        orderDetail.appendChild(row);
+    };
+
+    orderDetail.appendChild(el("div", "detail-section-title", "Einkauf"));
+    (order.lines || []).forEach(l => addLine(l, false));
+
+    const hasDiscounts = (order.discountLines || []).length > 0 || order.globalDiscount > 0;
+    if (hasDiscounts) {
+        orderDetail.appendChild(el("div", "detail-section-title", "Abzüge"));
+        if (order.globalDiscount > 0) {
+            const row = el("div", "detail-line detail-line--discount");
+            row.appendChild(el("div", "detail-line-qty", ""));
+            row.appendChild(el("div", "detail-line-name",
+                `Rabatt auf alle Positionen (${Math.round(order.globalDiscount * 100)} %)`));
+            row.appendChild(el("div", "detail-line-sum", ""));
+            orderDetail.appendChild(row);
+        }
+        (order.discountLines || []).forEach(l => addLine(l, true));
+    }
+
+    // Summen
+    const totals = el("div", "detail-totals");
+    const totalRow = (label, value, cls) => {
+        const r = el("div", "detail-total-row" + (cls ? " " + cls : ""));
+        r.appendChild(el("span", null, label));
+        r.appendChild(el("span", null, value));
+        return r;
+    };
+    totals.appendChild(totalRow("Produkte", String(order.items)));
+    totals.appendChild(totalRow("Zwischensumme", euro(order.subtotal)));
+    if (order.discountAmount > 0) totals.appendChild(totalRow("Abzug", "−" + euro(order.discountAmount)));
+    totals.appendChild(totalRow("Summe", euro(order.total), "detail-total-row--sum"));
+    if (order.given) {
+        totals.appendChild(totalRow("Bar gegeben", euro(order.given)));
+        totals.appendChild(totalRow("Rückgeld", euro(order.change)));
+    }
+    orderDetail.appendChild(totals);
+
+    if (order.isOverridden) {
+        orderDetail.appendChild(el("div", "detail-flag", "Summe manuell angepasst"));
+    }
+
+    // Aktionen
+    const actions = el("div", "detail-actions");
+
+    const pdfBtn = el("button", "btn-primary", "PDF speichern");
+    pdfBtn.onclick = () => {
+        downloadPDF(buildPDFDoc(order), pdfFileName(order));
+        toast("PDF gespeichert");
+    };
+
+    const printBtn = el("button", "btn-primary", "Drucken");
+    printBtn.onclick = () => printPDF(buildPDFDoc(order));
+
+    const delBtn = el("button", "btn-danger", "Beleg löschen");
+    delBtn.onclick = () => {
+        if (confirm(`Beleg ${order.no} endgültig löschen?`)) deleteOrder(order.key);
+    };
+
+    actions.appendChild(pdfBtn);
+    actions.appendChild(printBtn);
+    actions.appendChild(delBtn);
+    orderDetail.appendChild(actions);
 }
 
 
@@ -568,55 +959,103 @@ function getEffectiveTotal() {
   return isNaN(override) ? total() : override;
 }
 
-function buildReceiptText() {
-    let lines = [];
-    lines.push("Colline degli Ulivi")
-    lines.push("Lieferschein");
-    lines.push(`Datum: ${nowStamp()}`);
-
-    if(customername.value) lines.push(`Name: ${customername.value}`);
-    if(customernumber.value) lines.push(`Nummer: ${customernumber.value}`);
-    if(customeraddress.value) lines.push(`Adresse: ${customeraddress.value}`);
-    if(recipt.value) lines.push(`Rechnungsnummer: ${recipt.value}`);
-    if(info.value) lines.push(`Informationen: \n"${info.value}"`);
-
-
-    lines.push("");
-    lines.push("EINKAUF:")
-    for (const id in cart) {
-        const { product, qty } = cart[id];
-        const title = product.name;
-        const sub = [product.variant, product.size].filter(Boolean).join(" · ");
-        const price = Number(product.price) * qty;
-        const line = `${qty}× (${euro(product.price)})${title}${sub ? " · " + sub : ""} … ${euro(price)}`;
-        lines.push(line);
-    }
-    lines.push("----------------------------------------------------------------");
-    lines.push(`PRODUKTE GESAMT: ${cartItemCount()}`);
-    lines.push(`ZWISCHENSUMME: ${euro(subtotal())}`);
-    lines.push("");
-    if (discountAmount() > 0) {
-        lines.push("ABZÜGE:");
-        for (const id in discounts) {
-            const { product, qty, price } = discounts[id];
-            const title = product.name;
-            const sub = [product.variant, product.size].filter(Boolean).join(" · ");
-            const discount = Number(product.price) * qty * (-1);
-            const line = `${qty}× (${euro(product.price)})${title}${sub ? " · " + sub : ""} … ${euro(discount)}`;
-            lines.push(line);
-        }   
-            lines.push("");
-            lines.push(`Abzug: -${euro(discountAmount())}`);
-    }
+/**
+ * Friert den aktuellen Verkauf als eigenständigen Datensatz ein.
+ * Namen und Preise werden mitkopiert, nicht nur die Artikelnummer –
+ * sonst würde sich ein alter Beleg rückwirkend ändern, sobald du
+ * in products.json einen Preis anpasst.
+ */
+function snapshotOrder() {
+    const now = Date.now();
     const effectiveTotal = getEffectiveTotal();
-    lines.push(`SUMME: ${euro(effectiveTotal)}`);
     const given = parseFloat(givenInput.value) || 0;
-    if (given != 0) {
-        lines.push("----------------------------------------------------------------");
-        lines.push("Bargeld gegeben: "+euro(given));
+
+    const pack = (entry, priceOverride) => ({
+        id: entry.product.id,
+        name: entry.product.name,
+        variant: entry.product.variant || null,
+        size: entry.product.size || null,
+        price: Number(priceOverride ?? entry.product.price),
+        qty: entry.qty
+    });
+
+    return {
+        key: `${now}-${recipt.value.trim() || "ohne"}`,
+        no: recipt.value.trim() || "—",
+        ts: now,
+        day: dayKey(now),
+        customer: {
+            name: customername.value.trim(),
+            number: customernumber.value.trim(),
+            address: customeraddress.value.trim(),
+            info: info.value.trim()
+        },
+        globalDiscount: global_discount,
+        lines: Object.keys(cart).map(id => pack(cart[id])),
+        discountLines: Object.keys(discounts).map(id => pack(discounts[id], discounts[id].price)),
+        items: cartItemCount(),
+        subtotal: subtotal(),
+        discountAmount: discountAmount(),
+        total: effectiveTotal,
+        isOverridden: !isNaN(parseFloat(lblTotal.dataset.override)),
+        given,
+        change: given ? Number((given - effectiveTotal).toFixed(2)) : 0
+    };
+}
+
+/** Belegtext aus einem Datensatz – funktioniert für den aktuellen wie für jeden alten Verkauf. */
+function buildReceiptText(order) {
+    const o = order || snapshotOrder();
+    const lines = [];
+
+    const describe = l => {
+        const sub = [l.variant, l.size].filter(Boolean).join(" · ");
+        return `${l.name}${sub ? " · " + sub : ""}`;
+    };
+
+    lines.push("Colline degli Ulivi");
+    lines.push("Lieferschein");
+    lines.push(`Datum: ${stampFrom(o.ts)}`);
+
+    if (o.customer.name) lines.push(`Name: ${o.customer.name}`);
+    if (o.customer.number) lines.push(`Nummer: ${o.customer.number}`);
+    if (o.customer.address) lines.push(`Adresse: ${o.customer.address}`);
+    if (o.no && o.no !== "—") lines.push(`Rechnungsnummer: ${o.no}`);
+    if (o.customer.info) lines.push(`Informationen: \n"${o.customer.info}"`);
+
+    lines.push("");
+    lines.push("EINKAUF:");
+    o.lines.forEach(l => {
+        lines.push(`${l.qty}× (${euro(l.price)})${describe(l)} … ${euro(l.price * l.qty)}`);
+    });
+
+    lines.push("----------------------------------------------------------------");
+    lines.push(`PRODUKTE GESAMT: ${o.items}`);
+    lines.push(`ZWISCHENSUMME: ${euro(o.subtotal)}`);
+    lines.push("");
+
+    if (o.discountAmount > 0) {
+        lines.push("ABZÜGE:");
+        if (o.globalDiscount > 0) {
+            lines.push(`Rabatt auf alle Positionen: ${Math.round(o.globalDiscount * 100)} %`);
+        }
+        o.discountLines.forEach(l => {
+            lines.push(`${l.qty}× (${euro(l.price)})${describe(l)} … ${euro(l.price * l.qty * -1)}`);
+        });
         lines.push("");
-        lines.push("RÜCKGELD: "+euro(Number(given - effectiveTotal)));
+        lines.push(`Abzug: -${euro(o.discountAmount)}`);
     }
+
+    lines.push(`SUMME: ${euro(o.total)}`);
+    if (o.isOverridden) lines.push("(Summe manuell angepasst)");
+
+    if (o.given) {
+        lines.push("----------------------------------------------------------------");
+        lines.push("Bargeld gegeben: " + euro(o.given));
+        lines.push("");
+        lines.push("RÜCKGELD: " + euro(o.change));
+    }
+
     return lines.join("\n");
 }
 
@@ -663,6 +1102,7 @@ function renderCart(){
         lblTotal.readOnly = true;
         lblTotal.classList.remove('total-editable--active');
         btnSavePDF.disabled = true;
+        btnSaveOrder.disabled = true;
         btnPrintPDF.disabled = true;
         btnWhatsapp.disabled = true;
         btnDiscountZ.disabled = true;
@@ -795,6 +1235,7 @@ function renderCart(){
     lblReciptText.value = buildReceiptText();
 
     btnSavePDF.disabled = false;
+    btnSaveOrder.disabled = false;
     btnPrintPDF.disabled = false;
     btnWhatsapp.disabled = false;
     btnDiscountZ.disabled = false;
@@ -1002,6 +1443,7 @@ getProducts()
     const restored = restoreSale();
     ensureReceiptNumber();
     renderCart();
+    renderOrders();
 
     if (restored) {
       toast(`Warenkorb wiederhergestellt (${cartItemCount()} Produkte)`);
@@ -1012,6 +1454,7 @@ getProducts()
     // Beides: kurzer Toast und eine Meldung, die stehen bleibt
     toast("Produkte konnten nicht geladen werden", "error");
     showProductError(err.message || "Produkte konnten nicht geladen werden.");
-    // Rechnungsnummer funktioniert auch ohne Katalog
+    // Archiv und Rechnungsnummer funktionieren auch ohne Katalog
     ensureReceiptNumber();
+    renderOrders();
   });
