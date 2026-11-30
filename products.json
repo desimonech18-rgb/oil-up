@@ -64,6 +64,14 @@
     "category":"oele"
   },
   {
+    "id": "ORCIO-NOVELLO-500",
+    "name": "Novello Orcio",
+    "variant": "Novello",
+    "size": "250 ml",
+    "price": 22.0,
+    "category":"feinkost"
+  },
+  {
     "id": "OEL-ZITRONE-750",
     "name": "Bio Olivenöl",
     "variant": "Zitrone",
