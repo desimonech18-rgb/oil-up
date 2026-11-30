@@ -2,177 +2,14 @@
 <html lang="de">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Scanner - Colline degli Ulivi</title>
+  <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-  <style>
-:root {
-  --color-primary: rgb(105, 130, 62);
-  --color-primary-light: rgb(115, 140, 72);
-  --color-primary-dark: rgb(95, 120, 52);
-  --color-secondary: #95d5b2;
-  --color-accent: #52b788;
-  --color-danger: #d62828;
-  --color-warning: #f77f00;
-  --color-success: #52b788;
-  --color-whatsapp: #25d366;
-  --color-bg: #f8f9fa;
-  --color-bg-dark: #e9ecef;
-  --color-surface: #ffffff;
-  --color-text: #212529;
-  --color-text-muted: #6c757d;
-  --color-border: #dee2e6;
-  --shadow-sm: 0 2px 4px rgba(0,0,0,.05);
-  --shadow-md: 0 4px 12px rgba(0,0,0,.08);
-  --shadow-lg: 0 8px 24px rgba(0,0,0,.12);
-  --shadow-xl: 0 16px 48px rgba(0,0,0,.15);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --transition-fast: 150ms ease;
-  --transition-base: 250ms ease;
-  --transition-slow: 350ms ease;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:linear-gradient(135deg,#f8f9fa 0%,#e9ecef 100%);color:var(--color-text);line-height:1.6;min-height:100vh;animation:fadeIn .5s ease}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}
-header{background:linear-gradient(135deg,var(--color-primary-dark) 0%,var(--color-primary) 100%);color:white;padding:1.5rem 2rem;box-shadow:var(--shadow-lg);position:sticky;top:0;z-index:100;backdrop-filter:blur(10px);animation:slideDown .4s ease}
-@keyframes slideDown{from{transform:translateY(-100%);opacity:0}to{transform:translateY(0);opacity:1}}
-.header-content{max-width:1400px;margin:0 auto}
-.logo-section{display:flex;align-items:center;gap:1rem}
-.logo-icon{width:32px;height:32px;animation:float 3s ease-in-out infinite}
-@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-header h1{font-size:1.75rem;font-weight:700;letter-spacing:-.5px}
-main{max-width:1400px;margin:2rem auto;padding:0 1.5rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;animation:fadeInUp .6s ease .2s both}
-@keyframes fadeInUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
-.panel{background:var(--color-surface);border-radius:var(--radius-lg);padding:1.5rem;box-shadow:var(--shadow-md);transition:all var(--transition-base);animation:scaleIn .4s ease}
-@keyframes scaleIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
-.panel:hover{box-shadow:var(--shadow-lg);transform:translateY(-2px)}
-.panel-header{margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:2px solid var(--color-border);display:flex;align-items:center;justify-content:space-between;gap:1rem}
-.panel-header h2{font-size:1.5rem;font-weight:700;color:var(--color-primary);display:flex;align-items:center;gap:0.5rem}
-.btn-clear-cart{padding:.45rem 1rem;font-size:.875rem;border-radius:var(--radius-sm);flex-shrink:0}
-.btn-clear-cart svg{width:15px !important;height:15px !important}
-button{border:none;cursor:pointer;font-family:inherit;font-weight:600;border-radius:var(--radius-md);padding:.75rem 1.5rem;transition:all var(--transition-base);display:inline-flex;align-items:center;justify-content:center;gap:.5rem;position:relative;overflow:hidden}
-button::before{content:'';position:absolute;top:50%;left:50%;width:0;height:0;border-radius:50%;background:rgba(255,255,255,.3);transform:translate(-50%,-50%);transition:width .6s,height .6s}
-button:active::before{width:300px;height:300px}
-button svg{width:20px;height:20px}
-button:disabled{opacity:.5;cursor:not-allowed;transform:none !important}
-.btn-primary{background:linear-gradient(135deg,var(--color-primary) 0%,var(--color-primary-light) 100%);color:white;box-shadow:var(--shadow-sm)}
-.btn-primary:hover:not(:disabled){background:linear-gradient(135deg,var(--color-primary-dark) 0%,var(--color-primary) 100%);box-shadow:var(--shadow-md);transform:translateY(-2px)}
-.btn-secondary{background:linear-gradient(135deg,var(--color-secondary) 0%,var(--color-accent) 100%);color:var(--color-primary-dark);box-shadow:var(--shadow-sm)}
-.btn-secondary:hover:not(:disabled){background:linear-gradient(135deg,var(--color-accent) 0%,var(--color-secondary) 100%);box-shadow:var(--shadow-md);transform:translateY(-2px)}
-.btn-danger{background:linear-gradient(135deg,#dc2626 0%,var(--color-danger) 100%);color:white;box-shadow:var(--shadow-sm)}
-.btn-danger:hover:not(:disabled){background:linear-gradient(135deg,var(--color-danger) 0%,#b91c1c 100%);box-shadow:var(--shadow-md);transform:translateY(-2px)}
-.btn-whatsapp{background:linear-gradient(135deg,var(--color-whatsapp) 0%,#20ba5a 100%);color:white;box-shadow:var(--shadow-sm)}
-.btn-whatsapp:hover:not(:disabled){background:linear-gradient(135deg,#20ba5a 0%,var(--color-whatsapp) 100%);box-shadow:var(--shadow-md);transform:translateY(-2px)}
-.btn-large{padding:1rem 2rem;font-size:1.05rem}
-.toggleOn{background:linear-gradient(135deg,var(--color-success) 0%,#40916c 100%) !important;color:white !important;animation:pulse .5s ease}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-.button-row{display:grid;grid-template-columns:1fr auto;gap:.75rem;margin-bottom:1rem}
-#readerWrap{margin-top:1rem;border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--shadow-sm)}
-#reader{width:100% !important;border:none !important;border-radius:var(--radius-md) !important}
- 
-/* ── Search bar ── */
-.search-wrap{position:relative;margin-bottom:1.25rem}
-.search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--color-text-muted);pointer-events:none}
-#productSearch{width:100%;padding:.65rem 1rem .65rem 2.5rem;border:2px solid var(--color-border);border-radius:var(--radius-md);font-family:inherit;font-size:.95rem;background:white;transition:border-color var(--transition-fast),box-shadow var(--transition-fast)}
-#productSearch:focus{outline:none;border-color:var(--color-primary);box-shadow:0 0 0 3px rgba(105,130,62,.15)}
-#productSearch::placeholder{color:var(--color-text-muted);opacity:.7}
-.no-results{text-align:center;padding:1.5rem;color:var(--color-text-muted);font-size:.9rem;display:none}
- 
-/* ── Cart badge ── */
-.cart-badge{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--color-primary);color:white;font-size:.75rem;font-weight:700;line-height:1;transition:all var(--transition-fast)}
-.cart-badge.zero{opacity:0;transform:scale(.7)}
- 
-.products-panel details{margin-bottom:1rem;border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;transition:all var(--transition-base)}
-.products-panel details:hover{border-color:var(--color-primary);box-shadow:var(--shadow-sm)}
-.products-panel summary{padding:1rem 1.25rem;background:linear-gradient(135deg,#f8f9fa 0%,#ffffff 100%);cursor:pointer;font-weight:600;color:var(--color-primary);display:flex;align-items:center;gap:.75rem;transition:all var(--transition-base);user-select:none}
-.products-panel summary svg{width:20px;height:20px;transition:transform var(--transition-base)}
-.products-panel details[open] summary svg{transform:rotate(180deg)}
-.products-panel summary:hover{background:linear-gradient(135deg,var(--color-secondary) 0%,#d8f3dc 100%)}
-.menu{padding:1rem;display:grid;gap:.5rem;background:white}
-.menu button{text-align:left;padding:.875rem 1.25rem;background:linear-gradient(135deg,#ffffff 0%,#f8f9fa 100%);color:var(--color-text);border:1px solid var(--color-border);font-weight:500;transition:all var(--transition-fast)}
-.menu button:hover{background:linear-gradient(135deg,var(--color-primary) 0%,var(--color-primary-light) 100%);color:white;border-color:var(--color-primary);transform:translateX(4px);box-shadow:var(--shadow-sm)}
-.menu button.hidden-by-search{display:none}
-.cart-items{min-height:100px;margin-bottom:1.5rem}
-.item{display:flex;justify-content:space-between;align-items:center;padding:1rem;margin-bottom:.75rem;background:linear-gradient(135deg,#ffffff 0%,#f8f9fa 100%);border:1px solid var(--color-border);border-radius:var(--radius-md);transition:all var(--transition-base);animation:slideInRight .3s ease}
-@keyframes slideInRight{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
-.item:hover{border-color:var(--color-primary);box-shadow:var(--shadow-sm);transform:translateX(4px)}
-.itemTitle{font-weight:600;color:var(--color-text);margin-bottom:.25rem}
-.itemSub{font-size:.875rem;color:var(--color-text-muted)}
-.qtyControls{display:flex;align-items:center;gap:.5rem;background:white;border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:.25rem}
-.qtyBtn{width:32px;height:32px;padding:0;background:var(--color-primary);color:white;border-radius:var(--radius-sm);font-size:1.25rem;font-weight:700;transition:all var(--transition-fast)}
-.qtyBtn:hover{background:var(--color-primary-dark);transform:scale(1.1)}
-.qty{min-width:32px;text-align:center;font-weight:700;color:var(--color-text)}
-.price{font-weight:700;color:var(--color-primary);font-size:1.125rem;min-width:100px;text-align:right}
-.summary-section{background:linear-gradient(135deg,#f8f9fa 0%,#ffffff 100%);border-radius:var(--radius-md);padding:1.25rem;margin-bottom:1.5rem;border:2px solid var(--color-border)}
-.summary-row{display:flex;justify-content:space-between;align-items:center;padding:.75rem 0;border-bottom:1px solid var(--color-border)}
-.summary-row:last-child{border-bottom:none}
-.summary-label{font-weight:600;color:var(--color-text-muted)}
-.summary-value{font-weight:700;color:var(--color-text);font-size:1.125rem}
-.discount-row .summary-value{color:var(--color-danger)}
-.total-row{margin-top:.75rem;padding-top:1rem;border-top:2px solid var(--color-primary);align-items:center}
-.total-row .summary-label{font-size:1.25rem;color:var(--color-primary);display:flex;flex-direction:column;gap:2px}
-.total-hint{font-size:.7rem;font-weight:400;color:var(--color-text-muted);opacity:.7;letter-spacing:.2px}
-.total-input-wrap{display:flex;align-items:center;gap:6px}
-.total-editable{border:2px solid transparent;background:transparent;font-family:inherit;font-size:1.5rem;font-weight:700;color:var(--color-primary);text-align:right;width:auto;min-width:130px;max-width:180px;cursor:pointer;border-radius:var(--radius-sm);padding:4px 8px;transition:background var(--transition-fast),border-color var(--transition-fast),box-shadow var(--transition-fast);outline:none}
-.total-editable:hover{background:rgba(105,130,62,.07);border-color:rgba(105,130,62,.3)}
-.total-editable--active,.total-editable:not([readonly]){background:white;border-color:var(--color-primary);box-shadow:0 0 0 3px rgba(105,130,62,.15);cursor:text;color:var(--color-text)}
-.btn-clear-override{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;background:var(--color-danger);color:white;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all var(--transition-fast);flex-shrink:0;overflow:visible}
-.btn-clear-override::before{display:none}
-.btn-clear-override svg{width:12px;height:12px}
-.btn-clear-override:hover{background:#b91c1c;transform:scale(1.15)}
-.cash-row{background:linear-gradient(135deg,#fffbeb 0%,#fef9e7 100%);border-radius:var(--radius-sm);padding:.75rem 1rem !important;margin-top:.5rem;border:1.5px solid #fde68a !important;gap:1rem}
-.cash-row .summary-label{color:#92400e;font-weight:700}
-.cash-input{border:2px solid #fcd34d;border-radius:var(--radius-sm);padding:.4rem .75rem;font-family:inherit;font-size:1.125rem;font-weight:700;color:var(--color-text);background:white;width:130px;text-align:right;transition:border-color var(--transition-fast),box-shadow var(--transition-fast)}
-.cash-input:focus{outline:none;border-color:var(--color-warning);box-shadow:0 0 0 3px rgba(247,127,0,.15)}
-.change-row{background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border-radius:var(--radius-sm);padding:.75rem 1rem !important;border:2px solid #86efac !important;margin-top:.25rem}
-.change-row .summary-label{color:#166534;font-weight:700;font-size:1rem}
-.change-row .summary-value{font-size:1.35rem;color:#16a34a;transition:all var(--transition-base)}
-.change-negative .summary-value{color:var(--color-danger)}
-.change-negative{background:linear-gradient(135deg,#fff5f5 0%,#fee2e2 100%) !important;border-color:#fca5a5 !important}
-.change-negative .summary-label{color:#991b1b !important}
-@keyframes changeHighlight{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
-.change-animate{animation:changeHighlight .35s ease}
-.discount-items{margin:1rem 0}
-.discount-items .item{background:linear-gradient(135deg,#fff5f5 0%,#ffe5e5 100%);border-color:#fecaca}
-.discount-items .price{color:var(--color-danger)}
-.customer-info{margin-bottom:1.5rem}
-.input-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem}
-.input-group{display:flex;flex-direction:column;gap:.5rem}
-.input-group label{font-weight:600;font-size:.875rem;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.5px}
-.input-group input,.input-group textarea{padding:.75rem 1rem;border:2px solid var(--color-border);border-radius:var(--radius-md);font-family:inherit;font-size:1rem;transition:all var(--transition-base);background:white;resize:vertical}
-.input-group input:focus,.input-group textarea:focus{outline:none;border-color:var(--color-primary);box-shadow:0 0 0 3px rgba(45,106,79,.1)}
-.input-group input::placeholder,.input-group textarea::placeholder{color:var(--color-text-muted);opacity:.6}
-.action-buttons{display:grid;gap:.75rem}
-.discount-buttons{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
-footer{text-align:center;padding:2rem;color:var(--color-text-muted);margin-top:3rem}
-footer small{font-size:.875rem}
-.hidden{display:none !important}
-.scanner_section{display:none}
-.pdf-buttons{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
-@media(max-width:768px){
-  .pdf-buttons{grid-template-columns:1fr}
-  .scanner_section{display:block}
-  header{padding:1rem 1.5rem}
-  header h1{font-size:1.5rem}
-  main{grid-template-columns:1fr;padding:0 1rem;gap:1rem}
-  .panel{padding:1rem}
-  .button-row{grid-template-columns:1fr}
-  .discount-buttons{grid-template-columns:1fr}
-  .input-grid{grid-template-columns:1fr}
-  .item{flex-direction:column;align-items:flex-start;gap:1rem}
-  .price{text-align:left}
-  .cash-input{width:110px}
-  .total-editable{font-size:1.25rem;min-width:110px}
-}
-@keyframes fadeInScale{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
-.loading{animation:shimmer 2s infinite;background:linear-gradient(to right,#f6f7f8 0%,#edeef1 20%,#f6f7f8 40%,#f6f7f8 100%);background-size:1000px 100%}
-  </style>
 </head>
 <body>
- 
+  
   <header>
     <div class="header-content">
       <div class="logo-section">
@@ -184,7 +21,7 @@ footer small{font-size:.875rem}
       </div>
     </div>
   </header>
- 
+
   <main>
     <section class="panel camera-panel scanner_section">
       <div class="panel-header">
@@ -196,123 +33,135 @@ footer small{font-size:.875rem}
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
             <circle cx="12" cy="13" r="4"/>
           </svg>
-          Kamera starten
+          <span id="camLabel">Kamera starten</span>
         </button>
       </div>
+      <p id="scanHint" class="scan-hint hidden">
+        Scanner läuft – mehrere Codes nacheinander scannbar.
+      </p>
       <div id="readerWrap">
         <div id="reader"></div>
       </div>
     </section>
- 
+
     <section class="panel products-panel">
       <div class="panel-header">
         <h2>Produkte</h2>
+        <span id="searchCount" class="search-count hidden"></span>
       </div>
- 
-      <!-- Search bar -->
+
+      <!-- Produktsuche -->
       <div class="search-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         <input id="productSearch" type="search" placeholder="Produkte suchen…" autocomplete="off" />
+        <button id="btnClearSearch" type="button" class="btn-clear-search hidden" title="Suche löschen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
       </div>
-      <div class="no-results" id="noResults">Keine Produkte gefunden.</div>
- 
-      <details>
-        <summary>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9 4 L9 3 L15 3 L15 4" stroke-width="1.5"/>
-            <rect x="10" y="4" width="4" height="2" rx="0.5"/>
-            <path d="M9.5 6 L9 8 L9 18 C9 19 10 20 12 20 C14 20 15 19 15 18 L15 8 L14.5 6 Z"/>
-            <ellipse cx="12" cy="12" rx="2" ry="3" fill="currentColor" opacity="0.2"/>
-            <circle cx="11" cy="10" r="0.5" fill="currentColor" opacity="0.4"/>
-          </svg>
-          Öle
-        </summary>
-        <div class="menu" id="oele"></div>
-      </details>
- 
-      <details>
-        <summary>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="3" r="1" stroke-width="1.5"/>
-            <line x1="12" y1="4" x2="12" y2="6" stroke-width="1.5"/>
-            <path d="M10 6 L9 8 L9 18 C9 19.5 10 20 12 20 C14 20 15 19.5 15 18 L15 8 L14 6 Z"/>
-            <path d="M9.5 10 C9.5 10 10.5 11 12 11 C13.5 11 14.5 10 14.5 10" stroke-width="1" fill="none"/>
-            <ellipse cx="12" cy="14" rx="2.5" ry="4" fill="currentColor" opacity="0.15"/>
-          </svg>
-          Balsamico / Essig
-        </summary>
-        <div class="menu" id="bals"></div>
-      </details>
- 
-      <details>
-        <summary>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="5" y="10" width="14" height="11" rx="1"/>
-            <path d="M5 10 L19 10 L19 13 L5 13 Z" fill="currentColor" opacity="0.1"/>
-            <line x1="12" y1="10" x2="12" y2="21" stroke-width="2"/>
-            <line x1="5" y1="13" x2="19" y2="13" stroke-width="1.5"/>
-            <path d="M12 10 L12 7 M12 7 C12 5 10 4 8 5 C7 5.5 7 7 8 7 L12 7 M12 7 C12 5 14 4 16 5 C17 5.5 17 7 16 7 L12 7" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          Geschenkspackungen
-        </summary>
-        <div class="menu" id="gift"></div>
-      </details>
- 
-      <details>
-        <summary>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 12 L3 18 L9 18 L9 12 Z" stroke-width="1.5"/>
-            <circle cx="4.5" cy="14" r="0.5" fill="currentColor"/>
-            <circle cx="7" cy="15.5" r="0.5" fill="currentColor"/>
-            <circle cx="6" cy="16.5" r="0.5" fill="currentColor"/>
-            <circle cx="16" cy="5" r="1" stroke-width="1.5"/>
-            <line x1="16" y1="6" x2="16" y2="8" stroke-width="1.5"/>
-            <path d="M14.5 8 L14 10 L14 18 C14 19 15 19.5 16 19.5 C17 19.5 18 19 18 18 L18 10 L17.5 8 Z" stroke-width="1.5"/>
-            <ellipse cx="16" cy="13" rx="1.5" ry="3" fill="currentColor" opacity="0.2"/>
-          </svg>
-          Feinkost &amp; Spezialitäten
-        </summary>
-        <div class="menu" id="feinkost"></div>
-      </details>
- 
-      <details>
-        <summary>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="4" y="8" width="16" height="12" rx="1" stroke-width="2"/>
-            <path d="M4 11 L8 8 L16 8 L20 11" fill="none" stroke-width="1.5"/>
-            <line x1="8" y1="8" x2="8" y2="11" stroke-width="1.5"/>
-            <line x1="16" y1="8" x2="16" y2="11" stroke-width="1.5"/>
-            <rect x="7" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
-            <rect x="11" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
-            <rect x="15" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
-          </svg>
-          Kisten und Kartons
-        </summary>
-        <div class="menu" id="boxes"></div>
-      </details>
- 
-      <details>
-        <summary>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="13" r="6"/>
-            <path d="M12 7 Q12 5, 13 4" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-            <path d="M13 4 Q14 3, 15 4 Q16 5, 15 6" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-            <ellipse cx="12" cy="13" rx="5" ry="5" fill="currentColor" opacity="0.1"/>
-            <path d="M8 11 C8 11 9 13 11 13" stroke-width="1" fill="none" opacity="0.5"/>
-          </svg>
-          Bio-Früchte
-        </summary>
-        <div class="menu" id="fruits"></div>
-      </details>
+      <p id="noResults" class="no-results hidden">Keine Produkte gefunden.</p>
+
+     <details>
+      <summary>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 4 L9 3 L15 3 L15 4" stroke-width="1.5"/>
+          <rect x="10" y="4" width="4" height="2" rx="0.5"/>
+          <path d="M9.5 6 L9 8 L9 18 C9 19 10 20 12 20 C14 20 15 19 15 18 L15 8 L14.5 6 Z"/>
+          <ellipse cx="12" cy="12" rx="2" ry="3" fill="currentColor" opacity="0.2"/>
+          <circle cx="11" cy="10" r="0.5" fill="currentColor" opacity="0.4"/>
+        </svg>
+        Öle
+      </summary>
+      <div class="menu" id="oele"></div>
+    </details>
+
+    <details>
+      <summary>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="3" r="1" stroke-width="1.5"/>
+          <line x1="12" y1="4" x2="12" y2="6" stroke-width="1.5"/>
+          <path d="M10 6 L9 8 L9 18 C9 19.5 10 20 12 20 C14 20 15 19.5 15 18 L15 8 L14 6 Z"/>
+          <path d="M9.5 10 C9.5 10 10.5 11 12 11 C13.5 11 14.5 10 14.5 10" stroke-width="1" fill="none"/>
+          <ellipse cx="12" cy="14" rx="2.5" ry="4" fill="currentColor" opacity="0.15"/>
+        </svg>
+        Balsamico / Essig
+      </summary>
+      <div class="menu" id="bals"></div>
+    </details>
+
+    <details>
+      <summary>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="5" y="10" width="14" height="11" rx="1"/>
+          <path d="M5 10 L19 10 L19 13 L5 13 Z" fill="currentColor" opacity="0.1"/>
+          <line x1="12" y1="10" x2="12" y2="21" stroke-width="2"/>
+          <line x1="5" y1="13" x2="19" y2="13" stroke-width="1.5"/>
+          <path d="M12 10 L12 7 M12 7 C12 5 10 4 8 5 C7 5.5 7 7 8 7 L12 7 M12 7 C12 5 14 4 16 5 C17 5.5 17 7 16 7 L12 7" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Geschenkspackungen
+      </summary>
+      <div class="menu" id="gift"></div>
+    </details>
+
+    <details>
+      <summary>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12 L3 18 L9 18 L9 12 Z" stroke-width="1.5"/>
+          <circle cx="4.5" cy="14" r="0.5" fill="currentColor"/>
+          <circle cx="7" cy="15.5" r="0.5" fill="currentColor"/>
+          <circle cx="6" cy="16.5" r="0.5" fill="currentColor"/>
+          <circle cx="16" cy="5" r="1" stroke-width="1.5"/>
+          <line x1="16" y1="6" x2="16" y2="8" stroke-width="1.5"/>
+          <path d="M14.5 8 L14 10 L14 18 C14 19 15 19.5 16 19.5 C17 19.5 18 19 18 18 L18 10 L17.5 8 Z" stroke-width="1.5"/>
+          <ellipse cx="16" cy="13" rx="1.5" ry="3" fill="currentColor" opacity="0.2"/>
+        </svg>
+        Feinkost & Spezialitäten
+      </summary>
+      <div class="menu" id="feinkost"></div>
+    </details>
+
+    <details>
+      <summary>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="4" y="8" width="16" height="12" rx="1" stroke-width="2"/>
+          <path d="M4 11 L8 8 L16 8 L20 11" fill="none" stroke-width="1.5"/>
+          <line x1="8" y1="8" x2="8" y2="11" stroke-width="1.5"/>
+          <line x1="16" y1="8" x2="16" y2="11" stroke-width="1.5"/>
+          <rect x="7" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
+          <rect x="11" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
+          <rect x="15" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
+        </svg>
+        Kisten und Kartons
+      </summary>
+      <div class="menu" id="boxes"></div>
+    </details>
+
+    <details>
+      <summary>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="13" r="6"/>
+          <path d="M12 7 Q12 5, 13 4" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <path d="M13 4 Q14 3, 15 4 Q16 5, 15 6" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="12" cy="13" rx="5" ry="5" fill="currentColor" opacity="0.1"/>
+          <path d="M8 11 C8 11 9 13 11 13" stroke-width="1" fill="none" opacity="0.5"/>
+        </svg>
+        Bio-Früchte
+      </summary>
+      <div class="menu" id="fruits"></div>
+    </details>
     </section>
- 
+      
+
     <section class="panel cart-panel">
       <div class="panel-header">
         <h2>
           Warenkorb
-          <span id="cartCount" class="cart-badge zero">0</span>
+          <span id="cartCount" class="cart-badge is-empty" title="Anzahl Produkte im Warenkorb">0</span>
         </h2>
         <button id="btnClearCart" class="btn-danger btn-clear-cart">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -323,24 +172,38 @@ footer small{font-size:.875rem}
         </button>
       </div>
       <div id="divCart" class="cart-items"></div>
- 
+      
       <div class="summary-section">
+        <div class="summary-row">
+          <span class="summary-label">Produkte gesamt</span>
+          <span id="lblItemCount" class="summary-value">0</span>
+        </div>
+
         <div class="summary-row">
           <span class="summary-label">Zwischensumme</span>
           <span id="lblSubTotal" class="summary-value">0,00 €</span>
         </div>
+        
         <div id="divDiscounts" class="discount-items"></div>
+        
         <div class="summary-row discount-row">
           <span class="summary-label">Abzug</span>
           <span id="lblDiscount" class="summary-value">0,00 €</span>
         </div>
+        
         <div class="summary-row total-row">
           <span class="summary-label">
             Summe
             <span class="total-hint">Tippen zum Ändern</span>
           </span>
           <div class="total-input-wrap">
-            <input id="lblTotal" class="summary-value total-editable" value="0,00 €" readonly inputmode="decimal" />
+            <input
+              id="lblTotal"
+              class="summary-value total-editable"
+              value="0,00 €"
+              readonly
+              inputmode="decimal"
+            />
             <button id="btnClearOverride" class="btn-clear-override hidden" title="Berechneten Wert wiederherstellen">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <line x1="18" y1="6" x2="6" y2="18"/>
@@ -349,6 +212,8 @@ footer small{font-size:.875rem}
             </button>
           </div>
         </div>
+
+        <!-- Bargeld eingeben -->
         <div class="summary-row cash-row">
           <span class="summary-label">
             <svg style="width:16px;height:16px;vertical-align:middle;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -358,8 +223,17 @@ footer small{font-size:.875rem}
             </svg>
             Gegeben Bar
           </span>
-          <input id="given-money" class="cash-input" type="number" min="0" step="0.01" placeholder="0,00" />
+          <input
+            id="given-money"
+            class="cash-input"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="0,00"
+          />
         </div>
+
+        <!-- Rückgeld -->
         <div class="summary-row change-row hidden" id="changeRow">
           <span class="summary-label">
             <svg style="width:16px;height:16px;vertical-align:middle;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -372,7 +246,7 @@ footer small{font-size:.875rem}
           <span id="lblChange" class="summary-value">0,00 €</span>
         </div>
       </div>
- 
+
       <div class="customer-info">
         <div class="input-grid">
           <div class="input-group">
@@ -397,7 +271,7 @@ footer small{font-size:.875rem}
           </div>
         </div>
       </div>
- 
+
       <div class="action-buttons">
         <div class="discount-buttons">
           <button id="btnDiscountZ" class="btn-secondary" disabled>
@@ -449,523 +323,70 @@ footer small{font-size:.875rem}
           WhatsApp-Text kopieren
         </button>
       </div>
+
       <textarea id="lblReciptText" class="hidden" readonly></textarea>
     </section>
+
+    <section class="panel journal-panel">
+      <div class="panel-header">
+        <h2>Tagesjournal</h2>
+        <span id="journalDate" class="search-count"></span>
+      </div>
+
+      <div class="journal-stats">
+        <div class="journal-stat">
+          <span class="journal-stat-label">Verkäufe</span>
+          <span id="journalCount" class="journal-stat-value">0</span>
+        </div>
+        <div class="journal-stat">
+          <span class="journal-stat-label">Produkte</span>
+          <span id="journalItems" class="journal-stat-value">0</span>
+        </div>
+        <div class="journal-stat journal-stat--total">
+          <span class="journal-stat-label">Umsatz</span>
+          <span id="journalTotal" class="journal-stat-value">0,00 €</span>
+        </div>
+      </div>
+
+      <details id="journalDetails">
+        <summary>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="8" y1="13" x2="16" y2="13"/>
+            <line x1="8" y1="17" x2="13" y2="17"/>
+          </svg>
+          Einzelne Verkäufe
+        </summary>
+        <div id="journalList" class="journal-list"></div>
+      </details>
+
+      <div class="journal-actions">
+        <button id="btnExportJournal" class="btn-secondary" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          CSV exportieren
+        </button>
+        <button id="btnClearJournal" class="btn-danger" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          </svg>
+          Journal leeren
+        </button>
+      </div>
+    </section>
   </main>
- 
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
   <footer>
     <small>Developer: <a href="https://breburda.at">Dejan Breburda</a></small>
   </footer>
- 
-<script>
-(function () {
-  const givenInput      = document.getElementById('given-money');
-  const lblChange       = document.getElementById('lblChange');
-  const changeRow       = document.getElementById('changeRow');
-  const lblTotal        = document.getElementById('lblTotal');
-  const btnClearOverride = document.getElementById('btnClearOverride');
- 
-  function formatEuro(value) {
-    return value.toLocaleString('de-AT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-  }
- 
-  function getTotalFromInput() {
-    const raw = (lblTotal.value || '0').replace(/[€\s]/g, '').replace(',', '.');
-    return parseFloat(raw) || 0;
-  }
- 
-  function updateChange() {
-    const total = getTotalFromInput();
-    const given = parseFloat(givenInput.value) || 0;
-    const change = given - total;
- 
-    lblChange.classList.remove('change-animate');
-    void lblChange.offsetWidth;
-    lblChange.classList.add('change-animate');
- 
-    if (given === 0) {
-      changeRow.classList.add('hidden');
-    } else if (change < 0) {
-      changeRow.classList.remove('hidden');
-      changeRow.classList.add('change-negative');
-      lblChange.textContent = '– ' + formatEuro(Math.abs(change));
-    } else {
-      changeRow.classList.remove('hidden');
-      changeRow.classList.remove('change-negative');
-      lblChange.textContent = formatEuro(change);
-    }
-  }
- 
-  lblTotal.addEventListener('click', function () {
-    if (!this.readOnly) return;
-    this.readOnly = false;
-    this.classList.add('total-editable--active');
-    const raw = (this.value || '').replace(/[€\s]/g, '').replace(',', '.');
-    this.value = raw === '0.00' || raw === '0' ? '' : raw;
-    this.select();
-  });
- 
-  lblTotal.addEventListener('blur', function () {
-    this.readOnly = true;
-    this.classList.remove('total-editable--active');
-    const raw = parseFloat((this.value || '').replace(',', '.'));
-    const calc = parseFloat(this.dataset.calc) || 0;
- 
-    if (!isNaN(raw) && raw !== calc) {
-      this.dataset.override = raw;
-      this.value = formatEuro(raw);
-      btnClearOverride.classList.remove('hidden');
-    } else {
-      delete this.dataset.override;
-      this.value = formatEuro(calc);
-      btnClearOverride.classList.add('hidden');
-    }
-    updateChange();
-  });
- 
-  lblTotal.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
-    if (e.key === 'Escape') {
-      delete this.dataset.override;
-      this.readOnly = true;
-      this.classList.remove('total-editable--active');
-      const calc = parseFloat(this.dataset.calc) || 0;
-      this.value = formatEuro(calc);
-      btnClearOverride.classList.add('hidden');
-      updateChange();
-    }
-  });
- 
-  btnClearOverride.addEventListener('click', function () {
-    delete lblTotal.dataset.override;
-    const calc = parseFloat(lblTotal.dataset.calc) || 0;
-    lblTotal.value = formatEuro(calc);
-    this.classList.add('hidden');
-    updateChange();
-  });
- 
-  givenInput.addEventListener('input', updateChange);
-})();
-</script>
- 
-<script>
-/**
- * Projectname:  Oil-UP
- * Description:  An Application for writing checks and documenting outgoing products
- * Created:      30.01.2026
- * Author:       Breburda Dejan (https://breburda.at)
- * Updated:      Search bar + cart item count
- */
- 
-const PRODUCTS_DATA = [{"id":"OEL-NATUR-5000","name":"Bio Olivenöl","variant":null,"size":"5 L","price":93.0,"category":"oele"},{"id":"OEL-NATUR-1000","name":"Bio Olivenöl","variant":null,"size":"1 L","price":19.0,"category":"oele"},{"id":"OEL-NATUR-750","name":"Bio Olivenöl","variant":null,"size":"750 ml","price":16.0,"category":"oele"},{"id":"OEL-NATUR-500","name":"Bio Olivenöl","variant":null,"size":"500 ml","price":12.0,"category":"oele"},{"id":"OEL-NATUR-250","name":"Bio Olivenöl","variant":null,"size":"250 ml","price":8.5,"category":"oele"},{"id":"OEL-NATUR-100","name":"Bio Olivenöl","variant":null,"size":"100 ml","price":5.0,"category":"oele"},{"id":"OEL-VIEDELLOLIO-750","name":"Bio Olivenöl","variant":"Vie dell'olio","size":"750 ml","price":30.0,"category":"oele"},{"id":"OEL-NOVELLO-500","name":"Bio Olivenöl","variant":"Novello","size":"500 ml","price":17.0,"category":"oele"},{"id":"ORCIO-NOVELLO-250","name":"Novello Orcio","variant":"Novello","size":"250 ml","price":22.0,"category":"oele"},{"id":"OEL-ZITRONE-750","name":"Bio Olivenöl","variant":"Zitrone","size":"750 ml","price":25.0,"category":"oele"},{"id":"OEL-ZITRONE-250","name":"Bio Olivenöl","variant":"Zitrone","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-ZITRONE-100","name":"Bio Olivenöl","variant":"Zitrone","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-MANDARINE-250","name":"Bio Olivenöl","variant":"Mandarine","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-MANDARINE-100","name":"Bio Olivenöl","variant":"Mandarine","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-BERGAMOTTE-250","name":"Bio Olivenöl","variant":"Bergamotte","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-BERGAMOTTE-100","name":"Bio Olivenöl","variant":"Bergamotte","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-CHILI-250","name":"Bio Olivenöl","variant":"Chili","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-CHILI-100","name":"Bio Olivenöl","variant":"Chili","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-KNOBLAUCH-CHILI-250","name":"Bio Olivenöl","variant":"Knoblauch & Chili","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-KNOBLAUCH-CHILI-100","name":"Bio Olivenöl","variant":"Knoblauch & Chili","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-ROSMARIN-250","name":"Bio Olivenöl","variant":"Rosmarin","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-ROSMARIN-100","name":"Bio Olivenöl","variant":"Rosmarin","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-OREGANO-250","name":"Bio Olivenöl","variant":"Oregano","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-OREGANO-100","name":"Bio Olivenöl","variant":"Oregano","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-BASILIKUM-250","name":"Bio Olivenöl","variant":"Basilikum","size":"250 ml","price":12.0,"category":"oele"},{"id":"OEL-BASILIKUM-100","name":"Bio Olivenöl","variant":"Basilikum","size":"100 ml","price":5.5,"category":"oele"},{"id":"OEL-SCHWARZER-TRUEFFEL-250","name":"Bio Olivenöl","variant":"Schwarzer Trüffel","size":"250 ml","price":17.0,"category":"oele"},{"id":"OEL-SCHWARZER-TRUEFFEL-100","name":"Bio Olivenöl","variant":"Schwarzer Trüffel","size":"100 ml","price":9.0,"category":"oele"},{"id":"OEL-WEISSER-TRUEFFEL-250","name":"Bio Olivenöl","variant":"Weisser Trüffel","size":"250 ml","price":24.0,"category":"oele"},{"id":"OEL-WEISSER-TRUEFFEL-100","name":"Bio Olivenöl","variant":"Weisser Trüffel","size":"100 ml","price":12.0,"category":"oele"},{"id":"OEL-SAFRAN-250","name":"Bio Olivenöl","variant":"Safran","size":"250 ml","price":21.0,"category":"oele"},{"id":"OEL-SAFRAN-100","name":"Bio Olivenöl","variant":"Safran","size":"100 ml","price":10.0,"category":"oele"},{"id":"GIFT-A","name":"A Geschenkspackung","variant":"5 Sorten","size":null,"price":28.0,"category":"gift"},{"id":"GIFT-B","name":"B Geschenkspackung","variant":"5 Sorten","size":null,"price":28.0,"category":"gift"},{"id":"GIFT-C","name":"C Geschenkspackung","variant":"3 Sorten","size":null,"price":17.0,"category":"gift"},{"id":"GIFT-D","name":"D Geschenkspackung","variant":"2 Sorten","size":null,"price":12.0,"category":"gift"},{"id":"GIFT-E","name":"E Geschenkspackung","variant":"3 Sorten","size":null,"price":32.0,"category":"gift"},{"id":"GIFT-F","name":"F Geschenkspackung","variant":"2 Sorten","size":null,"price":22.0,"category":"gift"},{"id":"GIFT-G","name":"G Geschenkspackung","variant":"2 Sorten","size":null,"price":15.0,"category":"gift"},{"id":"BALS-SILVER6-250","name":"Bio Balsamico","variant":"Silver 6 Jahre","size":"250 ml","price":22.0,"category":"bals"},{"id":"BALS-SILVER6-100","name":"Bio Balsamico","variant":"Silver 6 Jahre","size":"100 ml","price":10.0,"category":"bals"},{"id":"BALS-GOLD10-250","name":"Bio Balsamico","variant":"Gold 10 Jahre","size":"250 ml","price":32.0,"category":"bals"},{"id":"BALS-GOLD10-100","name":"Bio Balsamico","variant":"Gold 10 Jahre","size":"100 ml","price":16.0,"category":"bals"},{"id":"BALS-WEISS-250","name":"Bio Balsamico","variant":"Weiss","size":"250 ml","price":10.0,"category":"bals"},{"id":"BALS-WEISS-500","name":"Bio Balsamico","variant":"Weiss","size":"500 ml","price":17.0,"category":"bals"},{"id":"BALS-CREMA-250","name":"Bio Balsamico","variant":"Balsam Crema","size":"250 ml","price":12.0,"category":"bals"},{"id":"BALS-SABA-250","name":"Bio Balsamico","variant":"Most (Saba)","size":"250 ml","price":12.0,"category":"bals"},{"id":"BALS-SABA-500","name":"Bio Balsamico","variant":"Most (Saba)","size":"500 ml","price":18.0,"category":"bals"},{"id":"BALS-EXTRA25-100","name":"Bio Balsamico","variant":"Extra 25 Jahre","size":"100 ml","price":110.0,"category":"bals"},{"id":"NEKTAR-BERGAMOTTO-750","name":"Nektar","variant":"Bergamotto","size":"750 ml","price":10.0,"category":"feinkost"},{"id":"NEKTAR-BERGAMOTTO-3000","name":"Nektar","variant":"Bergamotto","size":"3 L","price":27.0,"category":"feinkost"},{"id":"NEKTAR-BERGA100-3000","name":"Nektar","variant":"Berga-nektar 100%","size":"3 L","price":35.0,"category":"feinkost"},{"id":"NEKTAR-GRANATAPFEL-750","name":"Nektar","variant":"Granatapfel","size":"750 ml","price":13.0,"category":"feinkost"},{"id":"KRAEUTERSALZ","name":"Kraeutersalz","variant":null,"size":null,"price":4.0,"category":"feinkost"},{"id":"ORANGENMARMELADE","name":"Orangenmarmelade","variant":"Orange","size":null,"price":5.0,"category":"feinkost"},{"id":"GIFT-GROSS","name":"Geschenkspackung groß","variant":"5 Sorten","size":null,"price":65.0,"category":"gift"},{"id":"FRUIT-BIO-ORANGEN-8KG","name":"Bio-Orangen","variant":null,"size":"8kg","price":28.0,"category":"fruits"},{"id":"FRUIT-BIO-CLEMENTINEN-8KG","name":"Bio-Clementinen","variant":null,"size":"8kg","price":30.0,"category":"fruits"},{"id":"FRUIT-BIO-ZITRONEN-8KG","name":"Bio-Zitronen","variant":null,"size":"8kg","price":32.0,"category":"fruits"},{"id":"FRUIT-BIO-BERGAMOTTE-3KG","name":"Bio-Bergamotten","variant":null,"size":"3kg","price":15.0,"category":"fruits"},{"id":"KISTE-OEL-1L-12","name":"12er Kiste Öl","variant":null,"size":"12*1L","price":228.0,"category":"boxes"},{"id":"KISTE-BALS-WEISS-500-6","name":"6er Kiste Balsamico-Weiss","variant":null,"size":"6*500ml","price":102.0,"category":"boxes"},{"id":"KISTE-OEL-ZITRONE-750-6","name":"6er Kiste Zitronen-Öl","variant":null,"size":"6*750ml","price":150.0,"category":"boxes"}];
- 
-const lblTotal        = document.getElementById("lblTotal");
-const lblSubTotal     = document.getElementById("lblSubTotal");
-const lblDiscount     = document.getElementById("lblDiscount");
-const lblReciptText   = document.getElementById("lblReciptText");
-const btnOpenCam      = document.getElementById("btnOpenCam");
-const btnClearCart    = document.getElementById("btnClearCart");
-const btnClearOverride= document.getElementById('btnClearOverride');
-const btnDiscountZ    = document.getElementById("btnDiscountZ");
-const btnDiscountF    = document.getElementById("btnDiscountF");
-const btnSavePDF      = document.getElementById("btnSavePDF");
-const btnPrintPDF     = document.getElementById("btnPrintPDF");
-const btnWhatsapp     = document.getElementById("btnWhatsapp");
-const btnFreeItem     = document.getElementById("btnFreeItem");
-const divCart         = document.getElementById("divCart");
-const divDiscounts    = document.getElementById("divDiscounts");
-const givenInput      = document.getElementById('given-money');
-const changeRow       = document.getElementById('changeRow');
-const cartCount       = document.getElementById('cartCount');
-const productSearch   = document.getElementById('productSearch');
-const noResults       = document.getElementById('noResults');
- 
-const customername    = document.getElementById("customername");
-const customernumber  = document.getElementById("customernumber");
-const customeraddress = document.getElementById("customeraddress");
-const recipt          = document.getElementById("reciptid");
-const info            = document.getElementById("info");
- 
-btnOpenCam.onclick = startCam;
- 
-btnClearCart.onclick = () => {
-  cart = {};
-  discounts = {};
-  global_discount = 0;
-  lblReciptText.classList.add("hidden");
-  btnClearOverride.classList.add("hidden");
-  customername.value = "";
-  customernumber.value = "";
-  customeraddress.value = "";
-  recipt.value = "";
-  info.value = "";
-  givenInput.value = "";
-  changeRow.classList.add('hidden');
-  delete lblTotal.dataset.override;
-  renderCart();
-};
- 
-btnDiscountZ.onclick = () => {
-  global_discount = global_discount === 0.1 ? 0 : 0.1;
-  renderCart();
-};
-btnDiscountF.onclick = () => {
-  global_discount = global_discount === 0.15 ? 0 : 0.15;
-  renderCart();
-};
- 
-btnWhatsapp.onclick = async () => {
-  const text = buildReceiptText();
-  lblReciptText.classList.remove("hidden");
-  lblReciptText.value = text;
-  lblReciptText.select();
-  try { await navigator.clipboard.writeText(text); } catch {}
-};
- 
-function buildPDFDoc() {
-  const text = buildReceiptText();
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const margin = 48, maxWidth = 595 - margin * 2;
-  const lines = doc.splitTextToSize(text, maxWidth);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(12);
-  doc.text(lines, margin, 72);
-  return doc;
-}
- 
-function pdfFileName() {
-  return `Colline_Rechnung_${new Date().toISOString().slice(0, 10)}.pdf`;
-}
- 
-btnSavePDF.onclick = () => {
-  const doc = buildPDFDoc();
-  const url = URL.createObjectURL(doc.output("blob"));
-  const a = document.createElement("a");
-  a.href = url; a.download = pdfFileName(); a.style.display = "none";
-  document.body.appendChild(a); a.click();
-  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
-};
- 
-btnPrintPDF.onclick = () => {
-  const doc = buildPDFDoc();
-  const url = URL.createObjectURL(doc.output("blob"));
-  const iframe = document.createElement("iframe");
-  iframe.style.display = "none"; iframe.src = url;
-  document.body.appendChild(iframe);
-  iframe.onload = function () { iframe.contentWindow.focus(); iframe.contentWindow.print(); };
-};
- 
-btnFreeItem.onclick = () => { addToDiscount(lastAddedProduct.id); };
- 
-let productsById = {};
-let cart = {};
-let discounts = {};
-let lastAddedProduct = null;
-let global_discount = 0;
- 
-function euro(n) {
-  return n.toFixed(2).replace(".", ",") + " €";
-}
- 
-function nowStamp() {
-  const d = new Date();
-  const pad = x => String(x).padStart(2, "0");
-  return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()} – ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
- 
-function chCartQty(productId, changeValue) {
-  if (!cart[productId]) return;
-  cart[productId].qty += changeValue;
-  if (cart[productId].qty === 0) { delete cart[productId]; delete discounts[productId]; }
-  if (discounts[productId]) {
-    if (cart[productId] && cart[productId].qty < discounts[productId].qty)
-      discounts[productId].qty = cart[productId].qty;
-  }
-  renderCart();
-}
- 
-function chDiscountQty(productId, changeValue) {
-  if (!discounts[productId]) return;
-  discounts[productId].qty += changeValue;
-  if (cart[productId]) {
-    if (cart[productId].qty < discounts[productId].qty)
-      cart[productId].qty = discounts[productId].qty;
-  }
-  if (discounts[productId].qty === 0) delete discounts[productId];
-  renderCart();
-}
- 
-function addToCart(productId, qty = 1) {
-  const product = productsById[productId];
-  if (!product) return;
-  if (!cart[productId]) cart[productId] = { product, qty: 0 };
-  cart[productId].qty += qty;
-  lastAddedProduct = product;
-  renderCart();
-}
- 
-function addToDiscount(productId, qty = 1) {
-  const product = productsById[productId];
-  if (!product) return;
-  if (!discounts[productId]) discounts[productId] = { product, qty: 0, price: product.price };
-  discounts[productId].qty += qty;
-  renderCart();
-}
- 
-function subtotal() {
-  let s = 0;
-  for (const id in cart) { const {product,qty} = cart[id]; s += Number(product.price)*qty; }
-  return s;
-}
- 
-function discountAmount() {
-  let d = subtotal() * global_discount;
-  for (const id in discounts) {
-    const {product, qty, price} = discounts[id];
-    d += price * qty * (1 - global_discount);
-  }
-  return Math.round(d * 100) / 100;
-}
- 
-function total() { return Math.round((subtotal() - discountAmount()) * 100) / 100; }
- 
-function getEffectiveTotal() {
-  const override = parseFloat(lblTotal.dataset.override);
-  return isNaN(override) ? total() : override;
-}
- 
-function buildReceiptText() {
-  let lines = [];
-  lines.push("Colline degli Ulivi");
-  lines.push("Lieferschein");
-  lines.push(`Datum: ${nowStamp()}`);
-  if (customername.value) lines.push(`Name: ${customername.value}`);
-  if (customernumber.value) lines.push(`Nummer: ${customernumber.value}`);
-  if (customeraddress.value) lines.push(`Adresse: ${customeraddress.value}`);
-  if (recipt.value) lines.push(`Rechnungsnummer: ${recipt.value}`);
-  if (info.value) lines.push(`Informationen: \n"${info.value}"`);
-  lines.push("");
-  lines.push("EINKAUF:");
-  for (const id in cart) {
-    const {product, qty} = cart[id];
-    const sub = [product.variant, product.size].filter(Boolean).join(" · ");
-    const price = Number(product.price) * qty;
-    lines.push(`${qty}× (${euro(product.price)})${product.name}${sub ? " · " + sub : ""} … ${euro(price)}`);
-  }
-  lines.push("----------------------------------------------------------------");
-  lines.push(`ZWISCHENSUMME: ${euro(subtotal())}`);
-  lines.push("");
-  if (discountAmount() > 0) {
-    lines.push("ABZÜGE:");
-    for (const id in discounts) {
-      const {product, qty, price} = discounts[id];
-      const sub = [product.variant, product.size].filter(Boolean).join(" · ");
-      const discount = Number(product.price) * qty * (-1);
-      lines.push(`${qty}× (${euro(product.price)})${product.name}${sub ? " · " + sub : ""} … ${euro(discount)}`);
-    }
-    lines.push(""); lines.push(`Abzug: -${euro(discountAmount())}`);
-  }
-  const effectiveTotal = getEffectiveTotal();
-  lines.push(`SUMME: ${euro(effectiveTotal)}`);
-  const given = parseFloat(givenInput.value) || 0;
-  if (given !== 0) {
-    lines.push("----------------------------------------------------------------");
-    lines.push("Bargeld gegeben: " + euro(given));
-    lines.push("");
-    lines.push("RÜCKGELD: " + euro(Number(given - effectiveTotal)));
-  }
-  return lines.join("\n");
-}
- 
-function updateCartBadge() {
-  let totalQty = 0;
-  for (const id in cart) totalQty += cart[id].qty;
-  cartCount.textContent = totalQty;
-  if (totalQty === 0) {
-    cartCount.classList.add('zero');
-  } else {
-    cartCount.classList.remove('zero');
-  }
-}
- 
-function renderCart() {
-  divCart.innerHTML = "";
-  divDiscounts.innerHTML = "";
-  updateCartBadge();
- 
-  if (Object.keys(cart).length === 0) {
-    divCart.innerHTML = "<p style='color:#666;margin:0'></p>";
-    lblSubTotal.textContent = euro(0);
-    lblDiscount.textContent = euro(0);
-    delete lblTotal.dataset.override;
-    lblTotal.dataset.calc = 0;
-    lblTotal.value = euro(0);
-    lblTotal.readOnly = true;
-    lblTotal.classList.remove('total-editable--active');
-    btnSavePDF.disabled = true; btnPrintPDF.disabled = true;
-    btnWhatsapp.disabled = true; btnDiscountZ.disabled = true;
-    btnDiscountF.disabled = true; btnFreeItem.disabled = true;
-    btnDiscountZ.classList.remove("toggleOn"); btnDiscountF.classList.remove("toggleOn");
-    return;
-  }
- 
-  for (const id in cart) {
-    const {product, qty} = cart[id];
-    const row = document.createElement("div");
-    row.className = "item";
- 
-    const left = document.createElement("div");
-    const title = document.createElement("div"); title.className = "itemTitle"; title.textContent = product.name;
-    const variant = document.createElement("div"); variant.className = "itemSub";
-    variant.textContent = [product.variant, product.size].filter(Boolean).join(" · ");
-    left.appendChild(title);
-    if (variant.textContent) left.appendChild(variant);
- 
-    const right = document.createElement("div");
-    right.style.cssText = "display:flex;gap:10px;align-items:center";
- 
-    const controls = document.createElement("div"); controls.className = "qtyControls";
-    const minus = document.createElement("button"); minus.className = "qtyBtn"; minus.textContent = "+"; minus.onclick = () => chCartQty(id, 1);
-    const qtyEl = document.createElement("div"); qtyEl.className = "qty"; qtyEl.textContent = String(qty);
-    const plus  = document.createElement("button"); plus.className  = "qtyBtn"; plus.textContent  = "-"; plus.onclick  = () => chCartQty(id, -1);
-    controls.appendChild(plus); controls.appendChild(qtyEl); controls.appendChild(minus);
- 
-    const priceEl = document.createElement("div"); priceEl.className = "price";
-    priceEl.textContent = euro(Number(product.price) * qty * (1 - global_discount));
- 
-    right.appendChild(controls); right.appendChild(priceEl);
-    row.appendChild(left); row.appendChild(right);
-    divCart.appendChild(row);
-  }
- 
-  lblSubTotal.textContent = euro(subtotal());
- 
-  for (const id in discounts) {
-    const {product, qty, price} = discounts[id];
-    const row = document.createElement("div"); row.className = "item";
-    const left = document.createElement("div");
-    const title = document.createElement("div"); title.className = "itemTitle"; title.textContent = product.name;
-    const variant = document.createElement("div"); variant.className = "itemSub";
-    variant.textContent = [product.variant, product.size].filter(Boolean).join(" · ");
-    left.appendChild(title);
-    if (variant.textContent) left.appendChild(variant);
- 
-    const right = document.createElement("div");
-    right.style.cssText = "display:flex;gap:10px;align-items:center";
-    const controls = document.createElement("div"); controls.className = "qtyControls";
-    const minus = document.createElement("button"); minus.className = "qtyBtn"; minus.textContent = "+"; minus.onclick = () => chDiscountQty(id, 1);
-    const qtyEl = document.createElement("div"); qtyEl.className = "qty"; qtyEl.textContent = String(qty);
-    const plus  = document.createElement("button"); plus.className  = "qtyBtn"; plus.textContent  = "-"; plus.onclick  = () => chDiscountQty(id, -1);
-    controls.appendChild(plus); controls.appendChild(qtyEl); controls.appendChild(minus);
- 
-    const priceEl = document.createElement("div"); priceEl.className = "price";
-    priceEl.textContent = euro(price * qty * (1 - global_discount));
- 
-    right.appendChild(controls); right.appendChild(priceEl);
-    row.appendChild(left); row.appendChild(right);
-    divDiscounts.appendChild(row);
-  }
- 
-  lblDiscount.textContent = euro(discountAmount());
- 
-  const calcTotal = total();
-  lblTotal.dataset.calc = calcTotal;
-  const override = parseFloat(lblTotal.dataset.override);
-  lblTotal.value = euro(isNaN(override) ? calcTotal : override);
- 
-  lblReciptText.value = buildReceiptText();
- 
-  btnSavePDF.disabled = false; btnPrintPDF.disabled = false;
-  btnWhatsapp.disabled = false; btnDiscountZ.disabled = false;
-  btnDiscountF.disabled = false; btnFreeItem.disabled = false;
- 
-  if (global_discount === 0.1) {
-    btnDiscountZ.classList.add("toggleOn"); btnDiscountF.classList.remove("toggleOn");
-  } else if (global_discount === 0.15) {
-    btnDiscountZ.classList.remove("toggleOn"); btnDiscountF.classList.add("toggleOn");
-  } else {
-    btnDiscountZ.classList.remove("toggleOn"); btnDiscountF.classList.remove("toggleOn");
-  }
- 
-  lblReciptText.value = buildReceiptText();
-}
- 
-let html5QrcodeScanner;
- 
-function onScanSuccess(decodedText) {
-  decodedText = decodedText.replace("COLLINE:", "");
-  addToCart(decodedText);
-  html5QrcodeScanner.clear();
-}
- 
-function onScanFailure(error) { console.warn(`Code scan error = ${error}`); }
- 
-function startCam() {
-  html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: { width: 250, height: 250 } }, false);
-  html5QrcodeScanner.render(onScanSuccess, onScanFailure);
-}
- 
-function listProductsByCategory(product) {
-  let label = `(${euro(product.price)})`;
-  if (product.size) label += " " + product.size;
-  label += " " + product.name;
-  if (product.variant) label += " " + product.variant;
- 
-  const btn = document.createElement("button");
-  btn.textContent = label;
-  btn.dataset.search = label.toLowerCase();
-  btn.onclick = () => addToCart(product.id);
-  document.getElementById(product.category).appendChild(btn);
-}
- 
-// ── Product search filter ──────────────────────────────────────────────────
-function filterProducts() {
-  const query = productSearch.value.trim().toLowerCase();
-  const details = document.querySelectorAll('.products-panel details');
-  let anyVisible = false;
- 
-  details.forEach(detail => {
-    const buttons = detail.querySelectorAll('.menu button');
-    let visibleInCategory = 0;
- 
-    buttons.forEach(btn => {
-      const matches = !query || btn.dataset.search.includes(query);
-      btn.classList.toggle('hidden-by-search', !matches);
-      if (matches) visibleInCategory++;
-    });
- 
-    if (query) {
-      // show/expand categories that have matches; hide empty ones
-      if (visibleInCategory > 0) {
-        detail.style.display = '';
-        detail.open = true;
-        anyVisible = true;
-      } else {
-        detail.style.display = 'none';
-      }
-    } else {
-      // restore all, collapse (let user choose what to open)
-      detail.style.display = '';
-      detail.open = false;
-    }
-  });
- 
-  noResults.style.display = (query && !anyVisible) ? 'block' : 'none';
-}
- 
-productSearch.addEventListener('input', filterProducts);
- 
-// ── Load products (inline) ─────────────────────────────────────────────────
-function getProducts() {
-  PRODUCTS_DATA.forEach(product => {
-    productsById[product.id] = product;
-    listProductsByCategory(product);
-  });
-}
- 
-getProducts();
-</script>
+
+<script src="./app.js"></script>
 </body>
 </html>
- 
