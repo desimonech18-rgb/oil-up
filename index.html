@@ -19,8 +19,87 @@
         </svg>
         <h1>Colline Scan</h1>
       </div>
+
+      <button id="btnMenu" class="btn-menu" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sideMenu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+        <span id="menuBadge" class="menu-badge hidden">0</span>
+      </button>
     </div>
   </header>
+
+  <div id="menuOverlay" class="menu-overlay hidden"></div>
+
+  <aside id="sideMenu" class="side-menu" aria-hidden="true" aria-label="Gespeicherte Belege">
+    <div class="side-menu-head">
+      <h2 id="menuTitle">Gespeicherte Belege</h2>
+      <button id="btnCloseMenu" class="btn-icon" aria-label="Menü schließen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="menuListView" class="side-menu-body">
+      <div class="storage-note">
+        <strong>Nur auf diesem Gerät gespeichert.</strong>
+        Die Belege liegen im Speicher dieses Browsers. Sie verschwinden, wenn du
+        die Browserdaten löschst, einen anderen Browser oder ein anderes Gerät
+        verwendest oder im privaten Modus surfst. Ein Zeitlimit gibt es nicht –
+        eine Sicherung aber auch nicht.
+      </div>
+
+      <div class="order-stats">
+        <div class="order-stat">
+          <span class="order-stat-label">Heute</span>
+          <span id="statToday" class="order-stat-value">0</span>
+        </div>
+        <div class="order-stat">
+          <span class="order-stat-label">Gesamt</span>
+          <span id="statAll" class="order-stat-value">0</span>
+        </div>
+        <div class="order-stat order-stat--total">
+          <span class="order-stat-label">Umsatz heute</span>
+          <span id="statRevenue" class="order-stat-value">0,00 €</span>
+        </div>
+      </div>
+
+      <div id="orderList" class="order-list"></div>
+
+      <div class="menu-actions">
+        <button id="btnExportOrders" class="btn-secondary" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Alle als CSV
+        </button>
+        <button id="btnClearOrders" class="btn-danger" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          </svg>
+          Alle löschen
+        </button>
+      </div>
+    </div>
+
+    <div id="menuDetailView" class="side-menu-body hidden">
+      <button id="btnBackToList" class="btn-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="19" y1="12" x2="5" y2="12"/>
+          <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        Zurück zur Übersicht
+      </button>
+      <div id="orderDetail" class="order-detail"></div>
+    </div>
+  </aside>
 
   <main>
     <section class="panel camera-panel scanner_section">
@@ -298,6 +377,15 @@
             100% letztes Produkt
           </button>
         </div>
+        <button id="btnSaveOrder" class="btn-primary btn-large" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+          Bestellung speichern
+        </button>
+
         <div class="pdf-buttons">
           <button id="btnSavePDF" class="btn-primary btn-large" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
