@@ -396,6 +396,18 @@ button:disabled {
   white-space: nowrap;
 }
 
+.product-error {
+  background: linear-gradient(135deg, #fff5f5 0%, #fee2e2 100%);
+  border: 2px solid #fca5a5;
+  border-radius: var(--radius-md);
+  color: #991b1b;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
 .no-results {
   text-align: center;
   padding: 1.5rem;
@@ -897,141 +909,6 @@ button:disabled {
   text-align: center;
 }
 
-/* ── Tagesjournal ── */
-.journal-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.journal-stat {
-  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.85rem 0.5rem;
-  text-align: center;
-  transition: all var(--transition-base);
-}
-
-.journal-stat:hover {
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-sm);
-}
-
-.journal-stat--total {
-  border-color: var(--color-primary);
-  background: linear-gradient(135deg, #f0f4e8 0%, #ffffff 100%);
-}
-
-.journal-stat-label {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--color-text-muted);
-  margin-bottom: 0.25rem;
-}
-
-.journal-stat-value {
-  display: block;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-text);
-  line-height: 1.2;
-}
-
-.journal-stat--total .journal-stat-value {
-  color: var(--color-primary);
-}
-
-.journal-panel details {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  margin-bottom: 1rem;
-  transition: all var(--transition-base);
-}
-
-.journal-panel details:hover {
-  border-color: var(--color-primary);
-}
-
-.journal-panel summary {
-  padding: 0.85rem 1.1rem;
-  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  user-select: none;
-}
-
-.journal-panel summary svg {
-  width: 18px;
-  height: 18px;
-}
-
-.journal-list {
-  padding: 0.75rem;
-  background: white;
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.journal-entry {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 0.75rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.journal-entry:last-child {
-  border-bottom: none;
-}
-
-.journal-entry-main {
-  min-width: 0;
-}
-
-.journal-entry-no {
-  font-weight: 600;
-  color: var(--color-text);
-  font-size: 0.925rem;
-}
-
-.journal-entry-meta {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.journal-entry-total {
-  font-weight: 700;
-  color: var(--color-primary);
-  white-space: nowrap;
-}
-
-.journal-empty {
-  text-align: center;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-  padding: 1rem;
-}
-
-.journal-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
 /* ── Toasts ── */
 .toast-host {
   position: fixed;
@@ -1178,18 +1055,8 @@ footer small {
     min-width: 110px;
   }
 
-  .journal-actions {
-    grid-template-columns: 1fr;
-  }
 
-  .journal-stat-value {
-    font-size: 1.1rem;
-  }
 
-  .journal-entry {
-    flex-direction: row;
-    align-items: center;
-  }
 }
 
 /* ── Misc animations ── */
