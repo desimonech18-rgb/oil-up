@@ -22,6 +22,22 @@ const divCart = document.getElementById("divCart");
 const divDiscounts = document.getElementById("divDiscounts");
 const givenInput = document.getElementById('given-money');
 const changeRow  = document.getElementById('changeRow');
+const cartCount = document.getElementById("cartCount");
+const lblItemCount = document.getElementById("lblItemCount");
+const productSearch = document.getElementById("productSearch");
+const btnClearSearch = document.getElementById("btnClearSearch");
+const searchCount = document.getElementById("searchCount");
+const noResults = document.getElementById("noResults");
+const camLabel = document.getElementById("camLabel");
+const scanHint = document.getElementById("scanHint");
+const toastHost = document.getElementById("toastHost");
+const journalDate = document.getElementById("journalDate");
+const journalCount = document.getElementById("journalCount");
+const journalItems = document.getElementById("journalItems");
+const journalTotal = document.getElementById("journalTotal");
+const journalList = document.getElementById("journalList");
+const btnExportJournal = document.getElementById("btnExportJournal");
+const btnClearJournal = document.getElementById("btnClearJournal");
 
 
 const customername = document.getElementById("customername");
@@ -47,6 +63,9 @@ btnClearCart.onclick = () =>{
     changeRow.classList.add('hidden');
     // clear total override
     delete lblTotal.dataset.override;
+    // gespeicherten Verkauf verwerfen und neue Rechnungsnummer vergeben
+    storeRemove(STORE.sale);
+    ensureReceiptNumber();
     renderCart();
 }
 
@@ -67,8 +86,11 @@ btnWhatsapp.onclick = async () => {
   lblReciptText.select();
   try {
     await navigator.clipboard.writeText(text);
+    toast("Text in die Zwischenablage kopiert");
   } catch {
+    toast("Kopieren fehlgeschlagen – Text unten markiert", "warn");
   }
+  logSale();
 };
 
 /**
@@ -115,36 +137,32 @@ btnSavePDF.onclick = () => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }, 500);
+
+  toast("PDF gespeichert");
+  logSale();
 };
 
 /* ── Print PDF ── */
 btnPrintPDF.onclick = () => {
- const text = buildReceiptText();
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const doc = buildPDFDoc();
+  const url = URL.createObjectURL(doc.output("blob"));
 
-  const margin = 48;
-  const maxWidth = 595 - margin * 2;
-  const lines = doc.splitTextToSize(text, maxWidth);
+  const iframe = document.createElement("iframe");
+  iframe.style.display = "none";
+  iframe.src = url;
+  document.body.appendChild(iframe);
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(12);
-  doc.text(lines, margin, 72);
+  iframe.onload = function () {
+    iframe.contentWindow.focus();
+    iframe.contentWindow.print();
+    // Iframe und Blob wieder freigeben, sonst sammeln sie sich über den Tag an
+    setTimeout(() => {
+      if (iframe.parentNode) document.body.removeChild(iframe);
+      URL.revokeObjectURL(url);
+    }, 60000);
+  };
 
-  const fileName = `Colline_Rechnung_${new Date().toISOString().slice(0, 10)}.pdf`;
-const pdfBlob = doc.output("blob");
-const url = URL.createObjectURL(pdfBlob);
-
-const iframe = document.createElement("iframe");
-iframe.style.display = "none";
-iframe.src = url;
-
-document.body.appendChild(iframe);
-
-iframe.onload = function () {
-  iframe.contentWindow.focus();
-  iframe.contentWindow.print();
-};
+  logSale();
 };
 
 btnFreeItem.onclick = () => {
@@ -157,6 +175,328 @@ let cart = {};
 let discounts = {};
 let lastAddedProduct = null;
 let global_discount = 0;
+let restoring = false;
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Speicher (localStorage)
+   Alles hier ist "best effort": im Privat-Modus oder bei vollem
+   Speicher darf nichts davon die App zum Absturz bringen.
+   ══════════════════════════════════════════════════════════════════ */
+
+const STORE = {
+    sale: "colline.sale.v1",
+    log: "colline.log.v1",
+    seq: "colline.receiptSeq.v1"
+};
+
+function storeGet(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function storeSet(key, value) {
+    try { localStorage.setItem(key, value); return true; } catch { return false; }
+}
+
+function storeRemove(key) {
+    try { localStorage.removeItem(key); } catch {}
+}
+
+
+/* ── Toast-Meldungen ── */
+function toast(message, type = "ok") {
+    if (!toastHost) return;
+
+    const el = document.createElement("div");
+    el.className = `toast toast--${type}`;
+    el.textContent = message;
+    toastHost.appendChild(el);
+
+    setTimeout(() => {
+        el.classList.add("toast--out");
+        setTimeout(() => el.remove(), 300);
+    }, 2200);
+}
+
+function buzz(pattern) {
+    try {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch {}
+}
+
+
+/* ── Laufenden Verkauf sichern / wiederherstellen ── */
+function saveSale() {
+    if (restoring) return;
+
+    const data = {
+        cart: Object.keys(cart).map(id => ({ id, qty: cart[id].qty })),
+        discounts: Object.keys(discounts).map(id => ({
+            id,
+            qty: discounts[id].qty,
+            price: discounts[id].price
+        })),
+        global_discount,
+        override: lblTotal.dataset.override ?? null,
+        given: givenInput.value,
+        customer: {
+            name: customername.value,
+            number: customernumber.value,
+            address: customeraddress.value,
+            recipt: recipt.value,
+            info: info.value
+        },
+        ts: Date.now()
+    };
+
+    const hasContent =
+        data.cart.length > 0 ||
+        data.customer.name ||
+        data.customer.number ||
+        data.customer.address ||
+        data.customer.info;
+
+    if (hasContent) storeSet(STORE.sale, JSON.stringify(data));
+    else storeRemove(STORE.sale);
+}
+
+function restoreSale() {
+    const raw = storeGet(STORE.sale);
+    if (!raw) return false;
+
+    let data;
+    try { data = JSON.parse(raw); } catch { storeRemove(STORE.sale); return false; }
+
+    restoring = true;
+    try {
+        (data.cart || []).forEach(({ id, qty }) => {
+            const product = productsById[id];
+            if (product && qty > 0) cart[id] = { product, qty };
+        });
+
+        (data.discounts || []).forEach(({ id, qty, price }) => {
+            const product = productsById[id];
+            if (product && qty > 0) {
+                discounts[id] = { product, qty, price: price ?? product.price };
+            }
+        });
+
+        global_discount = data.global_discount || 0;
+        givenInput.value = data.given || "";
+
+        const c = data.customer || {};
+        customername.value = c.name || "";
+        customernumber.value = c.number || "";
+        customeraddress.value = c.address || "";
+        recipt.value = c.recipt || "";
+        info.value = c.info || "";
+
+        if (data.override !== null && data.override !== undefined) {
+            lblTotal.dataset.override = data.override;
+            btnClearOverride.classList.remove("hidden");
+        }
+    } finally {
+        restoring = false;
+    }
+
+    return Object.keys(cart).length > 0;
+}
+
+
+/* ── Rechnungsnummer ── */
+function nextReceiptNumber() {
+    const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
+    return String(last + 1).padStart(8, "0");
+}
+
+/** Füllt die Nummer nur, wenn das Feld leer ist – manuelle Eingaben bleiben. */
+function ensureReceiptNumber() {
+    if (!recipt.value.trim()) recipt.value = nextReceiptNumber();
+}
+
+/** Merkt sich die verwendete Nummer, damit die nächste darauf aufbaut. */
+function commitReceiptNumber() {
+    const n = parseInt(recipt.value, 10);
+    if (!isNaN(n)) storeSet(STORE.seq, String(n));
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Tagesjournal
+   ══════════════════════════════════════════════════════════════════ */
+
+function readLog() {
+    const raw = storeGet(STORE.log);
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeLog(entries) {
+    storeSet(STORE.log, JSON.stringify(entries));
+}
+
+function dayKey(ts) {
+    const d = new Date(ts);
+    const pad = x => String(x).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * Schreibt den aktuellen Verkauf ins Journal.
+ * Gleiche Rechnungsnummer am selben Tag überschreibt den Eintrag,
+ * damit "PDF speichern" + "PDF drucken" + WhatsApp nicht dreifach zählen.
+ */
+function logSale() {
+    if (Object.keys(cart).length === 0) return;
+
+    const now = Date.now();
+    const no = recipt.value.trim() || "—";
+    const entry = {
+        no,
+        ts: now,
+        day: dayKey(now),
+        items: cartItemCount(),
+        total: getEffectiveTotal(),
+        customer: customername.value.trim(),
+        lines: Object.keys(cart).map(id => ({
+            id,
+            qty: cart[id].qty,
+            price: Number(cart[id].product.price)
+        }))
+    };
+
+    const log = readLog();
+    const idx = log.findIndex(e => e.no === entry.no && e.day === entry.day);
+    if (idx >= 0) log[idx] = entry;
+    else log.push(entry);
+
+    writeLog(log);
+    commitReceiptNumber();
+    renderJournal();
+}
+
+function renderJournal() {
+    const today = dayKey(Date.now());
+    const log = readLog();
+    const todays = log.filter(e => e.day === today);
+
+    const sales = todays.length;
+    const items = todays.reduce((sum, e) => sum + (e.items || 0), 0);
+    const revenue = todays.reduce((sum, e) => sum + (Number(e.total) || 0), 0);
+
+    journalDate.textContent = new Date().toLocaleDateString("de-AT", {
+        day: "2-digit", month: "2-digit", year: "numeric"
+    });
+    journalCount.textContent = sales;
+    journalItems.textContent = items;
+    journalTotal.textContent = euro(revenue);
+
+    journalList.innerHTML = "";
+
+    if (todays.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "journal-empty";
+        empty.textContent = "Heute noch keine Verkäufe erfasst.";
+        journalList.appendChild(empty);
+    } else {
+        // Neueste zuerst
+        [...todays].sort((a, b) => b.ts - a.ts).forEach(e => {
+            const row = document.createElement("div");
+            row.className = "journal-entry";
+
+            const main = document.createElement("div");
+            main.className = "journal-entry-main";
+
+            const no = document.createElement("div");
+            no.className = "journal-entry-no";
+            no.textContent = `Nr. ${e.no}`;
+
+            const meta = document.createElement("div");
+            meta.className = "journal-entry-meta";
+            const time = new Date(e.ts).toLocaleTimeString("de-AT", {
+                hour: "2-digit", minute: "2-digit"
+            });
+            meta.textContent = [time, `${e.items} Produkte`, e.customer]
+                .filter(Boolean).join(" · ");
+
+            main.appendChild(no);
+            main.appendChild(meta);
+
+            const total = document.createElement("div");
+            total.className = "journal-entry-total";
+            total.textContent = euro(Number(e.total) || 0);
+
+            row.appendChild(main);
+            row.appendChild(total);
+            journalList.appendChild(row);
+        });
+    }
+
+    const hasAny = log.length > 0;
+    btnExportJournal.disabled = !hasAny;
+    btnClearJournal.disabled = !hasAny;
+}
+
+function csvCell(value) {
+    const s = String(value ?? "");
+    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function exportJournalCSV() {
+    const log = readLog();
+    if (log.length === 0) return;
+
+    // Semikolon-getrennt: so öffnet Excel auf deutschen Systemen sauber
+    const rows = [["Datum", "Zeit", "Rechnungsnummer", "Kunde", "Produkte", "Summe"]];
+
+    [...log].sort((a, b) => a.ts - b.ts).forEach(e => {
+        const d = new Date(e.ts);
+        rows.push([
+            d.toLocaleDateString("de-AT"),
+            d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }),
+            e.no,
+            e.customer || "",
+            e.items,
+            // Komma als Dezimaltrenner, passend zur deutschen Excel-Variante
+            (Number(e.total) || 0).toFixed(2).replace(".", ",")
+        ]);
+    });
+
+    const csv = rows.map(r => r.map(csvCell).join(";")).join("\r\n");
+    // BOM, damit Excel die Umlaute richtig liest
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Colline_Journal_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+
+    setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }, 500);
+
+    toast("Journal exportiert");
+}
+
+btnExportJournal.onclick = exportJournalCSV;
+
+btnClearJournal.onclick = () => {
+    const log = readLog();
+    if (log.length === 0) return;
+    if (!confirm(`${log.length} Journaleinträge endgültig löschen?`)) return;
+    storeRemove(STORE.log);
+    renderJournal();
+    toast("Journal geleert", "warn");
+};
 
 
 async function getProducts(){
@@ -302,6 +642,7 @@ function buildReceiptText() {
         lines.push(line);
     }
     lines.push("----------------------------------------------------------------");
+    lines.push(`PRODUKTE GESAMT: ${cartItemCount()}`);
     lines.push(`ZWISCHENSUMME: ${euro(subtotal())}`);
     lines.push("");
     if (discountAmount() > 0) {
@@ -330,9 +671,36 @@ function buildReceiptText() {
 }
 
 
+/**
+ * Gesamtanzahl der Produkte im Warenkorb (Summe aller Mengen,
+ * nicht die Anzahl der verschiedenen Artikel).
+ */
+function cartItemCount() {
+    let count = 0;
+    for (const id in cart) count += cart[id].qty;
+    return count;
+}
+
+function renderCartCount() {
+    const count = cartItemCount();
+
+    if (cartCount.textContent !== String(count)) {
+        cartCount.classList.remove("bump");
+        void cartCount.offsetWidth;
+        cartCount.classList.add("bump");
+    }
+
+    cartCount.textContent = count;
+    cartCount.classList.toggle("is-empty", count === 0);
+    lblItemCount.textContent = count;
+}
+
 function renderCart(){
     divCart.innerHTML = "";
     divDiscounts.innerHTML = "";
+    renderCartCount();
+    // renderCart() läuft nach jeder Änderung – guter Ort zum Sichern
+    saveSale();
 
     if (Object.keys(cart).length === 0) {
         divCart.innerHTML = "<p style='color:#666;margin:0'></p>";
@@ -496,24 +864,72 @@ function renderCart(){
 }
 
 let html5QrcodeScanner;
+let scannerActive = false;
+// Verhindert, dass ein stillstehender Code 10x pro Sekunde gezählt wird
+const scanCooldown = {};
+const SCAN_COOLDOWN_MS = 1500;
 
 function onScanSuccess(decodedText) {
-  decodedText = decodedText.replace("COLLINE:", "");
-  addToCart(decodedText);
-  html5QrcodeScanner.clear();
+  const id = String(decodedText).replace("COLLINE:", "").trim();
+  if (!id) return;
+
+  const now = Date.now();
+  if (scanCooldown[id] && now - scanCooldown[id] < SCAN_COOLDOWN_MS) return;
+  scanCooldown[id] = now;
+
+  const product = productsById[id];
+  if (!product) {
+    toast(`Unbekannter Code: ${id}`, "warn");
+    buzz([60, 50, 60]);
+    return;
+  }
+
+  addToCart(id);
+  const label = [product.name, product.variant, product.size].filter(Boolean).join(" · ");
+  toast(`${label} hinzugefügt`);
+  buzz(40);
 }
 
 function onScanFailure(error) {
-  console.warn(`Code scan error = ${error}`);
+  // Läuft pro Frame ohne erkannten Code – bewusst still.
+}
+
+function setCamButton(active) {
+  if (camLabel) camLabel.textContent = active ? "Kamera stoppen" : "Kamera starten";
+  btnOpenCam.classList.toggle("btn-danger", active);
+  btnOpenCam.classList.toggle("btn-primary", !active);
+  if (scanHint) scanHint.classList.toggle("hidden", !active);
 }
 
 function startCam() {
-  html5QrcodeScanner = new Html5QrcodeScanner(
-    "reader",
-    { fps: 10, qrbox: { width: 250, height: 250 } },
-    false
-  );
-  html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+  // Zweiter Klick stoppt den Scanner wieder
+  if (scannerActive) {
+    stopCam();
+    return;
+  }
+
+  try {
+    html5QrcodeScanner = new Html5QrcodeScanner(
+      "reader",
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      false
+    );
+    // Kein clear() im Erfolgsfall: der Scanner bleibt für den nächsten Code offen
+    html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+    scannerActive = true;
+    setCamButton(true);
+  } catch (err) {
+    console.error(err);
+    toast("Kamera konnte nicht gestartet werden", "error");
+  }
+}
+
+function stopCam() {
+  if (html5QrcodeScanner) {
+    try { html5QrcodeScanner.clear(); } catch (err) { console.warn(err); }
+  }
+  scannerActive = false;
+  setCamButton(false);
 }
 
 function listProductsByCategory(product) {
@@ -522,9 +938,123 @@ function listProductsByCategory(product) {
   label += " " + product.name;
   if (product.variant) label += " " + product.variant;
 
-  document.getElementById(product.category).innerHTML +=
-    `<button onclick="addToCart('${product.id}')">${label}</button>`;
+  // Durchsuchbarer Text: Name, Variante, Größe und Artikelnummer
+  const haystack = [product.name, product.variant, product.size, product.id]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  const btn = document.createElement("button");
+  btn.textContent = label;
+  btn.dataset.search = haystack;
+  btn.onclick = () => addToCart(product.id);
+
+  document.getElementById(product.category).appendChild(btn);
 }
 
 
-getProducts();
+/* ── Produktsuche ── */
+function filterProducts() {
+  const query = productSearch.value.trim().toLowerCase();
+  const terms = query.split(/\s+/).filter(Boolean);
+  let visibleTotal = 0;
+
+  document.querySelectorAll(".products-panel details").forEach((detail) => {
+    const buttons = detail.querySelectorAll(".menu button");
+    let visibleInCategory = 0;
+
+    buttons.forEach((btn) => {
+      // Jedes Suchwort muss vorkommen ("zitrone 250" findet Zitronenöl 250 ml)
+      const matches = terms.every((t) => btn.dataset.search.includes(t));
+      btn.classList.toggle("hidden-by-search", !matches);
+      if (matches) visibleInCategory++;
+    });
+
+    visibleTotal += visibleInCategory;
+
+    if (terms.length === 0) {
+      // Suche leer: alles wieder anzeigen und zuklappen
+      detail.classList.remove("hidden-by-search");
+      detail.open = false;
+    } else {
+      // Kategorien ohne Treffer ausblenden, Treffer automatisch aufklappen
+      detail.classList.toggle("hidden-by-search", visibleInCategory === 0);
+      detail.open = visibleInCategory > 0;
+    }
+  });
+
+  if (terms.length === 0) {
+    searchCount.classList.add("hidden");
+    noResults.classList.add("hidden");
+    btnClearSearch.classList.add("hidden");
+  } else {
+    searchCount.textContent =
+      visibleTotal === 1 ? "1 Treffer" : `${visibleTotal} Treffer`;
+    searchCount.classList.remove("hidden");
+    noResults.classList.toggle("hidden", visibleTotal > 0);
+    btnClearSearch.classList.remove("hidden");
+  }
+}
+
+function clearSearch() {
+  productSearch.value = "";
+  filterProducts();
+  productSearch.focus();
+}
+
+productSearch.addEventListener("input", filterProducts);
+
+productSearch.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    clearSearch();
+  }
+  // Enter legt den einzigen Treffer direkt in den Warenkorb
+  if (e.key === "Enter") {
+    const hits = document.querySelectorAll(
+      ".products-panel .menu button:not(.hidden-by-search)"
+    );
+    if (hits.length === 1) {
+      e.preventDefault();
+      hits[0].click();
+    }
+  }
+});
+
+btnClearSearch.addEventListener("click", clearSearch);
+
+
+/* ── Tastenkürzel: "/" oder Strg/Cmd+K springt in die Suche ── */
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  const typing = tag === "input" || tag === "textarea" || e.target.isContentEditable;
+
+  if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+    e.preventDefault();
+    productSearch.focus();
+    productSearch.select();
+  }
+});
+
+
+/* ── Kundenfelder ebenfalls laufend sichern ── */
+[customername, customernumber, customeraddress, recipt, info, givenInput]
+  .forEach(el => el.addEventListener("input", saveSale));
+
+
+/* ── Start ── */
+getProducts()
+  .then(() => {
+    const restored = restoreSale();
+    ensureReceiptNumber();
+    renderCart();
+    renderJournal();
+
+    if (restored) {
+      toast(`Warenkorb wiederhergestellt (${cartItemCount()} Produkte)`);
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    toast("Produkte konnten nicht geladen werden", "error");
+  });
