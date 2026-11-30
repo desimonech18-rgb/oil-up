@@ -32,13 +32,6 @@ const noResults = document.getElementById("noResults");
 const camLabel = document.getElementById("camLabel");
 const scanHint = document.getElementById("scanHint");
 const toastHost = document.getElementById("toastHost");
-const journalDate = document.getElementById("journalDate");
-const journalCount = document.getElementById("journalCount");
-const journalItems = document.getElementById("journalItems");
-const journalTotal = document.getElementById("journalTotal");
-const journalList = document.getElementById("journalList");
-const btnExportJournal = document.getElementById("btnExportJournal");
-const btnClearJournal = document.getElementById("btnClearJournal");
 
 
 const customername = document.getElementById("customername");
@@ -91,7 +84,7 @@ btnWhatsapp.onclick = async () => {
   } catch {
     toast("Kopieren fehlgeschlagen – Text unten markiert", "warn");
   }
-  logSale();
+  commitReceiptNumber();
 };
 
 /**
@@ -140,7 +133,7 @@ btnSavePDF.onclick = () => {
   }, 500);
 
   toast("PDF gespeichert");
-  logSale();
+  commitReceiptNumber();
 };
 
 /* ── Print PDF ── */
@@ -163,7 +156,7 @@ btnPrintPDF.onclick = () => {
     }, 60000);
   };
 
-  logSale();
+  commitReceiptNumber();
 };
 
 btnFreeItem.onclick = () => {
@@ -282,7 +275,6 @@ givenInput.addEventListener('input', updateChange);
 
 const STORE = {
     sale: "colline.sale.v1",
-    log: "colline.log.v1",
     seq: "colline.receiptSeq.v1"
 };
 
@@ -416,183 +408,6 @@ function commitReceiptNumber() {
     if (!isNaN(n)) storeSet(STORE.seq, String(n));
 }
 
-
-/* ══════════════════════════════════════════════════════════════════
-   Tagesjournal
-   ══════════════════════════════════════════════════════════════════ */
-
-function readLog() {
-    const raw = storeGet(STORE.log);
-    if (!raw) return [];
-    try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
-}
-
-function writeLog(entries) {
-    storeSet(STORE.log, JSON.stringify(entries));
-}
-
-function dayKey(ts) {
-    const d = new Date(ts);
-    const pad = x => String(x).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/**
- * Schreibt den aktuellen Verkauf ins Journal.
- * Gleiche Rechnungsnummer am selben Tag überschreibt den Eintrag,
- * damit "PDF speichern" + "PDF drucken" + WhatsApp nicht dreifach zählen.
- */
-function logSale() {
-    if (Object.keys(cart).length === 0) return;
-
-    const now = Date.now();
-    const no = recipt.value.trim() || "—";
-    const entry = {
-        no,
-        ts: now,
-        day: dayKey(now),
-        items: cartItemCount(),
-        total: getEffectiveTotal(),
-        customer: customername.value.trim(),
-        lines: Object.keys(cart).map(id => ({
-            id,
-            qty: cart[id].qty,
-            price: Number(cart[id].product.price)
-        }))
-    };
-
-    const log = readLog();
-    const idx = log.findIndex(e => e.no === entry.no && e.day === entry.day);
-    if (idx >= 0) log[idx] = entry;
-    else log.push(entry);
-
-    writeLog(log);
-    commitReceiptNumber();
-    renderJournal();
-}
-
-function renderJournal() {
-    const today = dayKey(Date.now());
-    const log = readLog();
-    const todays = log.filter(e => e.day === today);
-
-    const sales = todays.length;
-    const items = todays.reduce((sum, e) => sum + (e.items || 0), 0);
-    const revenue = todays.reduce((sum, e) => sum + (Number(e.total) || 0), 0);
-
-    journalDate.textContent = new Date().toLocaleDateString("de-AT", {
-        day: "2-digit", month: "2-digit", year: "numeric"
-    });
-    journalCount.textContent = sales;
-    journalItems.textContent = items;
-    journalTotal.textContent = euro(revenue);
-
-    journalList.innerHTML = "";
-
-    if (todays.length === 0) {
-        const empty = document.createElement("p");
-        empty.className = "journal-empty";
-        empty.textContent = "Heute noch keine Verkäufe erfasst.";
-        journalList.appendChild(empty);
-    } else {
-        // Neueste zuerst
-        [...todays].sort((a, b) => b.ts - a.ts).forEach(e => {
-            const row = document.createElement("div");
-            row.className = "journal-entry";
-
-            const main = document.createElement("div");
-            main.className = "journal-entry-main";
-
-            const no = document.createElement("div");
-            no.className = "journal-entry-no";
-            no.textContent = `Nr. ${e.no}`;
-
-            const meta = document.createElement("div");
-            meta.className = "journal-entry-meta";
-            const time = new Date(e.ts).toLocaleTimeString("de-AT", {
-                hour: "2-digit", minute: "2-digit"
-            });
-            meta.textContent = [time, `${e.items} Produkte`, e.customer]
-                .filter(Boolean).join(" · ");
-
-            main.appendChild(no);
-            main.appendChild(meta);
-
-            const total = document.createElement("div");
-            total.className = "journal-entry-total";
-            total.textContent = euro(Number(e.total) || 0);
-
-            row.appendChild(main);
-            row.appendChild(total);
-            journalList.appendChild(row);
-        });
-    }
-
-    const hasAny = log.length > 0;
-    btnExportJournal.disabled = !hasAny;
-    btnClearJournal.disabled = !hasAny;
-}
-
-function csvCell(value) {
-    const s = String(value ?? "");
-    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function exportJournalCSV() {
-    const log = readLog();
-    if (log.length === 0) return;
-
-    // Semikolon-getrennt: so öffnet Excel auf deutschen Systemen sauber
-    const rows = [["Datum", "Zeit", "Rechnungsnummer", "Kunde", "Produkte", "Summe"]];
-
-    [...log].sort((a, b) => a.ts - b.ts).forEach(e => {
-        const d = new Date(e.ts);
-        rows.push([
-            d.toLocaleDateString("de-AT"),
-            d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }),
-            e.no,
-            e.customer || "",
-            e.items,
-            // Komma als Dezimaltrenner, passend zur deutschen Excel-Variante
-            (Number(e.total) || 0).toFixed(2).replace(".", ",")
-        ]);
-    });
-
-    const csv = rows.map(r => r.map(csvCell).join(";")).join("\r\n");
-    // BOM, damit Excel die Umlaute richtig liest
-    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Colline_Journal_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-
-    setTimeout(() => {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    }, 500);
-
-    toast("Journal exportiert");
-}
-
-btnExportJournal.onclick = exportJournalCSV;
-
-btnClearJournal.onclick = () => {
-    const log = readLog();
-    if (log.length === 0) return;
-    if (!confirm(`${log.length} Journaleinträge endgültig löschen?`)) return;
-    storeRemove(STORE.log);
-    renderJournal();
-    toast("Journal geleert", "warn");
-};
 
 
 async function getProducts(){
@@ -1187,7 +1002,6 @@ getProducts()
     const restored = restoreSale();
     ensureReceiptNumber();
     renderCart();
-    renderJournal();
 
     if (restored) {
       toast(`Warenkorb wiederhergestellt (${cartItemCount()} Produkte)`);
@@ -1198,7 +1012,6 @@ getProducts()
     // Beides: kurzer Toast und eine Meldung, die stehen bleibt
     toast("Produkte konnten nicht geladen werden", "error");
     showProductError(err.message || "Produkte konnten nicht geladen werden.");
-    // Journal und Rechnungsnummer funktionieren auch ohne Katalog
+    // Rechnungsnummer funktioniert auch ohne Katalog
     ensureReceiptNumber();
-    renderJournal();
   });
