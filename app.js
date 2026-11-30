@@ -22,6 +22,7 @@ const divCart = document.getElementById("divCart");
 const divDiscounts = document.getElementById("divDiscounts");
 const givenInput = document.getElementById('given-money');
 const changeRow  = document.getElementById('changeRow');
+const lblChange = document.getElementById('lblChange');
 const cartCount = document.getElementById("cartCount");
 const lblItemCount = document.getElementById("lblItemCount");
 const productSearch = document.getElementById("productSearch");
@@ -176,6 +177,101 @@ let discounts = {};
 let lastAddedProduct = null;
 let global_discount = 0;
 let restoring = false;
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Summe bearbeiten & Rückgeld
+   Lag früher als eigenes <script> in index.html. Dadurch war
+   updateChange() von außen nicht erreichbar und das Rückgeld blieb
+   stehen, wenn sich der Warenkorb änderte.
+   ══════════════════════════════════════════════════════════════════ */
+
+function formatEuro(value) {
+    return value.toLocaleString('de-AT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+}
+
+function getTotalFromInput() {
+    const raw = (lblTotal.value || '0').replace(/[€\s]/g, '').replace(',', '.');
+    return parseFloat(raw) || 0;
+}
+
+function updateChange() {
+    const totalValue = getTotalFromInput();
+    const given = parseFloat(givenInput.value) || 0;
+    const change = given - totalValue;
+
+    lblChange.classList.remove('change-animate');
+    void lblChange.offsetWidth;
+    lblChange.classList.add('change-animate');
+
+    if (given === 0) {
+        changeRow.classList.add('hidden');
+    } else if (change < 0) {
+        changeRow.classList.remove('hidden');
+        changeRow.classList.add('change-negative');
+        lblChange.textContent = '– ' + formatEuro(Math.abs(change));
+    } else {
+        changeRow.classList.remove('hidden');
+        changeRow.classList.remove('change-negative');
+        lblChange.textContent = formatEuro(change);
+    }
+}
+
+// Klick macht das Summenfeld editierbar
+lblTotal.addEventListener('click', function () {
+    if (!this.readOnly) return;
+    this.readOnly = false;
+    this.classList.add('total-editable--active');
+    const raw = (this.value || '').replace(/[€\s]/g, '').replace(',', '.');
+    this.value = raw === '0.00' || raw === '0' ? '' : raw;
+    this.select();
+});
+
+// Verlassen bestätigt den Wert
+lblTotal.addEventListener('blur', function () {
+    this.readOnly = true;
+    this.classList.remove('total-editable--active');
+    const raw = parseFloat((this.value || '').replace(',', '.'));
+    const calc = parseFloat(this.dataset.calc) || 0;
+
+    if (!isNaN(raw) && raw !== calc) {
+        this.dataset.override = raw;
+        this.value = formatEuro(raw);
+        btnClearOverride.classList.remove('hidden');
+    } else {
+        delete this.dataset.override;
+        this.value = formatEuro(calc);
+        btnClearOverride.classList.add('hidden');
+    }
+    updateChange();
+    saveSale();
+});
+
+// Enter bestätigt, Escape verwirft
+lblTotal.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+    if (e.key === 'Escape') {
+        delete this.dataset.override;
+        this.readOnly = true;
+        this.classList.remove('total-editable--active');
+        const calc = parseFloat(this.dataset.calc) || 0;
+        this.value = formatEuro(calc);
+        btnClearOverride.classList.add('hidden');
+        updateChange();
+        saveSale();
+    }
+});
+
+btnClearOverride.addEventListener('click', function () {
+    delete lblTotal.dataset.override;
+    const calc = parseFloat(lblTotal.dataset.calc) || 0;
+    lblTotal.value = formatEuro(calc);
+    this.classList.add('hidden');
+    updateChange();
+    saveSale();
+});
+
+givenInput.addEventListener('input', updateChange);
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -501,18 +597,57 @@ btnClearJournal.onclick = () => {
 
 async function getProducts(){
     const url = "./products.json";
-    try {
-        const response =await fetch(url);
-        if (!response.ok) throw new Error(`Response status: ${response.status}`);
-        const result =await response.json();
 
-        result.forEach(product => {
-            productsById[product.id] = product;
-            listProductsByCategory(product);
-        });
-    } catch (error) {
-        console.error(error.message);
+    // Wird die Datei lokal per Doppelklick geöffnet, blockiert der Browser
+    // jeden fetch() – das ist kein Fehler im Code, sondern eine Sicherheitsregel.
+    if (location.protocol === "file:") {
+        throw new Error(
+            "Die Seite wurde direkt aus dem Dateisystem geöffnet (file://). " +
+            "Browser blockieren dabei das Laden von products.json. " +
+            "Bitte über einen Webserver öffnen, z. B. 'python3 -m http.server'."
+        );
     }
+
+    // cache: "no-cache" erzwingt eine Rückfrage beim Server.
+    // Ohne das liefert der Browser nach einer Preisänderung weiter die alte Datei.
+    const response = await fetch(url, { cache: "no-cache" });
+    if (!response.ok) {
+        throw new Error(`products.json konnte nicht geladen werden (HTTP ${response.status}).`);
+    }
+
+    let result;
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("products.json ist kein gültiges JSON – bitte Datei prüfen.");
+    }
+
+    if (!Array.isArray(result)) {
+        throw new Error("products.json muss eine Liste von Produkten enthalten.");
+    }
+
+    result.forEach(product => {
+        productsById[product.id] = product;
+        listProductsByCategory(product);
+    });
+
+    return result.length;
+}
+
+
+/** Sichtbare Fehlermeldung im Produktbereich – ein Toast verschwindet zu schnell. */
+function showProductError(message) {
+    const panel = document.querySelector(".products-panel");
+    if (!panel) return;
+
+    let box = document.getElementById("productError");
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "productError";
+        box.className = "product-error";
+        panel.insertBefore(box, panel.querySelector("details"));
+    }
+    box.textContent = message;
 }
 
 
@@ -720,6 +855,7 @@ function renderCart(){
         btnFreeItem.disabled = true;
         btnDiscountZ.classList.remove("toggleOn");
         btnDiscountF.classList.remove("toggleOn");
+        updateChange();
         return;
     }
 
@@ -837,6 +973,9 @@ function renderCart(){
     const override = parseFloat(lblTotal.dataset.override);
     const displayTotal = isNaN(override) ? calcTotal : override;
     lblTotal.value = euro(displayTotal);
+
+    // Summe hat sich geändert -> Rückgeld muss neu gerechnet werden
+    updateChange();
 
     lblReciptText.value = buildReceiptText();
 
@@ -1056,5 +1195,10 @@ getProducts()
   })
   .catch(err => {
     console.error(err);
+    // Beides: kurzer Toast und eine Meldung, die stehen bleibt
     toast("Produkte konnten nicht geladen werden", "error");
+    showProductError(err.message || "Produkte konnten nicht geladen werden.");
+    // Journal und Rechnungsnummer funktionieren auch ohne Katalog
+    ensureReceiptNumber();
+    renderJournal();
   });
