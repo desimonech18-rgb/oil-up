@@ -9,7 +9,6 @@ const lblTotal = document.getElementById("lblTotal");
 const lblSubTotal = document.getElementById("lblSubTotal");
 const lblDiscount = document.getElementById("lblDiscount");
 const lblReciptText = document.getElementById("lblReciptText")
-const btnOpenCam = document.getElementById("btnOpenCam");
 const btnClearCart = document.getElementById("btnClearCart");
 const btnClearOverride = document.getElementById('btnClearOverride');
 const btnDiscountZ = document.getElementById("btnDiscountZ");
@@ -46,8 +45,10 @@ const statRevenue = document.getElementById("statRevenue");
 const btnExportOrders = document.getElementById("btnExportOrders");
 const btnClearOrders = document.getElementById("btnClearOrders");
 const btnSaveOrder = document.getElementById("btnSaveOrder");
-const camLabel = document.getElementById("camLabel");
-const scanHint = document.getElementById("scanHint");
+const cartBar = document.getElementById("cartBar");
+const cartBarCount = document.getElementById("cartBarCount");
+const cartBarTotal = document.getElementById("cartBarTotal");
+const cartPanel = document.getElementById("cartPanel");
 const toastHost = document.getElementById("toastHost");
 
 
@@ -56,8 +57,6 @@ const customernumber = document.getElementById("customernumber");
 const customeraddress = document.getElementById("customeraddress");
 const recipt = document.getElementById("reciptid");
 const info = document.getElementById("info");
-
-btnOpenCam.onclick = startCam;
 
 btnClearCart.onclick = () =>{
     cart = {};
@@ -316,9 +315,15 @@ function getTotalFromInput() {
     return parseFloat(raw) || 0;
 }
 
+/** "12,50", "12.50" oder "12" -> 12.5; leer/ungültig -> 0 */
+function parseMoney(text) {
+    const v = parseFloat(String(text || "").replace(/[€\s]/g, "").replace(",", "."));
+    return isNaN(v) ? 0 : v;
+}
+
 function updateChange() {
     const totalValue = getTotalFromInput();
-    const given = parseFloat(givenInput.value) || 0;
+    const given = parseMoney(givenInput.value);
     const change = given - totalValue;
 
     lblChange.classList.remove('change-animate');
@@ -365,6 +370,7 @@ lblTotal.addEventListener('blur', function () {
         btnClearOverride.classList.add('hidden');
     }
     updateChange();
+    renderCartBar();
     saveSale();
 });
 
@@ -379,6 +385,7 @@ lblTotal.addEventListener('keydown', function (e) {
         this.value = formatEuro(calc);
         btnClearOverride.classList.add('hidden');
         updateChange();
+        renderCartBar();
         saveSale();
     }
 });
@@ -389,6 +396,7 @@ btnClearOverride.addEventListener('click', function () {
     lblTotal.value = formatEuro(calc);
     this.classList.add('hidden');
     updateChange();
+    renderCartBar();
     saveSale();
 });
 
@@ -434,13 +442,6 @@ function toast(message, type = "ok") {
         setTimeout(() => el.remove(), 300);
     }, 2200);
 }
-
-function buzz(pattern) {
-    try {
-        if (navigator.vibrate) navigator.vibrate(pattern);
-    } catch {}
-}
-
 
 /* ── Laufenden Verkauf sichern / wiederherstellen ── */
 function saveSale() {
@@ -1029,7 +1030,7 @@ function getEffectiveTotal() {
 function snapshotOrder() {
     const now = Date.now();
     const effectiveTotal = getEffectiveTotal();
-    const given = parseFloat(givenInput.value) || 0;
+    const given = parseMoney(givenInput.value);
 
     const pack = (entry, priceOverride) => ({
         id: entry.product.id,
@@ -1149,6 +1150,7 @@ function renderCart(){
     divCart.innerHTML = "";
     divDiscounts.innerHTML = "";
     renderCartCount();
+    renderProductBadges();
 
     // Händisch gesetzte Summe gilt nur für den Warenkorb, für den sie
     // eingegeben wurde. Ändert sich die berechnete Summe (Produkt dazu/weg,
@@ -1190,6 +1192,7 @@ function renderCart(){
         btnDiscountZ.classList.remove("toggleOn");
         btnDiscountF.classList.remove("toggleOn");
         updateChange();
+        renderCartBar();
         return;
     }
 
@@ -1205,21 +1208,22 @@ function renderCart(){
         const variant = document.createElement("div");
         variant.className = "itemSub";
         variant.textContent = [product.variant, product.size].filter(Boolean).join(" · ");
+        left.className = "itemLeft";
         left.appendChild(title);
         if (variant.textContent) left.appendChild(variant);
 
         const right = document.createElement("div");
-        right.style.display = "flex";
-        right.style.gap = "10px";
-        right.style.alignItems = "center";
+        right.className = "itemRight";
 
         const controls = document.createElement("div");
         controls.className = "qtyControls";
 
         const minus = document.createElement("button");
         minus.className = "qtyBtn";
-        minus.textContent = "+";
-        minus.onclick = () => chCartQty(id, 1);
+        minus.type = "button";
+        minus.textContent = "−";
+        minus.setAttribute("aria-label", "Weniger");
+        minus.onclick = () => chCartQty(id, -1);
 
         const qtyEl = document.createElement("div");
         qtyEl.className = "qty";
@@ -1227,12 +1231,14 @@ function renderCart(){
 
         const plus = document.createElement("button");
         plus.className = "qtyBtn";
-        plus.textContent = "-";
-        plus.onclick = () => chCartQty(id, -1);
+        plus.type = "button";
+        plus.textContent = "+";
+        plus.setAttribute("aria-label", "Mehr");
+        plus.onclick = () => chCartQty(id, 1);
 
-        controls.appendChild(plus);
-        controls.appendChild(qtyEl);
         controls.appendChild(minus);
+        controls.appendChild(qtyEl);
+        controls.appendChild(plus);
 
         const priceEl = document.createElement("div");
         priceEl.className = "price";
@@ -1259,21 +1265,22 @@ function renderCart(){
         const variant = document.createElement("div");
         variant.className = "itemSub";
         variant.textContent = [product.variant, product.size].filter(Boolean).join(" · ");
+        left.className = "itemLeft";
         left.appendChild(title);
         if (variant.textContent) left.appendChild(variant);
 
         const right = document.createElement("div");
-        right.style.display = "flex";
-        right.style.gap = "10px";
-        right.style.alignItems = "center";
+        right.className = "itemRight";
 
         const controls = document.createElement("div");
         controls.className = "qtyControls";
 
         const minus = document.createElement("button");
         minus.className = "qtyBtn";
-        minus.textContent = "+";
-        minus.onclick = () => chDiscountQty(id, 1);
+        minus.type = "button";
+        minus.textContent = "−";
+        minus.setAttribute("aria-label", "Weniger");
+        minus.onclick = () => chDiscountQty(id, -1);
 
         const qtyEl = document.createElement("div");
         qtyEl.className = "qty";
@@ -1281,12 +1288,14 @@ function renderCart(){
 
         const plus = document.createElement("button");
         plus.className = "qtyBtn";
-        plus.textContent = "-";
-        plus.onclick = () => chDiscountQty(id, -1);
+        plus.type = "button";
+        plus.textContent = "+";
+        plus.setAttribute("aria-label", "Mehr");
+        plus.onclick = () => chDiscountQty(id, 1);
 
-        controls.appendChild(plus);
-        controls.appendChild(qtyEl);
         controls.appendChild(minus);
+        controls.appendChild(qtyEl);
+        controls.appendChild(plus);
 
         const priceEl = document.createElement("div");
         priceEl.className = "price";
@@ -1335,82 +1344,19 @@ function renderCart(){
     }
     
     lblReciptText.value = buildReceiptText();
+    renderCartBar();
 }
 
-let html5QrcodeScanner;
-let scannerActive = false;
-// Verhindert, dass ein stillstehender Code 10x pro Sekunde gezählt wird
-const scanCooldown = {};
-const SCAN_COOLDOWN_MS = 1500;
-
-function onScanSuccess(decodedText) {
-  const id = String(decodedText).replace("COLLINE:", "").trim();
-  if (!id) return;
-
-  const now = Date.now();
-  if (scanCooldown[id] && now - scanCooldown[id] < SCAN_COOLDOWN_MS) return;
-  scanCooldown[id] = now;
-
-  const product = productsById[id];
-  if (!product) {
-    toast(`Unbekannter Code: ${id}`, "warn");
-    buzz([60, 50, 60]);
-    return;
-  }
-
-  addToCart(id);
-  const label = [product.name, product.variant, product.size].filter(Boolean).join(" · ");
-  toast(`${label} hinzugefügt`);
-  buzz(40);
-}
-
-function onScanFailure(error) {
-  // Läuft pro Frame ohne erkannten Code – bewusst still.
-}
-
-function setCamButton(active) {
-  if (camLabel) camLabel.textContent = active ? "Kamera stoppen" : "Kamera starten";
-  btnOpenCam.classList.toggle("btn-danger", active);
-  btnOpenCam.classList.toggle("btn-primary", !active);
-  if (scanHint) scanHint.classList.toggle("hidden", !active);
-}
-
-function startCam() {
-  // Zweiter Klick stoppt den Scanner wieder
-  if (scannerActive) {
-    stopCam();
-    return;
-  }
-
-  try {
-    html5QrcodeScanner = new Html5QrcodeScanner(
-      "reader",
-      { fps: 10, qrbox: { width: 250, height: 250 } },
-      false
-    );
-    // Kein clear() im Erfolgsfall: der Scanner bleibt für den nächsten Code offen
-    html5QrcodeScanner.render(onScanSuccess, onScanFailure);
-    scannerActive = true;
-    setCamButton(true);
-  } catch (err) {
-    console.error(err);
-    toast("Kamera konnte nicht gestartet werden", "error");
-  }
-}
-
-function stopCam() {
-  if (html5QrcodeScanner) {
-    try { html5QrcodeScanner.clear(); } catch (err) { console.warn(err); }
-  }
-  scannerActive = false;
-  setCamButton(false);
-}
+/** Produkt-Buttons nach ID – für die Mengenanzeige am Button */
+const productButtons = {};
 
 function listProductsByCategory(product) {
-  let label = `(${euro(product.price)})`;
-  if (product.size) label += " " + product.size;
-  label += " " + product.name;
-  if (product.variant) label += " " + product.variant;
+  const container = document.getElementById(product.category);
+  if (!container) {
+    // Tippfehler bei der Kategorie soll nicht den ganzen Katalog lahmlegen
+    console.warn(`Unbekannte Kategorie "${product.category}" bei ${product.id}`);
+    return;
+  }
 
   // Durchsuchbarer Text: Name, Variante, Größe und Artikelnummer
   const haystack = [product.name, product.variant, product.size, product.id]
@@ -1419,11 +1365,90 @@ function listProductsByCategory(product) {
     .toLowerCase();
 
   const btn = document.createElement("button");
-  btn.textContent = label;
+  btn.type = "button";
+  btn.className = "product-btn";
   btn.dataset.search = haystack;
-  btn.onclick = () => addToCart(product.id);
+  btn.onclick = () => {
+    addToCart(product.id);
+    btn.classList.remove("flash");
+    void btn.offsetWidth;
+    btn.classList.add("flash");
+  };
 
-  document.getElementById(product.category).appendChild(btn);
+  // Bild: Foto aus products.json ("image"), sonst das Symbol der Kategorie
+  const thumb = document.createElement("span");
+  thumb.className = "product-thumb";
+  const fallbackIcon = () => {
+    const icon = container.closest("details")?.querySelector("summary svg");
+    if (icon) thumb.appendChild(icon.cloneNode(true));
+    thumb.classList.add("product-thumb--icon");
+  };
+  if (product.image) {
+    const img = document.createElement("img");
+    img.src = product.image;
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.onerror = () => { img.remove(); fallbackIcon(); };
+    thumb.appendChild(img);
+  } else {
+    fallbackIcon();
+  }
+
+  // Text: Sorte groß, darunter Produkt und Größe
+  const text = document.createElement("span");
+  text.className = "product-text";
+  const main = document.createElement("span");
+  main.className = "product-name";
+  main.textContent = product.variant || product.name;
+  const sub = document.createElement("span");
+  sub.className = "product-sub";
+  sub.textContent = [product.variant ? product.name : null, product.size].filter(Boolean).join(" · ");
+  text.appendChild(main);
+  if (sub.textContent) text.appendChild(sub);
+
+  const price = document.createElement("span");
+  price.className = "product-price";
+  price.textContent = euro(product.price);
+
+  const badge = document.createElement("span");
+  badge.className = "product-qty hidden";
+
+  btn.appendChild(thumb);
+  btn.appendChild(text);
+  btn.appendChild(price);
+  btn.appendChild(badge);
+
+  productButtons[product.id] = { btn, badge };
+  container.appendChild(btn);
+}
+
+/** Zeigt am Produkt-Button, wie oft es schon im Warenkorb liegt. */
+function renderProductBadges() {
+  for (const id in productButtons) {
+    const { btn, badge } = productButtons[id];
+    const qty = cart[id] ? cart[id].qty : 0;
+    badge.textContent = qty;
+    badge.classList.toggle("hidden", qty === 0);
+    btn.classList.toggle("in-cart", qty > 0);
+  }
+}
+
+/** Leiste unten am Handy */
+function renderCartBar() {
+  const count = cartItemCount();
+  cartBarCount.textContent = count;
+  cartBarTotal.textContent = euro(count ? getEffectiveTotal() : 0);
+  cartBar.classList.toggle("hidden", count === 0);
+}
+
+cartBar.onclick = () => cartPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+
+// Leiste ausblenden, solange der Warenkorb ohnehin sichtbar ist
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(entries => {
+    document.body.classList.toggle("cart-visible", entries[0].isIntersecting);
+  }, { rootMargin: "0px 0px -40% 0px" }).observe(cartPanel);
 }
 
 
