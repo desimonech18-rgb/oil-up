@@ -13,7 +13,8 @@
     "variant": null,
     "size": "1 L",
     "price": 19.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "OEL-NATUR-750",
@@ -21,7 +22,8 @@
     "variant": null,
     "size": "750 ml",
     "price": 16.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "OEL-NATUR-500",
@@ -29,7 +31,8 @@
     "variant": null,
     "size": "500 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "OEL-NATUR-250",
@@ -37,7 +40,8 @@
     "variant": null,
     "size": "250 ml",
     "price": 8.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "OEL-NATUR-100",
@@ -45,7 +49,8 @@
     "variant": null,
     "size": "100 ml",
     "price": 5.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "OEL-VIEDELLOLIO-750",
@@ -77,7 +82,8 @@
     "variant": "Zitrone",
     "size": "750 ml",
     "price": 25.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-zitrone.jpg"
   },
   {
     "id": "OEL-ZITRONE-250",
@@ -85,7 +91,8 @@
     "variant": "Zitrone",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-zitrone.jpg"
   },
   {
     "id": "OEL-ZITRONE-100",
@@ -93,7 +100,8 @@
     "variant": "Zitrone",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-zitrone.jpg"
   },
   {
     "id": "OEL-MANDARINE-250",
@@ -119,7 +127,8 @@
     "variant": "Bergamotte",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-bergamotte.jpg"
   },
   {
     "id": "OEL-BERGAMOTTE-100",
@@ -127,7 +136,8 @@
     "variant": "Bergamotte",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-bergamotte.jpg"
   },
   {
     "id": "OEL-CHILI-250",
@@ -135,7 +145,8 @@
     "variant": "Chili",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-chili.jpg"
   },
   {
     "id": "OEL-CHILI-100",
@@ -143,7 +154,8 @@
     "variant": "Chili",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-chili.jpg"
   },
   {
     "id": "OEL-KNOBLAUCH-CHILI-250",
@@ -151,7 +163,8 @@
     "variant": "Knoblauch & Chili",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-knoblauch-chili.jpg"
   },
   {
     "id": "OEL-KNOBLAUCH-CHILI-100",
@@ -159,7 +172,8 @@
     "variant": "Knoblauch & Chili",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-knoblauch-chili.jpg"
   },
   {
     "id": "OEL-ROSMARIN-250",
@@ -203,7 +217,8 @@
     "variant": "Basilikum",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-basilikum.jpg"
   },
   {
     "id": "OEL-BASILIKUM-100",
@@ -211,7 +226,8 @@
     "variant": "Basilikum",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-basilikum.jpg"
   },
   {
     "id": "OEL-SCHWARZER-TRUEFFEL-250",
@@ -475,7 +491,8 @@
     "variant": null,
     "size": "8kg",
     "price": 28.0,
-    "category":"fruits"
+    "category":"fruits",
+    "image": "img/products/frucht-orangen.jpg"
   },
   {
     "id": "FRUIT-BIO-CLEMENTINEN-8KG",
@@ -483,7 +500,8 @@
     "variant": null,
     "size": "8kg",
     "price": 30.0,
-    "category":"fruits"
+    "category":"fruits",
+    "image": "img/products/frucht-clementinen.jpg"
   },
   {
     "id": "FRUIT-BIO-ZITRONEN-8KG",
@@ -491,7 +509,8 @@
     "variant": null,
     "size": "8kg",
     "price": 32.0,
-    "category":"fruits"
+    "category":"fruits",
+    "image": "img/products/frucht-zitronen.jpg"
   },
   {
     "id": "FRUIT-BIO-BERGAMOTTE-3KG",
@@ -499,7 +518,8 @@
     "variant": null,
     "size": "3kg",
     "price": 15.0,
-    "category":"fruits"
+    "category":"fruits",
+    "image": "img/products/frucht-bergamotten.jpg"
   },
   {
     "id": "KISTE-OEL-1L-12",
@@ -507,7 +527,8 @@
     "variant": null,
     "size": "12*1L",
     "price": 228.0,
-    "category":"boxes"
+    "category":"boxes",
+    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "KISTE-BALS-WEISS-500-6",
@@ -515,7 +536,8 @@
     "variant": null,
     "size": "6*500ml",
     "price": 102.0,
-    "category":"boxes"
+    "category":"boxes",
+    "image": "img/products/balsamico-weiss.jpg"
   },
   {
     "id": "KISTE-OEL-ZITRONE-750-6",
@@ -523,6 +545,7 @@
     "variant": null,
     "size": "6*750ml",
     "price": 150.0,
-    "category":"boxes"
+    "category":"boxes",
+    "image": "img/products/oel-zitrone.jpg"
   }
 ]

@@ -1845,3 +1845,22 @@ header h1 {
     padding: 1rem 1rem 6rem;
   }
 }
+
+/* Kopfzeile: Olivenhain-Foto mit Logo-Baum */
+header {
+  background:
+    linear-gradient(90deg, rgba(48, 66, 22, 0.88) 0%, rgba(48, 66, 22, 0.62) 55%, rgba(48, 66, 22, 0.35) 100%),
+    url("img/header.jpg") center 70% / cover no-repeat,
+    var(--color-primary-dark);
+}
+
+header .logo-icon {
+  width: 52px;
+  height: auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+header h1,
+.brand-sub {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
