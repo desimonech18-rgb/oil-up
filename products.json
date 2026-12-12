@@ -75,7 +75,8 @@
     "variant": "Orcio Novello",
     "size": "250 ml",
     "price": 22.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-orcio-novello.jpg"
   },
   {
     "id": "OEL-ZITRONE-750",
@@ -443,7 +444,8 @@
     "variant": "Bergamotto",
     "size": "750 ml",
     "price": 10.0,
-    "category":"feinkost"
+    "category":"feinkost",
+    "image": "img/products/nektar-bergamotto-750.jpg"
   },
   {
     "id": "NEKTAR-BERGAMOTTO-3000",
@@ -451,7 +453,8 @@
     "variant": "Bergamotto",
     "size": "3 L",
     "price": 27.0,
-    "category":"feinkost"
+    "category":"feinkost",
+    "image": "img/products/nektar-bergamotto-3l.jpg"
   },
   {
     "id": "NEKTAR-BERGA100-3000",
@@ -459,7 +462,8 @@
     "variant": "Berga-nektar 100%",
     "size": "3 L",
     "price": 35.0,
-    "category":"feinkost"
+    "category":"feinkost",
+    "image": "img/products/nektar-berga100-3l.jpg"
   },
   {
     "id": "NEKTAR-GRANATAPFEL-750",
@@ -467,7 +471,8 @@
     "variant": "Granatapfel",
     "size": "750 ml",
     "price": 13.0,
-    "category":"feinkost"
+    "category":"feinkost",
+    "image": "img/products/nektar-granatapfel-750.jpg"
   },
   {
     "id": "KRAEUTERSALZ",
@@ -475,7 +480,8 @@
     "variant": null,
     "size": null,
     "price": 4.0,
-    "category":"feinkost"
+    "category":"feinkost",
+    "image": "img/products/kraeutersalz.jpg"
   },
   {
     "id": "ORANGENMARMELADE",
@@ -483,7 +489,8 @@
     "variant": "Orange",
     "size": null,
     "price": 5.0,
-    "category":"feinkost"
+    "category":"feinkost",
+    "image": "img/products/orangenmarmelade.jpg"
   },
   {
     "id": "GIFT-GROSS",
@@ -491,7 +498,8 @@
     "variant": "5 Sorten",
     "size": null,
     "price": 65.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-gross.jpg"
   },
   {
     "id": "FRUIT-BIO-ORANGEN-8KG",
