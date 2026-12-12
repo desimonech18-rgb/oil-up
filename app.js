@@ -114,12 +114,37 @@ function buildPDFDoc(order) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
 
   const margin = 48;
-  const maxWidth = 595 - margin * 2;
-  const lines = doc.splitTextToSize(text, maxWidth);
+  const top = 72;
+  const fontSize = 12;
+  const lineHeight = fontSize * 1.15;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const maxWidth = pageWidth - margin * 2;
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(12);
-  doc.text(lines, margin, 72);
+  doc.setFontSize(fontSize);
+  const lines = doc.splitTextToSize(text, maxWidth);
+
+  // Zeile für Zeile schreiben und bei Bedarf neue Seite beginnen –
+  // vorher wurde bei langen Belegen alles unter dem Seitenrand abgeschnitten.
+  let y = top;
+  lines.forEach(line => {
+    if (y > pageHeight - margin) {
+      doc.addPage();
+      y = top;
+    }
+    doc.text(line, margin, y);
+    y += lineHeight;
+  });
+
+  const pages = doc.getNumberOfPages();
+  if (pages > 1) {
+    doc.setFontSize(9);
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      doc.text(`Seite ${i} von ${pages}`, pageWidth - margin, pageHeight - 24, { align: "right" });
+    }
+  }
 
   return doc;
 }
@@ -246,8 +271,24 @@ btnClearOrders.onclick = () => {
   toast("Alle Belege gelöscht", "warn");
 };
 
+/**
+ * Ziel für "100 % letztes Produkt": das zuletzt hinzugefügte Produkt, aber
+ * nur, wenn es noch im Warenkorb liegt. Sonst (z. B. nach einem Neuladen
+ * oder wenn es wieder entfernt wurde) der zuletzt eingefügte Warenkorb-Eintrag.
+ */
+function freeItemTarget() {
+    if (lastAddedProduct && cart[lastAddedProduct.id]) return lastAddedProduct;
+    const ids = Object.keys(cart);
+    return ids.length ? cart[ids[ids.length - 1]].product : null;
+}
+
 btnFreeItem.onclick = () => {
-    addToDiscount(lastAddedProduct.id);
+    const product = freeItemTarget();
+    if (!product) {
+        toast("Warenkorb ist leer", "warn");
+        return;
+    }
+    addToDiscount(product.id);
 }
 
 
@@ -450,12 +491,19 @@ function restoreSale() {
             if (product && qty > 0) cart[id] = { product, qty };
         });
 
+        // Abzüge nur für Produkte im Warenkorb und höchstens in dessen Menge
         (data.discounts || []).forEach(({ id, qty, price }) => {
             const product = productsById[id];
-            if (product && qty > 0) {
-                discounts[id] = { product, qty, price: price ?? product.price };
+            const max = cart[id] ? cart[id].qty : 0;
+            const n = Math.min(qty, max);
+            if (product && n > 0) {
+                discounts[id] = { product, qty: n, price: price ?? product.price };
             }
         });
+
+        // Ohne das zeigt "100 % letztes Produkt" nach dem Neuladen ins Leere
+        const ids = Object.keys(cart);
+        if (ids.length) lastAddedProduct = cart[ids[ids.length - 1]].product;
 
         global_discount = data.global_discount || 0;
         givenInput.value = data.given || "";
@@ -917,6 +965,19 @@ function addToDiscount(productId, qty = 1){
         return;
     }
 
+    // Nicht mehr gratis als gekauft – sonst kann die Summe negativ werden
+    const inCart = cart[productId] ? cart[productId].qty : 0;
+    const alreadyFree = discounts[productId] ? discounts[productId].qty : 0;
+    if (alreadyFree + qty > inCart) {
+        toast(
+            inCart === 0
+                ? "Produkt ist nicht im Warenkorb"
+                : `Schon alle ${inCart} Stück gratis`,
+            "warn"
+        );
+        return;
+    }
+
     if (!discounts[productId]) {
         discounts[productId] = {
             product: product,
@@ -1088,6 +1149,24 @@ function renderCart(){
     divCart.innerHTML = "";
     divDiscounts.innerHTML = "";
     renderCartCount();
+
+    // Händisch gesetzte Summe gilt nur für den Warenkorb, für den sie
+    // eingegeben wurde. Ändert sich die berechnete Summe (Produkt dazu/weg,
+    // Rabatt), wird sie verworfen – sonst bleibt z. B. "50 €" stehen,
+    // obwohl inzwischen drei Flaschen mehr im Warenkorb liegen.
+    const prevCalc = lblTotal.dataset.calc;
+    if (
+        lblTotal.dataset.override !== undefined &&
+        prevCalc !== undefined &&
+        Number(prevCalc) !== total()
+    ) {
+        delete lblTotal.dataset.override;
+        btnClearOverride.classList.add("hidden");
+        if (Object.keys(cart).length > 0) {
+            toast("Warenkorb geändert – manuelle Summe zurückgesetzt", "warn");
+        }
+    }
+
     // renderCart() läuft nach jeder Änderung – guter Ort zum Sichern
     saveSale();
 
