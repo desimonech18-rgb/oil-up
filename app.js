@@ -1438,6 +1438,7 @@ function renderProductBadges() {
 function renderCartBar() {
   const count = cartItemCount();
   cartBarCount.textContent = count;
+  document.getElementById("cartBarUnit").textContent = count === 1 ? "Produkt" : "Produkte";
   cartBarTotal.textContent = euro(count ? getEffectiveTotal() : 0);
   cartBar.classList.toggle("hidden", count === 0);
 }

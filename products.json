@@ -101,7 +101,8 @@
     "variant": "Mandarine",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-mandarine.jpg"
   },
   {
     "id": "OEL-MANDARINE-100",
@@ -109,7 +110,8 @@
     "variant": "Mandarine",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-mandarine.jpg"
   },
   {
     "id": "OEL-BERGAMOTTE-250",
@@ -165,7 +167,8 @@
     "variant": "Rosmarin",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-rosmarin.jpg"
   },
   {
     "id": "OEL-ROSMARIN-100",
@@ -173,7 +176,8 @@
     "variant": "Rosmarin",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-rosmarin.jpg"
   },
   {
     "id": "OEL-OREGANO-250",
@@ -181,7 +185,8 @@
     "variant": "Oregano",
     "size": "250 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-oregano.jpg"
   },
   {
     "id": "OEL-OREGANO-100",
@@ -189,7 +194,8 @@
     "variant": "Oregano",
     "size": "100 ml",
     "price": 5.5,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-oregano.jpg"
   },
   {
     "id": "OEL-BASILIKUM-250",
@@ -213,7 +219,8 @@
     "variant": "Schwarzer Trüffel",
     "size": "250 ml",
     "price": 17.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-schwarzer-trueffel.jpg"
   },
   {
     "id": "OEL-SCHWARZER-TRUEFFEL-100",
@@ -221,7 +228,8 @@
     "variant": "Schwarzer Trüffel",
     "size": "100 ml",
     "price": 9.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-schwarzer-trueffel.jpg"
   },
   {
     "id": "OEL-WEISSER-TRUEFFEL-250",
@@ -229,7 +237,8 @@
     "variant": "Weisser Trüffel",
     "size": "250 ml",
     "price": 24.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-weisser-trueffel.jpg"
   },
   {
     "id": "OEL-WEISSER-TRUEFFEL-100",
@@ -237,7 +246,8 @@
     "variant": "Weisser Trüffel",
     "size": "100 ml",
     "price": 12.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-weisser-trueffel.jpg"
   },
   {
     "id": "OEL-SAFRAN-250",
@@ -245,7 +255,8 @@
     "variant": "Safran",
     "size": "250 ml",
     "price": 21.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-safran.jpg"
   },
   {
     "id": "OEL-SAFRAN-100",
@@ -253,7 +264,8 @@
     "variant": "Safran",
     "size": "100 ml",
     "price": 10.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-safran.jpg"
   },
   {
     "id": "GIFT-A",
@@ -317,7 +329,8 @@
     "variant": "Silver 6 Jahre",
     "size": "250 ml",
     "price": 22.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-silver.jpg"
   },
   {
     "id": "BALS-SILVER6-100",
@@ -325,7 +338,8 @@
     "variant": "Silver 6 Jahre",
     "size": "100 ml",
     "price": 10.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-silver.jpg"
   },
   {
     "id": "BALS-GOLD10-250",
@@ -333,7 +347,8 @@
     "variant": "Gold 10 Jahre",
     "size": "250 ml",
     "price": 32.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-gold.jpg"
   },
   {
     "id": "BALS-GOLD10-100",
@@ -341,7 +356,8 @@
     "variant": "Gold 10 Jahre",
     "size": "100 ml",
     "price": 16.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-gold.jpg"
   },
   {
     "id": "BALS-WEISS-250",
@@ -349,7 +365,8 @@
     "variant": "Weiss",
     "size": "250 ml",
     "price": 10.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-weiss.jpg"
   },
   {
     "id": "BALS-WEISS-500",
@@ -357,7 +374,8 @@
     "variant": "Weiss",
     "size": "500 ml",
     "price": 17.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-weiss.jpg"
   },
   {
     "id": "BALS-CREMA-250",
@@ -365,7 +383,8 @@
     "variant": "Balsam Crema",
     "size": "250 ml",
     "price": 12.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-crema.jpg"
   },
   {
     "id": "BALS-SABA-250",
@@ -373,7 +392,8 @@
     "variant": "Most (Saba)",
     "size": "250 ml",
     "price": 12.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-saba.jpg"
   },
   {
     "id": "BALS-SABA-500",
@@ -381,7 +401,8 @@
     "variant": "Most (Saba)",
     "size": "500 ml",
     "price": 18.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-saba.jpg"
   },
   {
     "id": "BALS-EXTRA25-100",
@@ -389,7 +410,8 @@
     "variant": "Extra 25 Jahre",
     "size": "100 ml",
     "price": 110.0,
-    "category":"bals"
+    "category":"bals",
+    "image": "img/products/balsamico-extra-25.jpg"
   },
   {
     "id": "NEKTAR-BERGAMOTTO-750",
