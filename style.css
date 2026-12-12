@@ -1864,3 +1864,14 @@ header h1,
 .brand-sub {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
+
+/* 100-ml-Flaschen: Foto halb so groß, am Boden stehend wie die große Flasche */
+.product-thumb--small {
+  align-items: flex-end;
+}
+
+.product-thumb--small img {
+  width: 50%;
+  height: 50%;
+  margin-bottom: 3px;
+}

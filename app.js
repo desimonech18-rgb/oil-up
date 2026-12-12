@@ -1378,6 +1378,8 @@ function listProductsByCategory(product) {
   // Bild: Foto aus products.json ("image"), sonst das Symbol der Kategorie
   const thumb = document.createElement("span");
   thumb.className = "product-thumb";
+  // Kleine Flaschen (100 ml) mit kleinerem Foto, damit man die Größe sofort sieht
+  if (/^\s*100\s*ml\s*$/i.test(product.size || "")) thumb.classList.add("product-thumb--small");
   const fallbackIcon = () => {
     const icon = container.closest("details")?.querySelector("summary svg");
     if (icon) thumb.appendChild(icon.cloneNode(true));

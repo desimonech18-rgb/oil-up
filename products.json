@@ -5,7 +5,8 @@
     "variant": null,
     "size": "5 L",
     "price": 93.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-natur-5l.jpg"
   },
   {
     "id": "OEL-NATUR-1000",
@@ -289,7 +290,8 @@
     "variant": "5 Sorten",
     "size": null,
     "price": 28.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-5er-b.jpg"
   },
   {
     "id": "GIFT-B",
@@ -297,7 +299,8 @@
     "variant": "5 Sorten",
     "size": null,
     "price": 28.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-5er-a.jpg"
   },
   {
     "id": "GIFT-C",
@@ -305,7 +308,8 @@
     "variant": "3 Sorten",
     "size": null,
     "price": 17.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-3er.jpg"
   },
   {
     "id": "GIFT-D",
@@ -313,7 +317,8 @@
     "variant": "2 Sorten",
     "size": null,
     "price": 12.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-2er.jpg"
   },
   {
     "id": "GIFT-E",
@@ -321,7 +326,8 @@
     "variant": "3 Sorten",
     "size": null,
     "price": 32.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-3er.jpg"
   },
   {
     "id": "GIFT-F",
@@ -329,7 +335,8 @@
     "variant": "2 Sorten",
     "size": null,
     "price": 22.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-2er.jpg"
   },
   {
     "id": "GIFT-G",
@@ -337,7 +344,8 @@
     "variant": "2 Sorten",
     "size": null,
     "price": 15.0,
-    "category":"gift"
+    "category":"gift",
+    "image": "img/products/geschenk-2er.jpg"
   },
   {
     "id": "BALS-SILVER6-250",
@@ -528,7 +536,7 @@
     "size": "12*1L",
     "price": 228.0,
     "category":"boxes",
-    "image": "img/products/oel-natur.jpg"
+    "image": "img/products/kiste-oel-12.jpg"
   },
   {
     "id": "KISTE-BALS-WEISS-500-6",
@@ -537,7 +545,7 @@
     "size": "6*500ml",
     "price": 102.0,
     "category":"boxes",
-    "image": "img/products/balsamico-weiss.jpg"
+    "image": "img/products/kiste-balsamico-weiss-6.jpg"
   },
   {
     "id": "KISTE-OEL-ZITRONE-750-6",
@@ -546,6 +554,6 @@
     "size": "6*750ml",
     "price": 150.0,
     "category":"boxes",
-    "image": "img/products/oel-zitrone.jpg"
+    "image": "img/products/kiste-zitrone-6.jpg"
   }
 ]
