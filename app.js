@@ -73,7 +73,7 @@ btnClearCart.onclick = () =>{
     changeRow.classList.add('hidden');
     // clear total override
     delete lblTotal.dataset.override;
-    // gespeicherten Verkauf verwerfen und neue Rechnungsnummer vergeben
+    // gespeicherten Verkauf verwerfen und neue Lieferscheinnummer vergeben
     storeRemove(STORE.sale);
     ensureReceiptNumber();
     renderCart();
@@ -151,7 +151,7 @@ function buildPDFDoc(order) {
 function pdfFileName(order) {
   const ts = order ? order.ts : Date.now();
   const no = order ? order.no : (recipt.value.trim() || "ohne-nr");
-  return `Colline_Rechnung_${no}_${new Date(ts).toISOString().slice(0, 10)}.pdf`;
+  return `Colline_Lieferschein_${no}_${new Date(ts).toISOString().slice(0, 10)}.pdf`;
 }
 
 /** Download anstoßen. Auf iOS öffnet Safari das PDF statt es direkt zu speichern. */
@@ -214,7 +214,7 @@ function exportOrdersCSV() {
 
   // Semikolon und Komma-Dezimaltrenner: so öffnet Excel auf deutschen Systemen sauber
   const rows = [[
-    "Datum", "Zeit", "Rechnungsnummer", "Kunde", "Produkte",
+    "Datum", "Zeit", "Lieferscheinnummer", "Kunde", "Produkte",
     "Zwischensumme", "Abzug", "Summe", "Bar gegeben", "Rückgeld", "Positionen"
   ]];
 
@@ -528,7 +528,7 @@ function restoreSale() {
 }
 
 
-/* ── Rechnungsnummer ── */
+/* ── Lieferscheinnummer ── */
 function nextReceiptNumber() {
     const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
     return String(last + 1).padStart(8, "0");
@@ -577,7 +577,7 @@ function writeOrders(orders) {
     return storeSet(STORE.orders, JSON.stringify(orders));
 }
 
-/** Speichert den aktuellen Verkauf. Gleiche Rechnungsnummer am selben Tag wird ersetzt. */
+/** Speichert den aktuellen Verkauf. Gleiche Lieferscheinnummer am selben Tag wird ersetzt. */
 function saveOrder() {
     if (Object.keys(cart).length === 0) {
         toast("Warenkorb ist leer", "warn");
@@ -1082,7 +1082,7 @@ function buildReceiptText(order) {
     if (o.customer.name) lines.push(`Name: ${o.customer.name}`);
     if (o.customer.number) lines.push(`Nummer: ${o.customer.number}`);
     if (o.customer.address) lines.push(`Adresse: ${o.customer.address}`);
-    if (o.no && o.no !== "—") lines.push(`Rechnungsnummer: ${o.no}`);
+    if (o.no && o.no !== "—") lines.push(`Lieferscheinnummer: ${o.no}`);
     if (o.customer.info) lines.push(`Informationen: \n"${o.customer.info}"`);
 
     lines.push("");
@@ -1558,7 +1558,7 @@ getProducts()
     // Beides: kurzer Toast und eine Meldung, die stehen bleibt
     toast("Produkte konnten nicht geladen werden", "error");
     showProductError(err.message || "Produkte konnten nicht geladen werden.");
-    // Archiv und Rechnungsnummer funktionieren auch ohne Katalog
+    // Archiv und Lieferscheinnummer funktionieren auch ohne Katalog
     ensureReceiptNumber();
     renderOrders();
   });
