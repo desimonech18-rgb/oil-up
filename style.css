@@ -1937,3 +1937,109 @@ header h1,
   height: 50%;
   margin-bottom: 3px;
 }
+
+/* ── Warenkorb-Kopf: "Letztes weg" neben "Leeren" ── */
+.cart-head-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.btn-undo-last {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.875rem;
+  border-radius: var(--radius-sm);
+}
+
+.btn-undo-last svg {
+  width: 15px;
+  height: 15px;
+}
+
+.btn-undo-last:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Am Handy hat die Leiste unten schon "Letztes weg" */
+@media (max-width: 768px) {
+  .btn-undo-last { display: none; }
+}
+
+/* ── Tagesabschluss-Knopf im Menü ── */
+.btn-day-report {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.btn-day-report svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ── Tablet und PC: Produkte links, Warenkorb rechts immer sichtbar ── */
+@media (min-width: 769px) {
+  main {
+    align-items: start;
+  }
+
+  #cartPanel {
+    position: sticky;
+    top: calc(var(--header-h, 76px) + 1rem);
+    max-height: calc(100vh - var(--header-h, 76px) - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* iPad hochkant / kleine Laptops: Warenkorb-Zeilen umbrechen, damit Namen lesbar bleiben */
+@media (min-width: 769px) and (max-width: 1100px) {
+  main {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cart-panel .item {
+    flex-wrap: wrap;
+  }
+
+  .cart-panel .itemLeft {
+    flex: 1 1 100%;
+  }
+
+  .cart-panel .itemRight {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Große Bildschirme: Produktliste zweispaltig, weniger scrollen */
+@media (min-width: 1280px) {
+  main {
+    grid-template-columns: 3fr 2fr;
+  }
+
+  .products-panel .menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .products-panel .menu .product-btn {
+    margin: 0;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .cart-panel .panel-header {
+    flex-wrap: wrap;
+    row-gap: 0.6rem;
+  }
+}

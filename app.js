@@ -252,6 +252,7 @@ function exportOrdersCSV() {
     URL.revokeObjectURL(url);
   }, 500);
 
+  storeSet(STORE.lastBackup, String(Date.now()));
   toast("CSV exportiert");
 }
 
@@ -412,7 +413,9 @@ givenInput.addEventListener('input', updateChange);
 const STORE = {
     sale: "colline.sale.v1",
     seq: "colline.receiptSeq.v1",
-    orders: "colline.orders.v1"
+    orders: "colline.orders.v1",
+    closedDays: "colline.closedDays.v1",   // Tage, für die ein Tagesabschluss erstellt wurde
+    lastBackup: "colline.lastBackup.v1"    // Zeitpunkt des letzten CSV-Exports
 };
 
 function storeGet(key) {
@@ -691,6 +694,7 @@ function renderOrders() {
     menuBadge.classList.toggle("hidden", orders.length === 0);
 
     btnExportOrders.disabled = orders.length === 0;
+    updateDayReportButton(orders);
     btnClearOrders.disabled = orders.length === 0;
 
     orderList.innerHTML = "";
@@ -1478,9 +1482,11 @@ function renderCartBar() {
   document.getElementById("cartBarUnit").textContent = count === 1 ? "Produkt" : "Produkte";
   cartBarTotal.textContent = euro(count ? getEffectiveTotal() : 0);
   cartBar.classList.toggle("hidden", count === 0);
+  document.getElementById("btnUndoLast").disabled = count === 0;
 }
 
 document.getElementById("cartUndo").onclick = undoLastAdd;
+document.getElementById("btnUndoLast").onclick = undoLastAdd;
 document.getElementById("cartBarGo").onclick = () => cartPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 
 // Leiste ausblenden, solange der Warenkorb ohnehin sichtbar ist
@@ -1601,3 +1607,181 @@ getProducts()
     ensureReceiptNumber();
     renderOrders();
   });
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Tagesabschluss, Erinnerungen, Warnung beim Schließen
+   ══════════════════════════════════════════════════════════════════ */
+
+/** { "2026-12-13": Anzahl Lieferscheine beim Abschluss } */
+function readClosedDays() {
+    try {
+        const v = JSON.parse(storeGet(STORE.closedDays) || "{}");
+        return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    } catch { return {}; }
+}
+
+function markDayClosed(day) {
+    const days = readClosedDays();
+    days[day] = readOrders().filter(o => o.day === day).length;
+    storeSet(STORE.closedDays, JSON.stringify(days));
+}
+
+/** Abgeschlossen = Abschluss erstellt und seitdem kein neuer Lieferschein dazugekommen */
+function isDayClosed(day) {
+    const closedAt = readClosedDays()[day];
+    return closedAt !== undefined && closedAt >= readOrders().filter(o => o.day === day).length;
+}
+
+function dayLabel(day) {
+    const [y, m, d] = day.split("-");
+    return `${d}.${m}.${y}`;
+}
+
+/** Welcher Tag kommt in den Tagesabschluss: heute, sonst der letzte Tag mit Lieferscheinen */
+function reportDay(orders) {
+    const today = dayKey(Date.now());
+    if (orders.some(o => o.day === today)) return today;
+    const days = [...new Set(orders.map(o => o.day))].sort();
+    return days.length ? days[days.length - 1] : null;
+}
+
+function updateDayReportButton(orders) {
+    const btn = document.getElementById("btnDayReport");
+    const day = reportDay(orders);
+    btn.disabled = !day;
+    document.getElementById("btnDayReportLabel").textContent =
+        !day ? "Tagesabschluss als PDF"
+        : day === dayKey(Date.now()) ? "Tagesabschluss heute als PDF"
+        : `Tagesabschluss ${dayLabel(day)} als PDF`;
+}
+
+/** PDF mit allen Lieferscheinen eines Tages, Summen und Stückzahlen je Produkt */
+function buildDayReportDoc(day, orders) {
+    const list = orders.filter(o => o.day === day).sort((a, b) => a.ts - b.ts);
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    const L = 48, R = W - 48;
+    let y = 64;
+    const need = h => { if (y + h > H - 48) { doc.addPage(); y = 64; } };
+    const row = (cols, opts = {}) => {
+        need(16);
+        doc.setFont("helvetica", opts.bold ? "bold" : "normal");
+        doc.setFontSize(opts.size || 10);
+        cols.forEach(([text, x, align]) => doc.text(String(text), x, y, align ? { align } : undefined));
+        y += opts.gap || 15;
+    };
+    const rule = () => { need(10); doc.setDrawColor(180); doc.line(L, y - 9, R, y - 9); y += 4; };
+    const time = ts => new Date(ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+
+    row([["Colline degli Ulivi – Tagesabschluss", L]], { bold: true, size: 16, gap: 22 });
+    row([[`Datum: ${dayLabel(day)}`, L], [`Erstellt: ${nowStamp()}`, R, "right"]], { gap: 26 });
+
+    const sum = (k) => list.reduce((s, o) => s + (Number(o[k]) || 0), 0);
+    row([["Übersicht", L]], { bold: true, size: 12, gap: 18 });
+    row([["Lieferscheine", L], [list.length, R, "right"]]);
+    row([["Produkte (Stück)", L], [sum("items"), R, "right"]]);
+    row([["Zwischensumme", L], [euro(sum("subtotal")), R, "right"]]);
+    row([["Abzüge / Gratis", L], ["- " + euro(sum("discountAmount")), R, "right"]]);
+    rule();
+    row([["Summe des Tages", L], [euro(sum("total")), R, "right"]], { bold: true, size: 12, gap: 28 });
+
+    row([["Lieferscheine", L]], { bold: true, size: 12, gap: 18 });
+    row([["Zeit", L], ["Nr.", L + 50], ["Kunde", L + 120], ["Stück", R - 90, "right"], ["Summe", R, "right"]], { bold: true });
+    rule();
+    list.forEach(o => {
+        const name = (o.customer && o.customer.name) || "–";
+        const short = doc.splitTextToSize(name, R - 90 - 50 - (L + 120))[0];
+        row([[time(o.ts), L], [o.no, L + 50], [short, L + 120], [o.items, R - 90, "right"], [euro(Number(o.total) || 0), R, "right"]]);
+    });
+    y += 14;
+
+    // Stückzahlen je Produkt (was verkauft wurde)
+    const per = {};
+    list.forEach(o => (o.lines || []).forEach(l => {
+        const k = [l.name, l.variant, l.size].filter(Boolean).join(" · ");
+        per[k] = per[k] || { qty: 0, sum: 0 };
+        per[k].qty += l.qty;
+        per[k].sum += l.qty * (Number(l.price) || 0);
+    }));
+    row([["Verkaufte Produkte", L]], { bold: true, size: 12, gap: 18 });
+    row([["Produkt", L], ["Stück", R - 90, "right"], ["Betrag", R, "right"]], { bold: true });
+    rule();
+    Object.keys(per).sort((a, b) => per[b].qty - per[a].qty || a.localeCompare(b)).forEach(k => {
+        row([[doc.splitTextToSize(k, R - 140 - L)[0], L], [per[k].qty, R - 90, "right"], [euro(per[k].sum), R, "right"]]);
+    });
+
+    const pages = doc.getNumberOfPages();
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+    for (let i = 1; i <= pages; i++) {
+        doc.setPage(i);
+        doc.text(`Tagesabschluss ${dayLabel(day)} – Seite ${i} von ${pages}`, R, H - 24, { align: "right" });
+    }
+    return doc;
+}
+
+function createDayReport(day) {
+    const orders = readOrders();
+    if (!orders.some(o => o.day === day)) { toast("Keine Lieferscheine an diesem Tag", "warn"); return; }
+    downloadPDF(buildDayReportDoc(day, orders), `Colline_Tagesabschluss_${day}.pdf`);
+    markDayClosed(day);
+    toast(`Tagesabschluss ${dayLabel(day)} erstellt`);
+}
+
+document.getElementById("btnDayReport").onclick = () => {
+    const day = reportDay(readOrders());
+    if (day) createDayReport(day);
+};
+
+/** Beim Öffnen: offener Tagesabschluss von früher? Lange keine Sicherung? (höchstens eine Frage) */
+function startupChecks() {
+    const orders = readOrders();
+    if (!orders.length) return;
+    const today = dayKey(Date.now());
+    const open = [...new Set(orders.map(o => o.day))].filter(d => d < today && !isDayClosed(d)).sort();
+
+    if (open.length) {
+        const last = open[open.length - 1];
+        if (confirm(`Für den ${dayLabel(last)} gibt es noch keinen Tagesabschluss.\n\nJetzt als PDF erstellen?`)) {
+            createDayReport(last);
+        }
+        // Ältere offene Tage nicht jedes Mal wieder fragen
+        open.forEach(markDayClosed);
+        return;
+    }
+
+    const lastBackup = Number(storeGet(STORE.lastBackup)) || 0;
+    const oldest = Math.min(...orders.map(o => o.ts));
+    const WEEK = 7 * 24 * 3600 * 1000;
+    if (Date.now() - Math.max(lastBackup, oldest) > WEEK) {
+        const since = lastBackup ? `Die letzte Sicherung ist ${Math.floor((Date.now() - lastBackup) / 86400000)} Tage her.` : "Es wurde noch nie gesichert.";
+        if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt alle als CSV-Datei sichern?`)) {
+            exportOrdersCSV();
+        } else {
+            // In einer Woche wieder erinnern
+            storeSet(STORE.lastBackup, String(Date.now()));
+        }
+    }
+}
+setTimeout(startupChecks, 800);
+
+/** Am Computer: Warnung beim Schließen, wenn noch etwas offen ist.
+    Der Browser zeigt dabei seinen eigenen Hinweis (Text lässt sich nicht ändern).
+    Am iPhone/iPad gibt es diese Warnung technisch nicht. */
+window.addEventListener("beforeunload", (e) => {
+    const today = dayKey(Date.now());
+    const cartOpen = Object.keys(cart).length > 0;
+    const dayOpen = readOrders().some(o => o.day === today) && !isDayClosed(today);
+    if (cartOpen || dayOpen) {
+        e.preventDefault();
+        e.returnValue = "";
+    }
+});
+
+/* Offline-Betrieb (nur über http/https, nicht beim direkten Öffnen der Datei) */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+}
