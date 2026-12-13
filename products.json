@@ -387,7 +387,14 @@
     "size": null,
     "price": 28.0,
     "category": "gift",
-    "image": "img/products/geschenk-5er-b.jpg"
+    "image": "img/products/geschenk-5er-b.jpg",
+    "contents": [
+      "Olivenöl mit Zitrone",
+      "Olivenöl mit Oregano",
+      "Olivenöl natur",
+      "Olivenöl mit Rosmarin",
+      "Olivenöl mit Bergamotte"
+    ]
   },
   {
     "id": "GIFT-B",
@@ -396,7 +403,14 @@
     "size": null,
     "price": 28.0,
     "category": "gift",
-    "image": "img/products/geschenk-5er-a.jpg"
+    "image": "img/products/geschenk-5er-a.jpg",
+    "contents": [
+      "Olivenöl mit Mandarine",
+      "Olivenöl mit Chili",
+      "Olivenöl natur",
+      "Olivenöl mit Basilikum",
+      "Olivenöl mit Bergamotte"
+    ]
   },
   {
     "id": "GIFT-F",
@@ -442,7 +456,14 @@
     "price": 65.0,
     "category": "gift",
     "image": "img/products/geschenk-gross.jpg",
-    "photo": "scene"
+    "photo": "scene",
+    "contents": [
+      "Olivenöl mit Rosmarin",
+      "Olivenöl mit Basilikum",
+      "Balsamico Weiss (Condimento Bianco)",
+      "Olivenöl mit Mandarine",
+      "Olivenöl mit Knoblauch & Chili"
+    ]
   },
   {
     "id": "GIFT-C",

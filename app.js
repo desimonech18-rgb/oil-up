@@ -208,10 +208,13 @@ function buildPDFDoc(order) {
 
   o.lines.forEach(l => {
     const title = pdfProductTitle(l);
-    const sub = l.gift ? "Als kleines Dankeschön – Geschenk" : prettySize(l.size);
+    const sub = l.gift ? "Als kleines Dankeschön – Geschenk"
+      : (l.contents && l.contents.length ? "Inhalt: " + l.contents.map(c => c.replace(/^Olivenöl mit /, "")).join(", ") : prettySize(l.size));
     font("helvetica", "bold", 10.5);
     const titleLines = doc.splitTextToSize(title, colUnit - colName - 60);
-    const rowH = 7 + titleLines.length * 13 + (sub ? 11 : 0) + 5;
+    font("helvetica", "normal", 9);
+    const subLines = sub ? doc.splitTextToSize(sub, colUnit - colName - 60) : [];
+    const rowH = 7 + titleLines.length * 13 + subLines.length * 11 + 5;
     if (y + rowH > H - footerSpace) newPage();
 
     let ty = y + 15;
@@ -219,7 +222,10 @@ function buildPDFDoc(order) {
     doc.text(`${l.qty} ×`, colQty, ty);
     font("helvetica", "bold", 10.5);
     titleLines.forEach((t, i) => doc.text(t, colName, ty + i * 13));
-    if (sub) { font("helvetica", "normal", 9); color(GREY); doc.text(sub, colName, ty + titleLines.length * 13 - 1); }
+    if (subLines.length) {
+      font("helvetica", "normal", 9); color(GREY);
+      subLines.forEach((t, i) => doc.text(t, colName, ty + titleLines.length * 13 - 1 + i * 11));
+    }
 
     font("helvetica", "normal", 10); color(TEXT);
     if (l.gift) {
@@ -1206,7 +1212,8 @@ function snapshotOrder() {
         size: entry.product.size || null,
         price: Number(priceOverride ?? entry.product.price),
         qty: entry.qty,
-        gift: !!entry.product.gift
+        gift: !!entry.product.gift,
+        contents: entry.product.contents || null
     });
 
     return {
@@ -1375,7 +1382,7 @@ function renderCart(){
         const left = document.createElement("div");
         const title = document.createElement("div");
         title.className = "itemTitle";
-        title.textContent = product.name;
+        title.textContent = pdfProductTitle({ name: product.name });
         const variant = document.createElement("div");
         variant.className = "itemSub";
         variant.textContent = product.gift ? "als Dankeschön" : [product.variant, prettySize(product.size)].filter(Boolean).join(" · ");
@@ -1433,7 +1440,7 @@ function renderCart(){
         const left = document.createElement("div");
         const title = document.createElement("div");
         title.className = "itemTitle";
-        title.textContent = product.name;
+        title.textContent = pdfProductTitle({ name: product.name });
         const variant = document.createElement("div");
         variant.className = "itemSub";
         variant.textContent = product.gift ? "als Dankeschön" : [product.variant, prettySize(product.size)].filter(Boolean).join(" · ");
@@ -1581,10 +1588,13 @@ function listProductsByCategory(product) {
   text.className = "product-text";
   const main = document.createElement("span");
   main.className = "product-name";
-  main.textContent = product.gift ? product.name : (product.variant || product.name);
+  const isPack = product.category === "gift";
+  main.textContent = isPack
+    ? pdfProductTitle({ name: product.name }).replace(/^Geschenkspackung/, "Packung")
+    : (product.gift ? product.name : (product.variant || product.name));
   const sub = document.createElement("span");
   sub.className = "product-sub";
-  sub.textContent = product.gift ? "gratis für Kunden" : (product.variant ? product.name : "");
+  sub.textContent = product.gift ? "gratis für Kunden" : isPack ? (product.variant || "") : (product.variant ? product.name : "");
   text.appendChild(main);
   if (sub.textContent) text.appendChild(sub);
 
@@ -1609,6 +1619,38 @@ function listProductsByCategory(product) {
   btn.appendChild(thumb);
   btn.appendChild(text);
   btn.appendChild(side);
+
+  // Geschenkspackungen: Inhalt zeigen (PC: Maus drüber, Handy/Tablet: "i" antippen)
+  if (Array.isArray(product.contents) && product.contents.length) {
+    btn.classList.add("has-info");
+    btn.title = "Inhalt: " + product.contents.join(", ");
+    const infoBtn = document.createElement("span");
+    infoBtn.className = "product-info-btn";
+    infoBtn.setAttribute("role", "button");
+    infoBtn.setAttribute("aria-label", "Inhalt anzeigen");
+    infoBtn.textContent = "i";
+    const pop = document.createElement("span");
+    pop.className = "product-info-pop";
+    const head = document.createElement("span");
+    head.className = "product-info-head";
+    head.textContent = "Inhalt";
+    pop.appendChild(head);
+    product.contents.forEach(c => {
+      const li = document.createElement("span");
+      li.className = "product-info-item";
+      li.textContent = c;
+      pop.appendChild(li);
+    });
+    infoBtn.onclick = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const open = !btn.classList.contains("show-info");
+      document.querySelectorAll(".product-btn.show-info").forEach(b => b.classList.remove("show-info"));
+      if (open) btn.classList.add("show-info");
+    };
+    btn.appendChild(infoBtn);
+    btn.appendChild(pop);
+  }
   btn.appendChild(badge);
 
   productButtons[product.id] = { btn, badge };
@@ -2045,3 +2087,9 @@ document.getElementById("btnCloseCart").onclick = () => closeCart();
 // Zurück-Taste (Android/Browser) schließt das Blatt statt die Seite zu verlassen
 window.addEventListener("popstate", () => closeCart(true));
 sheetQuery.addEventListener("change", () => { if (!sheetQuery.matches) closeCart(); });
+
+// Inhalts-Info einer Geschenkspackung schließen, wenn woanders hingetippt wird
+document.addEventListener("click", (e) => {
+  if (e.target.closest && e.target.closest(".product-info-btn")) return;
+  document.querySelectorAll(".product-btn.show-info").forEach(b => b.classList.remove("show-info"));
+});

@@ -1461,3 +1461,88 @@ body.cart-is-empty .cart-empty { display: block; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ── Inhalt der Geschenkspackungen ───────────────────────────────── */
+.product-info-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #fff;
+  background: var(--cat, var(--terra));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  z-index: 2;
+}
+
+.product-btn.has-info .product-side { margin-right: 22px; }
+
+.product-info-pop {
+  display: none;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: calc(100% - 6px);
+  z-index: 40;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: #f1e9d6;
+  color: #23281c;
+  text-align: left;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  border-top: 3px solid var(--cat, var(--terra));
+  cursor: default;
+}
+
+.product-info-head {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #5a3a24;
+}
+
+.product-info-item {
+  font-size: 0.9rem;
+  line-height: 1.25;
+  padding-left: 0.9rem;
+  position: relative;
+}
+
+.product-info-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cat, var(--terra));
+}
+
+.product-btn.show-info { z-index: 30; }
+.product-btn.show-info .product-info-pop { display: flex; }
+
+@media (hover: hover) {
+  .product-btn.has-info:hover { z-index: 30; }
+  .product-btn.has-info:hover .product-info-pop { display: flex; }
+}
+
+@media (max-width: 899px), (max-height: 519px) {
+  .product-btn.has-info .product-side { margin-right: 0; }
+  .product-info-btn { top: 6px; right: auto; left: 6px; width: 30px; height: 30px; }
+}
+
+@media (max-width: 899px) {
+  .product-info-item { font-size: 0.85rem; }
+}
