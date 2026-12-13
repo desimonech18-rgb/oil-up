@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Scanner - Colline degli Ulivi</title>
+  <title>Colline degli Ulivi – Lieferschein</title>
+  <meta name="theme-color" content="#4f6b2a" />
   <link rel="stylesheet" href="style.css" />
-  <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 </head>
 <body>
@@ -13,11 +13,11 @@
   <header>
     <div class="header-content">
       <div class="logo-section">
-        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
-          <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
-        </svg>
-        <h1>Colline Scan</h1>
+        <img class="logo-icon" src="img/logo-baum.png" alt="" width="52" height="40" />
+        <div class="brand-text">
+          <h1>Colline degli Ulivi</h1>
+          <span class="brand-sub">Lieferschein</span>
+        </div>
       </div>
 
       <button id="btnMenu" class="btn-menu" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sideMenu">
@@ -102,26 +102,6 @@
   </aside>
 
   <main>
-    <section class="panel camera-panel scanner_section">
-      <div class="panel-header">
-        <h2>Scanner</h2>
-      </div>
-      <div class="button-row">
-        <button id="btnOpenCam" class="btn-primary">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-          <span id="camLabel">Kamera starten</span>
-        </button>
-      </div>
-      <p id="scanHint" class="scan-hint hidden">
-        Scanner läuft – mehrere Codes nacheinander scannbar.
-      </p>
-      <div id="readerWrap">
-        <div id="reader"></div>
-      </div>
-    </section>
 
     <section class="panel products-panel">
       <div class="panel-header">
@@ -236,7 +216,7 @@
     </section>
       
 
-    <section class="panel cart-panel">
+    <section id="cartPanel" class="panel cart-panel">
       <div class="panel-header">
         <h2>
           Warenkorb
@@ -305,9 +285,9 @@
           <input
             id="given-money"
             class="cash-input"
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
             placeholder="0,00"
           />
         </div>
@@ -341,7 +321,7 @@
             <input id="customeraddress" type="text" placeholder="Straße, PLZ Ort">
           </div>
           <div class="input-group">
-            <label>Rechnungsnummer</label>
+            <label>Lieferscheinnummer</label>
             <input id="reciptid" type="tel" placeholder="00000000">
           </div>
           <div class="input-group">
@@ -416,6 +396,15 @@
     </section>
 
   </main>
+
+  <!-- Leiste unten (Handy): Summe immer sichtbar, Tipp springt zum Warenkorb -->
+  <button id="cartBar" class="cart-bar hidden" type="button" aria-label="Zum Warenkorb">
+    <span class="cart-bar-count"><span id="cartBarCount">0</span> <span id="cartBarUnit">Produkte</span></span>
+    <span class="cart-bar-total" id="cartBarTotal">0,00 €</span>
+    <span class="cart-bar-go">Warenkorb
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+    </span>
+  </button>
 
   <div id="toastHost" class="toast-host" aria-live="polite"></div>
 
