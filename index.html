@@ -2,11 +2,21 @@
 <html lang="de">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Colline degli Ulivi – Lieferschein</title>
   <meta name="theme-color" content="#4f6b2a" />
+  <!-- App-Symbol (Startbildschirm, Desktop-Verknüpfung, Browser-Tab) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="img/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Lieferschein" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <!-- jsPDF liegt im Projekt, damit PDF auch ohne Internet funktioniert -->
+  <script src="vendor/jspdf.umd.min.js"></script>
 </head>
 <body>
   
@@ -49,8 +59,9 @@
         <strong>Nur auf diesem Gerät gespeichert.</strong>
         Die Belege liegen im Speicher dieses Browsers. Sie verschwinden, wenn du
         die Browserdaten löschst, einen anderen Browser oder ein anderes Gerät
-        verwendest oder im privaten Modus surfst. Ein Zeitlimit gibt es nicht –
-        eine Sicherung aber auch nicht.
+        verwendest oder im privaten Modus surfst. Schließen des Browsers oder
+        Ausschalten des Geräts löscht nichts. Sichere regelmäßig mit
+        „Alle als CSV“ – die App erinnert einmal pro Woche daran.
       </div>
 
       <div class="order-stats">
@@ -69,6 +80,16 @@
       </div>
 
       <div id="orderList" class="order-list"></div>
+
+      <button id="btnDayReport" class="btn-primary btn-day-report" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+        <span id="btnDayReportLabel">Tagesabschluss als PDF</span>
+      </button>
 
       <div class="menu-actions">
         <button id="btnExportOrders" class="btn-secondary" disabled>
@@ -222,6 +243,11 @@
           Warenkorb
           <span id="cartCount" class="cart-badge is-empty" title="Anzahl Produkte im Warenkorb">0</span>
         </h2>
+        <div class="cart-head-actions">
+        <button id="btnUndoLast" class="btn-secondary btn-undo-last" type="button" title="Zuletzt eingegebenes Produkt entfernen" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          Letztes weg
+        </button>
         <button id="btnClearCart" class="btn-danger btn-clear-cart">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/>
@@ -229,6 +255,7 @@
           </svg>
           Leeren
         </button>
+        </div>
       </div>
       <div id="divCart" class="cart-items"></div>
       
@@ -415,7 +442,7 @@
   <div id="toastHost" class="toast-host" aria-live="polite"></div>
 
   <footer>
-    <small>Developer: <a href="https://breburda.at">Dejan Breburda</a></small>
+    <small>Mr. D · Originalversion: <a href="https://breburda.at">Dejan Breburda</a></small>
   </footer>
 
 <script src="./app.js"></script>
