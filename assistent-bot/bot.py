@@ -39,7 +39,7 @@ ZONE = ZoneInfo(os.environ.get("ZEITZONE", "Europe/Vienna"))
 BRIEFING = os.environ.get("BRIEFING_UHRZEIT", "").strip()
 MODELL = "claude-opus-5-5"
 EINSTELLUNGEN = speicher.DATEN / "einstellungen.json"
-BUDGET = float(os.environ.get("MONATSBUDGET_EURO", "10") or 0)  # 0 = keine Bremse
+BUDGET = float(os.environ.get("MONATSBUDGET_EURO", "30") or 0)  # 0 = keine Bremse
 
 # Preise Claude Opus 5.5 in USD pro 1 Mio. Tokens (Stand Nov. 2026). Gerechnet wird 1 USD = 1 EUR,
 # also eher zu hoch geschätzt. Die echte Abrechnung steht in der Anthropic-Console.

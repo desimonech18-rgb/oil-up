@@ -20,7 +20,7 @@ Bot weg, und Erinnerungen kommen erst, wenn der PC wieder läuft.
 
 Zu den Kosten: Der Bot nutzt Claude Opus 5.5, das stärkste Modell. Abgerechnet wird nach
 Textmenge, es gibt kein Abo. Du lädst Guthaben auf, und ist es leer, steht der Bot einfach.
-Zusätzlich hat der Bot eine **eigene Bremse bei 10 € im Monat** (`MONATSBUDGET_EURO` in
+Zusätzlich hat der Bot eine **eigene Bremse bei 30 € im Monat** (`MONATSBUDGET_EURO` in
 der `.env`). Bei 80 % warnt er dich, bei 100 % kommen bis zum Monatsersten nur noch
 Erinnerungen. Seine Kostenzählung ist eine Schätzung, eher zu hoch. Was wirklich abgebucht
 wird, steht in der Console.
@@ -44,7 +44,7 @@ wird, steht in der Console.
 ## Schritt 3: Claude-API-Schlüssel
 
 1. https://console.anthropic.com öffnen und ein Konto anlegen (das ist ein anderes Konto als claude.ai).
-2. Unter **Billing** Guthaben aufladen, z. B. 10 $. **Automatisches Nachladen („auto reload“)
+2. Unter **Billing** Guthaben aufladen, z. B. 10–30 $. **Automatisches Nachladen („auto reload“)
    NICHT einschalten.** So kann nie mehr abgebucht werden als aufgeladen.
    Pausieren heißt also einfach: nicht mehr aufladen.
 3. Unter **API Keys** auf „Create Key“ klicken und den Schlüssel kopieren (`sk-ant-...`).
