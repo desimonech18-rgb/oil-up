@@ -1154,6 +1154,7 @@ function renderCart(){
     divDiscounts.innerHTML = "";
     renderCartCount();
     renderProductBadges();
+    if (window.__tabsReady) updateTabCounts();
 
     // Händisch gesetzte Summe gilt nur für den Warenkorb, für den sie
     // eingegeben wurde. Ändert sich die berechnete Summe (Produkt dazu/weg,
@@ -1527,6 +1528,10 @@ function filterProducts() {
     }
   });
 
+  document.body.classList.toggle("searching", terms.length > 0);
+  if (terms.length === 0) applyTabs();
+  else document.querySelectorAll(".products-panel details").forEach(d => d.classList.remove("tab-hidden"));
+
   if (terms.length === 0) {
     searchCount.classList.add("hidden");
     noResults.classList.add("hidden");
@@ -1785,3 +1790,75 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
         navigator.serviceWorker.register("sw.js").catch(() => {});
     });
 }
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Tablet/PC: Kategorien als Reiter, damit man nicht lange scrollen muss.
+   Am Handy bleiben die aufklappbaren Kategorien.
+   ══════════════════════════════════════════════════════════════════ */
+const wideQuery = window.matchMedia("(min-width: 769px)");
+const catDetails = [...document.querySelectorAll(".products-panel details")];
+let activeCat = catDetails[0];
+
+function buildTabs() {
+    const nav = document.getElementById("catTabs");
+    nav.innerHTML = "";
+    catDetails.forEach(d => {
+        const sum = d.querySelector("summary");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-tab";
+        const icon = sum.querySelector("svg");
+        if (icon) btn.appendChild(icon.cloneNode(true));
+        const label = document.createElement("span");
+        label.textContent = sum.textContent.trim().replace(" & Spezialitäten", "");
+        btn.appendChild(label);
+        const count = document.createElement("span");
+        count.className = "cat-tab-count hidden";
+        btn.appendChild(count);
+        btn.onclick = () => {
+            activeCat = d;
+            if (productSearch.value.trim()) { productSearch.value = ""; filterProducts(); }
+            else applyTabs();
+        };
+        d._tab = btn;
+        nav.appendChild(btn);
+    });
+}
+
+function applyTabs() {
+    const wide = wideQuery.matches;
+    document.body.classList.toggle("tabs-mode", wide);
+    if (!wide) {
+        catDetails.forEach(d => d.classList.remove("tab-hidden"));
+        return;
+    }
+    catDetails.forEach(d => {
+        const on = d === activeCat;
+        d.classList.toggle("tab-hidden", !on);
+        d.open = on;
+        d._tab.classList.toggle("active", on);
+        d._tab.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+}
+
+/** Zahl am Reiter: wie viele Stück aus dieser Kategorie im Warenkorb sind */
+function updateTabCounts() {
+    catDetails.forEach(d => {
+        if (!d._tab) return;
+        const id = d.querySelector(".menu").id;
+        const n = Object.values(cart).filter(e => e.product.category === id).reduce((s, e) => s + e.qty, 0);
+        const c = d._tab.querySelector(".cat-tab-count");
+        c.textContent = n;
+        c.classList.toggle("hidden", n === 0);
+    });
+}
+
+buildTabs();
+applyTabs();
+window.__tabsReady = true;
+updateTabCounts();
+wideQuery.addEventListener("change", () => {
+    if (wideQuery.matches) applyTabs();
+    else { catDetails.forEach(d => { d.classList.remove("tab-hidden"); d.open = false; }); document.body.classList.remove("tabs-mode"); }
+});
