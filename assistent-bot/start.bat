@@ -8,7 +8,7 @@ if not exist .env (
 )
 if not exist venv (
   echo Richte Python-Umgebung ein ...
-  py -3 -m venv venv || python -m venv venv
+  py -3.12 -m venv venv || py -3 -m venv venv || python -m venv venv
 )
 call venv\Scripts\activate.bat
 pip install -q -r requirements.txt

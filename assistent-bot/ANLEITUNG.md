@@ -29,7 +29,7 @@ wird, steht in der Console.
 
 ## Schritt 1: Python installieren (Windows)
 
-1. https://www.python.org/downloads/ öffnen und den gelben Download-Knopf drücken.
+1. https://www.python.org/downloads/ öffnen und **Python 3.12** herunterladen (bei ganz neuen Versionen fehlen manchen Paketen noch die Windows-Dateien).
 2. Den Installer starten und **unten das Häkchen „Add python.exe to PATH“ setzen**. Das ist wichtig!
 3. Auf „Install Now“ klicken.
 
