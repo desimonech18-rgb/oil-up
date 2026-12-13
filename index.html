@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Colline degli Ulivi – Lieferschein</title>
-  <meta name="theme-color" content="#4f6b2a" />
+  <meta name="theme-color" content="#1e2219" />
   <!-- App-Symbol (Startbildschirm, Desktop-Verknüpfung, Browser-Tab) -->
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="favicon.ico" sizes="any" />
@@ -13,29 +13,27 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Lieferschein" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <link rel="preload" href="fonts/lora-600.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
   <!-- jsPDF liegt im Projekt, damit PDF auch ohne Internet funktioniert -->
   <script src="vendor/jspdf.umd.min.js"></script>
 </head>
 <body>
-  
-  <header>
-    <div class="header-content">
-      <div class="logo-section">
-        <img class="logo-icon" src="img/logo-baum.png" alt="" width="52" height="40" />
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-logo" src="img/logo-baum.png" alt="" width="46" height="35" />
         <div class="brand-text">
           <h1>Colline degli Ulivi</h1>
-          <span class="brand-sub">Lieferschein</span>
+          <span class="brand-sub">Lieferschein · di Daniele De Simone</span>
         </div>
       </div>
 
-      <button id="btnMenu" class="btn-menu" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sideMenu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="3" y1="6" x2="21" y2="6"/>
-          <line x1="3" y1="12" x2="21" y2="12"/>
-          <line x1="3" y1="18" x2="21" y2="18"/>
-        </svg>
+      <button id="btnMenu" class="btn-menu" aria-label="Gespeicherte Lieferscheine öffnen" aria-expanded="false" aria-controls="sideMenu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span class="btn-menu-label">Lieferscheine</span>
         <span id="menuBadge" class="menu-badge hidden">0</span>
       </button>
     </div>
@@ -122,329 +120,140 @@
     </div>
   </aside>
 
-  <main>
+  <main class="layout">
 
-    <section class="panel products-panel">
-      <div class="panel-header">
-        <h2>Produkte</h2>
-        <span id="searchCount" class="search-count hidden"></span>
+    <!-- ── Produkte ── -->
+    <section class="shop products-panel" aria-label="Produkte">
+      <div class="shop-top">
+        <div class="search-wrap">
+          <span class="search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input id="productSearch" type="search" placeholder="Produkt suchen …" autocomplete="off" enterkeyhint="search" />
+          <span id="searchCount" class="search-count hidden"></span>
+          <button id="btnClearSearch" type="button" class="btn-clear-search hidden" aria-label="Suche löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <nav id="catTabs" class="cat-tiles" aria-label="Kategorien"></nav>
       </div>
 
-      <!-- Produktsuche -->
-      <div class="search-wrap">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input id="productSearch" type="search" placeholder="Produkte suchen…" autocomplete="off" />
-        <button id="btnClearSearch" type="button" class="btn-clear-search hidden" title="Suche löschen">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
+      <p id="noResults" class="no-results hidden">Nichts gefunden – anders schreiben oder Suche löschen.</p>
+
+      <div class="cats">
+        <section class="cat" data-cat="oele" data-label="Öle" data-img="img/products/oel-natur.jpg">
+          <h3 class="cat-title">Öle</h3>
+          <div class="menu" id="oele"></div>
+        </section>
+        <section class="cat" data-cat="bals" data-label="Balsamico" data-img="img/products/balsamico-weiss.jpg">
+          <h3 class="cat-title">Balsamico</h3>
+          <div class="menu" id="bals"></div>
+        </section>
+        <section class="cat" data-cat="gift" data-label="Geschenke" data-img="img/products/geschenk-5er-b.jpg">
+          <h3 class="cat-title">Geschenke</h3>
+          <div class="menu" id="gift"></div>
+        </section>
+        <section class="cat" data-cat="feinkost" data-label="Feinkost" data-img="img/products/nektar-bergamotto-3l.jpg">
+          <h3 class="cat-title">Feinkost</h3>
+          <div class="menu" id="feinkost"></div>
+        </section>
+        <section class="cat" data-cat="boxes" data-label="Kartons" data-img="img/products/kiste-oel-12.jpg">
+          <h3 class="cat-title">Kartons</h3>
+          <div class="menu" id="boxes"></div>
+        </section>
+        <section class="cat" data-cat="fruits" data-label="Früchte" data-img="img/products/frucht-orangen.jpg" data-scene>
+          <h3 class="cat-title">Früchte</h3>
+          <div class="menu" id="fruits"></div>
+        </section>
       </div>
-      <p id="noResults" class="no-results hidden">Keine Produkte gefunden.</p>
-
-      <!-- Reiter für Tablet/PC (werden aus den Kategorien unten erzeugt) -->
-      <nav id="catTabs" class="cat-tabs" aria-label="Kategorien"></nav>
-
-     <details>
-      <summary>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 4 L9 3 L15 3 L15 4" stroke-width="1.5"/>
-          <rect x="10" y="4" width="4" height="2" rx="0.5"/>
-          <path d="M9.5 6 L9 8 L9 18 C9 19 10 20 12 20 C14 20 15 19 15 18 L15 8 L14.5 6 Z"/>
-          <ellipse cx="12" cy="12" rx="2" ry="3" fill="currentColor" opacity="0.2"/>
-          <circle cx="11" cy="10" r="0.5" fill="currentColor" opacity="0.4"/>
-        </svg>
-        Öle
-      </summary>
-      <div class="menu" id="oele"></div>
-    </details>
-
-    <details>
-      <summary>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="3" r="1" stroke-width="1.5"/>
-          <line x1="12" y1="4" x2="12" y2="6" stroke-width="1.5"/>
-          <path d="M10 6 L9 8 L9 18 C9 19.5 10 20 12 20 C14 20 15 19.5 15 18 L15 8 L14 6 Z"/>
-          <path d="M9.5 10 C9.5 10 10.5 11 12 11 C13.5 11 14.5 10 14.5 10" stroke-width="1" fill="none"/>
-          <ellipse cx="12" cy="14" rx="2.5" ry="4" fill="currentColor" opacity="0.15"/>
-        </svg>
-        Balsamico / Essig
-      </summary>
-      <div class="menu" id="bals"></div>
-    </details>
-
-    <details>
-      <summary>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="5" y="10" width="14" height="11" rx="1"/>
-          <path d="M5 10 L19 10 L19 13 L5 13 Z" fill="currentColor" opacity="0.1"/>
-          <line x1="12" y1="10" x2="12" y2="21" stroke-width="2"/>
-          <line x1="5" y1="13" x2="19" y2="13" stroke-width="1.5"/>
-          <path d="M12 10 L12 7 M12 7 C12 5 10 4 8 5 C7 5.5 7 7 8 7 L12 7 M12 7 C12 5 14 4 16 5 C17 5.5 17 7 16 7 L12 7" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        Geschenkspackungen
-      </summary>
-      <div class="menu" id="gift"></div>
-    </details>
-
-    <details>
-      <summary>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M3 12 L3 18 L9 18 L9 12 Z" stroke-width="1.5"/>
-          <circle cx="4.5" cy="14" r="0.5" fill="currentColor"/>
-          <circle cx="7" cy="15.5" r="0.5" fill="currentColor"/>
-          <circle cx="6" cy="16.5" r="0.5" fill="currentColor"/>
-          <circle cx="16" cy="5" r="1" stroke-width="1.5"/>
-          <line x1="16" y1="6" x2="16" y2="8" stroke-width="1.5"/>
-          <path d="M14.5 8 L14 10 L14 18 C14 19 15 19.5 16 19.5 C17 19.5 18 19 18 18 L18 10 L17.5 8 Z" stroke-width="1.5"/>
-          <ellipse cx="16" cy="13" rx="1.5" ry="3" fill="currentColor" opacity="0.2"/>
-        </svg>
-        Feinkost & Spezialitäten
-      </summary>
-      <div class="menu" id="feinkost"></div>
-    </details>
-
-    <details>
-      <summary>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <rect x="4" y="8" width="16" height="12" rx="1" stroke-width="2"/>
-          <path d="M4 11 L8 8 L16 8 L20 11" fill="none" stroke-width="1.5"/>
-          <line x1="8" y1="8" x2="8" y2="11" stroke-width="1.5"/>
-          <line x1="16" y1="8" x2="16" y2="11" stroke-width="1.5"/>
-          <rect x="7" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
-          <rect x="11" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
-          <rect x="15" y="12" width="2" height="6" rx="0.5" stroke-width="1"/>
-        </svg>
-        Kartons
-      </summary>
-      <div class="menu" id="boxes"></div>
-    </details>
-
-    <details>
-      <summary>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="13" r="6"/>
-          <path d="M12 7 Q12 5, 13 4" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-          <path d="M13 4 Q14 3, 15 4 Q16 5, 15 6" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-          <ellipse cx="12" cy="13" rx="5" ry="5" fill="currentColor" opacity="0.1"/>
-          <path d="M8 11 C8 11 9 13 11 13" stroke-width="1" fill="none" opacity="0.5"/>
-        </svg>
-        Bio-Früchte
-      </summary>
-      <div class="menu" id="fruits"></div>
-    </details>
     </section>
-      
 
-    <section id="cartPanel" class="panel cart-panel">
-      <div class="panel-header">
-        <h2>
-          Warenkorb
-          <span id="cartCount" class="cart-badge is-empty" title="Anzahl Produkte im Warenkorb">0</span>
-        </h2>
+    <!-- ── Lieferschein (Warenkorb) ── -->
+    <section id="cartPanel" class="cart cart-panel" aria-label="Lieferschein">
+      <div class="cart-head">
+        <button id="btnCloseCart" class="btn-icon cart-close" type="button" aria-label="Zurück zu den Produkten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <h2>Lieferschein <span id="cartCount" class="cart-badge is-empty">0</span></h2>
         <div class="cart-head-actions">
-        <button id="btnUndoLast" class="btn-secondary btn-undo-last" type="button" title="Zuletzt eingegebenes Produkt entfernen" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-          Letztes weg
-        </button>
-        <button id="btnClearCart" class="btn-danger btn-clear-cart">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-          </svg>
-          Leeren
-        </button>
-        </div>
-      </div>
-      <div id="divCart" class="cart-items"></div>
-      
-      <div class="summary-section">
-        <div class="summary-row">
-          <span class="summary-label">Produkte gesamt</span>
-          <span id="lblItemCount" class="summary-value">0</span>
-        </div>
-
-        <div class="summary-row">
-          <span class="summary-label">Zwischensumme</span>
-          <span id="lblSubTotal" class="summary-value">0,00 €</span>
-        </div>
-        
-        <div id="divDiscounts" class="discount-items"></div>
-        
-        <div class="summary-row discount-row">
-          <span class="summary-label">Abzug</span>
-          <span id="lblDiscount" class="summary-value">0,00 €</span>
-        </div>
-        
-        <div class="summary-row total-row">
-          <span class="summary-label">
-            Summe
-            <span class="total-hint">Tippen zum Ändern</span>
-          </span>
-          <div class="total-input-wrap">
-            <input
-              id="lblTotal"
-              class="summary-value total-editable"
-              value="0,00 €"
-              readonly
-              inputmode="decimal"
-            />
-            <button id="btnClearOverride" class="btn-clear-override hidden" title="Berechneten Wert wiederherstellen">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <line x1="18" y1="6" x2="6" y2="18"/>
-                <line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Bargeld eingeben -->
-        <div class="summary-row cash-row">
-          <span class="summary-label">
-            <svg style="width:16px;height:16px;vertical-align:middle;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="6" width="20" height="12" rx="2"/>
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M6 12h.01M18 12h.01"/>
-            </svg>
-            Gegeben Bar
-          </span>
-          <input
-            id="given-money"
-            class="cash-input"
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            placeholder="0,00"
-          />
-        </div>
-
-        <!-- Rückgeld -->
-        <div class="summary-row change-row hidden" id="changeRow">
-          <span class="summary-label">
-            <svg style="width:16px;height:16px;vertical-align:middle;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="23 4 23 10 17 10"/>
-              <polyline points="1 20 1 14 7 14"/>
-              <path d="M3.51 9a9 9 0 0 1 14.36-3.36L23 10M1 14l5.13 4.36A9 9 0 0 0 20.49 15"/>
-            </svg>
-            Rückgeld
-          </span>
-          <span id="lblChange" class="summary-value">0,00 €</span>
+          <button id="btnUndoLast" class="btn-ghost" type="button" title="Zuletzt eingegebenes Produkt entfernen" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Letztes weg</span></button>
+          <button id="btnClearCart" class="btn-ghost btn-ghost--danger" type="button" title="Alles entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Leeren</span></button>
         </div>
       </div>
 
-      <div class="customer-info">
-        <div class="input-grid">
-          <div class="input-group">
-            <label>Name</label>
-            <input id="customername" type="text" placeholder="Kundenname">
+      <div class="cart-body">
+        <div id="divCart" class="cart-items"></div>
+        <p class="cart-empty">Noch nichts eingetippt.<br/>Links (am Handy oben) auf ein Produkt tippen.</p>
+
+        <div class="totals">
+          <div class="summary-row total-row">
+            <span class="summary-label">Summe <span class="total-hint">antippen zum Ändern</span></span>
+            <div class="total-input-wrap">
+              <input id="lblTotal" class="summary-value total-editable" value="0,00 €" readonly inputmode="decimal" />
+              <button id="btnClearOverride" class="btn-clear-override hidden" type="button" title="Berechnete Summe wiederherstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+            </div>
           </div>
-          <div class="input-group">
-            <label>Telefonnummer</label>
-            <input id="customernumber" type="tel" placeholder="+43...">
+          <div class="summary-row cash-row">
+            <label class="summary-label" for="given-money">Bar gegeben</label>
+            <input id="given-money" class="cash-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" />
           </div>
-          <div class="input-group">
-            <label>Adresse</label>
-            <input id="customeraddress" type="text" placeholder="Straße, PLZ Ort">
-          </div>
-          <div class="input-group">
-            <label>Lieferscheinnummer</label>
-            <input id="reciptid" type="tel" placeholder="00000000">
-          </div>
-          <div class="input-group">
-            <label>Infos</label>
-            <textarea id="info" placeholder="Hier ist platz für Zusatzinformationen"></textarea>
+          <div class="summary-row change-row hidden" id="changeRow">
+            <span class="summary-label">Rückgeld</span>
+            <span id="lblChange" class="summary-value">0,00 €</span>
           </div>
         </div>
+
+        <div class="field field--customer">
+          <label for="customername">Kunde</label>
+          <input id="customername" type="text" placeholder="Name des Kunden" autocomplete="off" />
+        </div>
+
+        <details class="extras" id="extras">
+          <summary>
+            <span>Rabatt, Adresse &amp; mehr</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+          </summary>
+
+          <div class="discount-buttons">
+            <button id="btnDiscountZ" class="btn-chip" type="button" disabled title="Rabatt Z: 10 %">Z · −10 %</button>
+            <button id="btnDiscountF" class="btn-chip" type="button" disabled title="Rabatt F: 15 %">F · −15 %</button>
+            <button id="btnFreeItem" class="btn-chip" type="button" disabled>Letztes Produkt gratis</button>
+          </div>
+
+          <div class="summary-section">
+            <div class="summary-row"><span class="summary-label">Produkte</span><span id="lblItemCount" class="summary-value">0</span></div>
+            <div class="summary-row"><span class="summary-label">Zwischensumme</span><span id="lblSubTotal" class="summary-value">0,00 €</span></div>
+            <div id="divDiscounts" class="discount-items"></div>
+            <div class="summary-row discount-row"><span class="summary-label">Abzug</span><span id="lblDiscount" class="summary-value">0,00 €</span></div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field"><label for="customernumber">Telefon</label><input id="customernumber" type="tel" placeholder="+43 …" /></div>
+            <div class="field"><label for="reciptid">Lieferschein-Nr.</label><input id="reciptid" type="tel" placeholder="00000000" /></div>
+            <div class="field field--wide"><label for="customeraddress">Adresse</label><input id="customeraddress" type="text" placeholder="Straße, PLZ Ort" /></div>
+            <div class="field field--wide"><label for="info">Notiz</label><textarea id="info" placeholder="Zusätzliche Infos für den Lieferschein"></textarea></div>
+          </div>
+
+          <button id="btnWhatsapp" class="btn-ghost btn-wide" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>Text für WhatsApp kopieren</span></button>
+        </details>
+
+        <textarea id="lblReciptText" class="hidden" readonly></textarea>
       </div>
 
-      <div class="action-buttons">
-        <div class="discount-buttons">
-          <button id="btnDiscountZ" class="btn-secondary" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="8" x2="12" y2="16"/>
-              <line x1="8" y1="12" x2="16" y2="12"/>
-            </svg>
-            Z
-          </button>
-          <button id="btnDiscountF" class="btn-secondary" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="8" x2="12" y2="16"/>
-              <line x1="8" y1="12" x2="16" y2="12"/>
-            </svg>
-            F
-          </button>
-          <button id="btnFreeItem" class="btn-secondary" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 12v10H4V12"/>
-              <path d="M22 7H2l10-5 10 5z"/>
-            </svg>
-            100% letztes Produkt
-          </button>
-        </div>
-        <button id="btnSaveOrder" class="btn-primary btn-large" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-            <polyline points="17 21 17 13 7 13 7 21"/>
-            <polyline points="7 3 7 8 15 8"/>
-          </svg>
-          Bestellung speichern
-        </button>
-
-        <div class="pdf-buttons">
-          <button id="btnSavePDF" class="btn-primary btn-large" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            PDF speichern
-          </button>
-          <button id="btnPrintPDF" class="btn-primary btn-large" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="6 9 6 2 18 2 18 9"/>
-              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-              <rect x="6" y="14" width="12" height="8"/>
-            </svg>
-            PDF drucken
-          </button>
-        </div>
-        <button id="btnWhatsapp" class="btn-whatsapp" disabled>
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
-          </svg>
-          WhatsApp-Text kopieren
-        </button>
+      <div class="cart-actions">
+        <button id="btnPrintPDF" class="btn-main" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Drucken</span></button>
+        <button id="btnSavePDF" class="btn-second" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><polyline points="9 15 12 18 15 15"/></svg><span>PDF</span></button>
+        <button id="btnSaveOrder" class="btn-second" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Speichern</span></button>
       </div>
-
-      <textarea id="lblReciptText" class="hidden" readonly></textarea>
     </section>
-
   </main>
 
-  <!-- Leiste unten (Handy): Summe immer sichtbar, Tipp springt zum Warenkorb -->
+  <!-- Handy: Leiste unten, öffnet den Lieferschein -->
   <div id="cartBar" class="cart-bar hidden">
-    <button id="cartUndo" class="cart-bar-undo" type="button" aria-label="Zuletzt eingegebenes Produkt entfernen" title="Letztes Produkt entfernen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-      <span>Letztes weg</span>
-    </button>
-    <button id="cartBarGo" class="cart-bar-main" type="button" aria-label="Zum Warenkorb">
-      <span class="cart-bar-count"><span id="cartBarCount">0</span> <span id="cartBarUnit">Produkte</span></span>
-      <span class="cart-bar-total" id="cartBarTotal">0,00 €</span>
-      <span class="cart-bar-go">Warenkorb
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-      </span>
+    <button id="cartUndo" class="cart-bar-undo" type="button" aria-label="Zuletzt eingegebenes Produkt entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Letztes weg</span></button>
+    <button id="cartBarGo" class="cart-bar-main" type="button" aria-label="Lieferschein öffnen">
+      <span class="cart-bar-info"><span class="cart-bar-count"><span id="cartBarCount">0</span> <span id="cartBarUnit">Produkte</span></span><span class="cart-bar-total" id="cartBarTotal">0,00 €</span></span>
+      <span class="cart-bar-go">Lieferschein</span>
     </button>
   </div>
 
   <div id="toastHost" class="toast-host" aria-live="polite"></div>
 
-  <footer>
+  <footer class="foot">
     <small>Mr. D · Originalversion: <a href="https://breburda.at">Dejan Breburda</a></small>
   </footer>
 

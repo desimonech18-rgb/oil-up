@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v1";
+const CACHE = "lieferschein-v3";
 const CORE = [
   "./",
   "index.html",
@@ -13,6 +13,10 @@ const CORE = [
   "vendor/jspdf.umd.min.js",
   "img/header.jpg",
   "img/logo-baum.png",
+  "img/logo-baum-dunkel.png",
+  "img/baum-hintergrund.png",
+  "fonts/lora-600.woff2",
+  "fonts/lora-700.woff2",
   "img/icons/icon-192.png",
   "img/icons/apple-touch-icon.png",
   "img/icons/favicon-32.png"
@@ -44,7 +48,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
-  const isAsset = /\/(img|vendor)\//.test(new URL(req.url).pathname);
+  const isAsset = /\/(img|vendor|fonts)\//.test(new URL(req.url).pathname);
 
   if (isAsset) {
     // Bilder und jsPDF ändern sich kaum: zuerst aus dem Speicher
