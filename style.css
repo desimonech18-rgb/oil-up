@@ -1786,11 +1786,11 @@ header h1 {
     right: 0.75rem;
     bottom: max(0.75rem, env(safe-area-inset-bottom));
     z-index: 200;
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.8rem 1rem;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
     border-radius: var(--radius-lg);
     background: var(--color-primary-dark);
     color: white;
@@ -1807,6 +1807,58 @@ header h1 {
     opacity: 0;
     pointer-events: none;
   }
+
+  .cart-bar-undo,
+  .cart-bar-main {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* "Letztes weg": links, klar abgesetzt, damit man es nicht mit dem Warenkorb verwechselt */
+  .cart-bar-undo {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 68px;
+    padding: 0.45rem 0.5rem;
+    background: #8a2b1d;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .cart-bar-undo svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .cart-bar-undo:active {
+    background: #6d2116;
+  }
+
+  .cart-bar-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 0.6rem;
+    padding: 0.55rem 0.8rem;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .cart-bar-main .cart-bar-count { grid-column: 1; grid-row: 1; }
+  .cart-bar-main .cart-bar-total { grid-column: 1; grid-row: 2; text-align: left; }
+  .cart-bar-main .cart-bar-go { grid-column: 2; grid-row: 1 / 3; }
 
   .cart-bar-count {
     font-size: 0.85rem;
@@ -1868,6 +1920,16 @@ header h1,
 /* 100-ml-Flaschen: Foto halb so groß, am Boden stehend wie die große Flasche */
 .product-thumb--small {
   align-items: flex-end;
+}
+
+.product-thumb--medium {
+  align-items: flex-end;
+}
+
+.product-thumb--medium img {
+  width: 72%;
+  height: 72%;
+  margin-bottom: 2px;
 }
 
 .product-thumb--small img {
