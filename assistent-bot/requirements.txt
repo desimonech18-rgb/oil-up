@@ -1,0 +1,9 @@
+anthropic>=2.20
+python-telegram-bot[job-queue]>=22.0
+piper-tts>=1.9
+soundfile>=0.13
+numpy>=2.0
+python-dotenv>=1.0
+tzdata  # Zeitzonen unter Windows
+# Optional: Sprachnachrichten von dir verstehen (Spracherkennung, offline).
+# Erst einbauen, wenn der Rest läuft:  pip install faster-whisper

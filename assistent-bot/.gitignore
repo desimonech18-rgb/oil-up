@@ -1,0 +1,5 @@
+.env
+daten/
+stimmen/
+venv/
+__pycache__/

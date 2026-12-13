@@ -1,0 +1,327 @@
+"""Persönlicher Assistent für Christopher: Telegram + Claude + Thorsten-Stimme.
+
+Start:  python bot.py      (Details siehe ANLEITUNG.md)
+"""
+import asyncio
+import json
+import logging
+import os
+import re
+from datetime import datetime, time, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import anthropic
+from anthropic import beta_async_tool
+from dotenv import load_dotenv
+from telegram import Update
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
+
+import gehoer
+import speicher
+import stimme
+
+load_dotenv(Path(__file__).parent / ".env")
+logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpx2").setLevel(logging.WARNING)
+log = logging.getLogger("assistent")
+
+TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
+CHAT_ID = os.environ.get("ERLAUBTE_CHAT_ID", "").strip()
+ZONE = ZoneInfo(os.environ.get("ZEITZONE", "Europe/Vienna"))
+BRIEFING = os.environ.get("BRIEFING_UHRZEIT", "").strip()
+MODELL = "claude-opus-5-5"
+EINSTELLUNGEN = speicher.DATEN / "einstellungen.json"
+
+client = anthropic.AsyncAnthropic()  # liest ANTHROPIC_API_KEY aus der .env
+
+SYSTEM = """Du bist der persönliche Assistent von Christopher (Villach, Kärnten). Ihr schreibt über Telegram.
+
+So antwortest du:
+- Deutsch, direkt, kritisch, faktenbasiert. Hinterfrage Annahmen, zeig Fehler klar auf.
+- Keine Spekulation. Wenn du etwas nicht sicher weißt (Fristen, Daten, Preise, Gesetze),
+  sag das klar oder sag "weiß ich nicht". Du hast keinen Internetzugang.
+- Kurz und chat-tauglich. Keine Tabellen, wenig Formatierung. Schritt-für-Schritt nur wenn nötig.
+- Humor ist erlaubt.
+- Deine Antworten werden manchmal vorgelesen: schreib so, dass man sie gut hören kann.
+
+Werkzeuge:
+- Wenn Christopher sagt "merk dir ..." oder dir etwas Dauerhaftes über sich erzählt, das später
+  nützlich ist, nutze `merken`. Sag kurz, was du dir gemerkt hast.
+- Für "erinnere mich ..." nutze `erinnerung_setzen`. Rechne relative Zeiten ("morgen früh",
+  "in 2 Stunden") von der angegebenen aktuellen Zeit aus. Ohne Uhrzeit: frag nach, rate nicht.
+  `wichtig` nur, wenn er es so sagt oder es offensichtlich dringend ist (Termin, Frist, Gericht).
+- Speichere nie Passwörter, PINs, Kontonummern oder Ausweisnummern, auch nicht auf Wunsch.
+
+Was du dir über Christopher gemerkt hast:
+"""
+
+
+# --- Einstellungen ------------------------------------------------------
+WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+
+
+def wann(d: datetime) -> str:
+    return f"{WOCHENTAGE[d.weekday()]}, {d:%d.%m.%Y %H:%M}"
+
+
+def einstellung(name: str, standard=None):
+    try:
+        return json.loads(EINSTELLUNGEN.read_text(encoding="utf-8")).get(name, standard)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return standard
+
+
+def einstellung_setzen(name: str, wert) -> None:
+    try:
+        daten = json.loads(EINSTELLUNGEN.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        daten = {}
+    daten[name] = wert
+    EINSTELLUNGEN.write_text(json.dumps(daten, ensure_ascii=False), encoding="utf-8")
+
+
+# --- Werkzeuge für Claude ----------------------------------------------
+@beta_async_tool
+async def merken(eintrag: str) -> str:
+    """Speichert eine dauerhafte Notiz über Christopher im Gedächtnis.
+
+    Args:
+        eintrag: Die Notiz als kurzer, eigenständiger Satz.
+    """
+    speicher.gedaechtnis_merken(eintrag)
+    return "gemerkt"
+
+
+@beta_async_tool
+async def vergessen(stichwort: str) -> str:
+    """Löscht alle Gedächtnis-Zeilen, die dieses Stichwort enthalten.
+
+    Args:
+        stichwort: Wort oder Teilsatz, der in den zu löschenden Zeilen vorkommt.
+    """
+    anzahl = speicher.gedaechtnis_vergessen(stichwort)
+    return f"{anzahl} Zeile(n) gelöscht"
+
+
+@beta_async_tool
+async def erinnerung_setzen(zeitpunkt: str, text: str, wichtig: bool = False) -> str:
+    """Legt eine Erinnerung an. Der Bot schickt zum Zeitpunkt eine Sprachnachricht.
+
+    Args:
+        zeitpunkt: Datum und Uhrzeit im Format "JJJJ-MM-TT HH:MM" (Ortszeit Österreich).
+        text: Woran erinnert werden soll.
+        wichtig: True bei dringenden Sachen (Termine, Fristen).
+    """
+    try:
+        zeit = datetime.strptime(zeitpunkt.strip(), "%Y-%m-%d %H:%M").replace(tzinfo=ZONE)
+    except ValueError:
+        return "Fehler: Zeitpunkt muss 'JJJJ-MM-TT HH:MM' sein."
+    if zeit < datetime.now(ZONE):
+        return "Fehler: Zeitpunkt liegt in der Vergangenheit."
+    e = speicher.erinnerung_neu(zeit, text, wichtig)
+    return f"Erinnerung {e['id']} gesetzt für {zeit:%d.%m.%Y %H:%M}"
+
+
+def erinnerungen_text() -> str:
+    liste = speicher.erinnerungen()
+    if not liste:
+        return "Keine offenen Erinnerungen."
+    return "\n".join(
+        f"{e['id']}: {datetime.fromisoformat(e['zeit']):%d.%m.%Y %H:%M} – {e['text']}"
+        + (" (WICHTIG)" if e["wichtig"] else "")
+        for e in liste
+    )
+
+
+@beta_async_tool
+async def erinnerungen_anzeigen() -> str:
+    """Listet alle offenen Erinnerungen mit ID auf."""
+    return erinnerungen_text()
+
+
+@beta_async_tool
+async def erinnerung_loeschen(erinnerung_id: str) -> str:
+    """Löscht eine Erinnerung.
+
+    Args:
+        erinnerung_id: Die ID aus erinnerungen_anzeigen.
+    """
+    return "gelöscht" if speicher.erinnerung_loeschen(erinnerung_id) else "ID nicht gefunden"
+
+
+WERKZEUGE = [merken, vergessen, erinnerung_setzen, erinnerungen_anzeigen, erinnerung_loeschen]
+
+
+async def frag_claude(frage: str, verlauf_speichern: bool = True) -> str:
+    jetzt = datetime.now(ZONE)
+    inhalt = f"[Aktuelle Zeit: {wann(jetzt)}]\n{frage}"
+    messages = speicher.verlauf() + [{"role": "user", "content": inhalt}]
+    gedaechtnis = speicher.gedaechtnis_lesen() or "(noch nichts)"
+    try:
+        runner = client.beta.messages.tool_runner(
+            model=MODELL,
+            max_tokens=16000,
+            system=SYSTEM + gedaechtnis,
+            output_config={"effort": "medium"},
+            # Falls Claude eine Anfrage aus Sicherheitsgründen ablehnt, springt ein anderes Modell ein.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            tools=WERKZEUGE,
+            messages=messages,
+        )
+        antwort = await runner.until_done()
+    except anthropic.AuthenticationError:
+        return "Der Claude-API-Schlüssel stimmt nicht. Bitte die .env prüfen."
+    except anthropic.RateLimitError:
+        return "Zu viele Anfragen gerade. Probier's in einer Minute nochmal."
+    except anthropic.APIStatusError as e:
+        log.exception("API-Fehler")
+        return f"Fehler bei Claude ({e.status_code}). Steht im Log."
+    except anthropic.APIConnectionError:
+        return "Keine Verbindung zu Claude. Ist der PC online?"
+
+    if antwort.stop_reason == "refusal":
+        return "Dazu kann ich leider nichts sagen."
+    text = "\n".join(b.text for b in antwort.content if b.type == "text").strip()
+    if not text:
+        text = "(keine Antwort)"
+    if verlauf_speichern:
+        speicher.verlauf_anhaengen(frage, text)
+    return text
+
+
+# --- Telegram -----------------------------------------------------------
+def fuer_sprache(text: str) -> str:
+    text = re.sub(r"[*_`#>]", "", text)
+    text = re.sub(r"https?://\S+", "Link", text)
+    return text[:2500]  # sehr lange Texte nicht vorlesen
+
+
+async def sende(chat_id: int, bot, text: str, mit_stimme: bool) -> None:
+    for i in range(0, len(text), 4000):
+        await bot.send_message(chat_id, text[i : i + 4000])
+    if mit_stimme:
+        ogg = await asyncio.to_thread(stimme.sprich, fuer_sprache(text))
+        if ogg:
+            await bot.send_voice(chat_id, ogg)
+
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    cid = update.effective_chat.id
+    if not CHAT_ID:
+        await update.message.reply_text(
+            f"Deine Chat-ID ist: {cid}\n\nTrag sie in der .env bei ERLAUBTE_CHAT_ID ein "
+            "und starte den Bot neu. Erst dann rede ich mit dir."
+        )
+    elif str(cid) == CHAT_ID:
+        await update.message.reply_text(
+            "Servus Christopher! Schreib mir einfach oder schick eine Sprachnachricht.\n\n"
+            "/stimme – Antworten immer auch vorlesen (an/aus)\n"
+            "/erinnerungen – offene Erinnerungen\n"
+            "/gedaechtnis – was ich mir gemerkt habe\n"
+            "/neu – Gesprächsverlauf löschen (Gedächtnis bleibt)"
+        )
+
+
+async def cmd_stimme(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    neu = not einstellung("immer_stimme", False)
+    einstellung_setzen("immer_stimme", neu)
+    await update.message.reply_text("Ich lese ab jetzt alles vor." if neu else "Vorlesen nur noch, wenn du mir eine Sprachnachricht schickst.")
+
+
+async def cmd_neu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    speicher.verlauf_loeschen()
+    await update.message.reply_text("Verlauf gelöscht. Mein Gedächtnis bleibt.")
+
+
+async def cmd_gedaechtnis(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.message.reply_text(speicher.gedaechtnis_lesen() or "Ich hab mir noch nichts gemerkt.")
+
+
+async def cmd_erinnerungen(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.message.reply_text(erinnerungen_text())
+
+
+async def nachricht(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await context.bot.send_chat_action(update.effective_chat.id, "typing")
+    antwort = await frag_claude(update.message.text)
+    await sende(update.effective_chat.id, context.bot, antwort, einstellung("immer_stimme", False))
+
+
+async def sprachnachricht(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not gehoer.verfuegbar():
+        await update.message.reply_text(
+            "Sprachnachrichten verstehe ich noch nicht – dafür fehlt 'faster-whisper' "
+            "(siehe ANLEITUNG.md, Schritt 7). Bitte schreib mir solange."
+        )
+        return
+    await context.bot.send_chat_action(update.effective_chat.id, "record_voice")
+    datei = await update.message.voice.get_file()
+    ogg = bytes(await datei.download_as_bytearray())
+    text = await asyncio.to_thread(gehoer.transkribiere, ogg)
+    if not text:
+        await update.message.reply_text("Hab dich leider nicht verstanden.")
+        return
+    await update.message.reply_text(f"🎤 {text}")
+    antwort = await frag_claude(text)
+    await sende(update.effective_chat.id, context.bot, antwort, mit_stimme=True)
+
+
+async def pruefe_erinnerungen(context: ContextTypes.DEFAULT_TYPE) -> None:
+    for e in speicher.faellige_erinnerungen(datetime.now(ZONE)):
+        kopf = "⚠️ WICHTIG: " if e["wichtig"] else "⏰ Erinnerung: "
+        await sende(int(CHAT_ID), context.bot, kopf + e["text"], mit_stimme=True)
+
+
+async def morgenbericht(context: ContextTypes.DEFAULT_TYPE) -> None:
+    jetzt = datetime.now(ZONE)
+    bald = [
+        e for e in speicher.erinnerungen()
+        if datetime.fromisoformat(e["zeit"]) <= jetzt + timedelta(days=2)
+    ]
+    liste = "\n".join(f"- {wann(datetime.fromisoformat(e['zeit']))}: {e['text']}" for e in bald)
+    frage = (
+        "Mach mir einen kurzen Morgenbericht zum Vorlesen (max. 6 Sätze): guten Morgen, "
+        "welche Erinnerungen heute und morgen anstehen, und falls im Gedächtnis ein Datum in "
+        "den nächsten 14 Tagen liegt, erwähn es. Erfinde nichts dazu.\n\n"
+        f"Erinnerungen der nächsten 2 Tage:\n{liste or '(keine)'}"
+    )
+    text = await frag_claude(frage, verlauf_speichern=False)
+    await sende(int(CHAT_ID), context.bot, "☀️ " + text, mit_stimme=True)
+
+
+def main() -> None:
+    if not TOKEN:
+        raise SystemExit("TELEGRAM_TOKEN fehlt in der .env – siehe ANLEITUNG.md")
+    app = Application.builder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", cmd_start))
+
+    if CHAT_ID:
+        nur_ich = filters.Chat(chat_id=int(CHAT_ID))
+        app.add_handler(CommandHandler("stimme", cmd_stimme, filters=nur_ich))
+        app.add_handler(CommandHandler("neu", cmd_neu, filters=nur_ich))
+        app.add_handler(CommandHandler("gedaechtnis", cmd_gedaechtnis, filters=nur_ich))
+        app.add_handler(CommandHandler("erinnerungen", cmd_erinnerungen, filters=nur_ich))
+        app.add_handler(MessageHandler(nur_ich & filters.TEXT & ~filters.COMMAND, nachricht))
+        app.add_handler(MessageHandler(nur_ich & filters.VOICE, sprachnachricht))
+        app.job_queue.run_repeating(pruefe_erinnerungen, interval=30, first=5)
+        if BRIEFING:
+            h, m = (int(x) for x in BRIEFING.split(":"))
+            app.job_queue.run_daily(morgenbericht, time(h, m, tzinfo=ZONE))
+        log.info("Bot läuft. Nur Chat %s darf schreiben.", CHAT_ID)
+    else:
+        log.warning("ERLAUBTE_CHAT_ID fehlt: Bot antwortet nur auf /start mit deiner Chat-ID.")
+
+    app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+
+if __name__ == "__main__":
+    main()
