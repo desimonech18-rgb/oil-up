@@ -59,7 +59,8 @@
     "variant": "Vie dell'olio",
     "size": "750 ml",
     "price": 30.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-vie-dell-olio.jpg"
   },
   {
     "id": "OEL-NOVELLO-500",
@@ -67,7 +68,8 @@
     "variant": "Novello",
     "size": "500 ml",
     "price": 17.0,
-    "category":"oele"
+    "category":"oele",
+    "image": "img/products/oel-novello-500.jpg"
   },
   {
     "id": "ORCIO-NOVELLO-250",
