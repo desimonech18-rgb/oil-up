@@ -18,6 +18,69 @@
     "image": "img/products/oel-natur-5l.jpg"
   },
   {
+    "id": "OEL-ZITRONE-750",
+    "name": "Bio Olivenöl",
+    "variant": "Zitrone",
+    "size": "750 ml",
+    "price": 25.0,
+    "category": "oele",
+    "image": "img/products/oel-zitrone.jpg"
+  },
+  {
+    "id": "OEL-ZITRONE-250",
+    "name": "Bio Olivenöl",
+    "variant": "Zitrone",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/products/oel-zitrone.jpg"
+  },
+  {
+    "id": "OEL-ZITRONE-100",
+    "name": "Bio Olivenöl",
+    "variant": "Zitrone",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/products/oel-zitrone.jpg"
+  },
+  {
+    "id": "OEL-CHILI-250",
+    "name": "Bio Olivenöl",
+    "variant": "Chili",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/products/oel-chili.jpg"
+  },
+  {
+    "id": "OEL-CHILI-100",
+    "name": "Bio Olivenöl",
+    "variant": "Chili",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/products/oel-chili.jpg"
+  },
+  {
+    "id": "OEL-KNOBLAUCH-CHILI-250",
+    "name": "Bio Olivenöl",
+    "variant": "Knoblauch & Chili",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/products/oel-knoblauch-chili.jpg"
+  },
+  {
+    "id": "OEL-KNOBLAUCH-CHILI-100",
+    "name": "Bio Olivenöl",
+    "variant": "Knoblauch & Chili",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/products/oel-knoblauch-chili.jpg"
+  },
+  {
     "id": "OEL-NATUR-750",
     "name": "Bio Olivenöl",
     "variant": null,
@@ -60,7 +123,8 @@
     "size": "500 ml",
     "price": 17.0,
     "category": "oele",
-    "image": "img/products/oel-novello-500.jpg"
+    "image": "img/products/oel-novello-500.jpg",
+    "photo": "scene"
   },
   {
     "id": "ORCIO-NOVELLO-250",
@@ -69,7 +133,8 @@
     "size": "250 ml",
     "price": 22.0,
     "category": "oele",
-    "image": "img/products/oel-orcio-novello.jpg"
+    "image": "img/products/oel-orcio-novello.jpg",
+    "photo": "scene"
   },
   {
     "id": "OEL-VIEDELLOLIO-750",
@@ -78,34 +143,8 @@
     "size": "750 ml",
     "price": 30.0,
     "category": "oele",
-    "image": "img/products/oel-vie-dell-olio.jpg"
-  },
-  {
-    "id": "OEL-ZITRONE-750",
-    "name": "Bio Olivenöl",
-    "variant": "Zitrone",
-    "size": "750 ml",
-    "price": 25.0,
-    "category": "oele",
-    "image": "img/products/oel-zitrone.jpg"
-  },
-  {
-    "id": "OEL-ZITRONE-250",
-    "name": "Bio Olivenöl",
-    "variant": "Zitrone",
-    "size": "250 ml",
-    "price": 12.0,
-    "category": "oele",
-    "image": "img/products/oel-zitrone.jpg"
-  },
-  {
-    "id": "OEL-ZITRONE-100",
-    "name": "Bio Olivenöl",
-    "variant": "Zitrone",
-    "size": "100 ml",
-    "price": 5.5,
-    "category": "oele",
-    "image": "img/products/oel-zitrone.jpg"
+    "image": "img/products/oel-vie-dell-olio.jpg",
+    "photo": "scene"
   },
   {
     "id": "OEL-MANDARINE-250",
@@ -142,42 +181,6 @@
     "price": 5.5,
     "category": "oele",
     "image": "img/products/oel-bergamotte.jpg"
-  },
-  {
-    "id": "OEL-CHILI-250",
-    "name": "Bio Olivenöl",
-    "variant": "Chili",
-    "size": "250 ml",
-    "price": 12.0,
-    "category": "oele",
-    "image": "img/products/oel-chili.jpg"
-  },
-  {
-    "id": "OEL-CHILI-100",
-    "name": "Bio Olivenöl",
-    "variant": "Chili",
-    "size": "100 ml",
-    "price": 5.5,
-    "category": "oele",
-    "image": "img/products/oel-chili.jpg"
-  },
-  {
-    "id": "OEL-KNOBLAUCH-CHILI-250",
-    "name": "Bio Olivenöl",
-    "variant": "Knoblauch & Chili",
-    "size": "250 ml",
-    "price": 12.0,
-    "category": "oele",
-    "image": "img/products/oel-knoblauch-chili.jpg"
-  },
-  {
-    "id": "OEL-KNOBLAUCH-CHILI-100",
-    "name": "Bio Olivenöl",
-    "variant": "Knoblauch & Chili",
-    "size": "100 ml",
-    "price": 5.5,
-    "category": "oele",
-    "image": "img/products/oel-knoblauch-chili.jpg"
   },
   {
     "id": "OEL-ROSMARIN-250",
@@ -288,20 +291,20 @@
     "image": "img/products/oel-safran.jpg"
   },
   {
-    "id": "BALS-WEISS-250",
-    "name": "Bio Balsamico",
-    "variant": "Weiss",
-    "size": "250 ml",
-    "price": 10.0,
-    "category": "bals",
-    "image": "img/products/balsamico-weiss.jpg"
-  },
-  {
     "id": "BALS-WEISS-500",
     "name": "Bio Balsamico",
     "variant": "Weiss",
     "size": "500 ml",
     "price": 17.0,
+    "category": "bals",
+    "image": "img/products/balsamico-weiss.jpg"
+  },
+  {
+    "id": "BALS-WEISS-250",
+    "name": "Bio Balsamico",
+    "variant": "Weiss",
+    "size": "250 ml",
+    "price": 10.0,
     "category": "bals",
     "image": "img/products/balsamico-weiss.jpg"
   },
@@ -438,7 +441,8 @@
     "size": null,
     "price": 65.0,
     "category": "gift",
-    "image": "img/products/geschenk-gross.jpg"
+    "image": "img/products/geschenk-gross.jpg",
+    "photo": "scene"
   },
   {
     "id": "GIFT-C",
@@ -456,7 +460,29 @@
     "size": "3 L",
     "price": 27.0,
     "category": "feinkost",
-    "image": "img/products/nektar-bergamotto-3l.jpg"
+    "image": "img/products/nektar-bergamotto-3l.jpg",
+    "photo": "scene"
+  },
+  {
+    "id": "ORANGENMARMELADE",
+    "name": "Orangenmarmelade",
+    "variant": null,
+    "size": null,
+    "price": 5.0,
+    "category": "feinkost",
+    "image": "img/products/orangenmarmelade.jpg",
+    "photo": "scene"
+  },
+  {
+    "id": "ORANGENMARMELADE-GESCHENK",
+    "name": "Orangenmarmelade",
+    "variant": "Geschenk",
+    "size": null,
+    "price": 0.0,
+    "gift": true,
+    "category": "feinkost",
+    "image": "img/products/orangenmarmelade.jpg",
+    "photo": "scene"
   },
   {
     "id": "NEKTAR-BERGAMOTTO-750",
@@ -465,16 +491,8 @@
     "size": "750 ml",
     "price": 10.0,
     "category": "feinkost",
-    "image": "img/products/nektar-bergamotto-750.jpg"
-  },
-  {
-    "id": "ORANGENMARMELADE",
-    "name": "Orangenmarmelade",
-    "variant": "Orange",
-    "size": null,
-    "price": 5.0,
-    "category": "feinkost",
-    "image": "img/products/orangenmarmelade.jpg"
+    "image": "img/products/nektar-bergamotto-750.jpg",
+    "photo": "scene"
   },
   {
     "id": "NEKTAR-GRANATAPFEL-750",
@@ -483,7 +501,8 @@
     "size": "750 ml",
     "price": 13.0,
     "category": "feinkost",
-    "image": "img/products/nektar-granatapfel-750.jpg"
+    "image": "img/products/nektar-granatapfel-750.jpg",
+    "photo": "scene"
   },
   {
     "id": "KRAEUTERSALZ",
@@ -492,7 +511,8 @@
     "size": null,
     "price": 4.0,
     "category": "feinkost",
-    "image": "img/products/kraeutersalz.jpg"
+    "image": "img/products/kraeutersalz.jpg",
+    "photo": "scene"
   },
   {
     "id": "NEKTAR-BERGA100-3000",
@@ -501,7 +521,8 @@
     "size": "3 L",
     "price": 35.0,
     "category": "feinkost",
-    "image": "img/products/nektar-berga100-3l.jpg"
+    "image": "img/products/nektar-berga100-3l.jpg",
+    "photo": "scene"
   },
   {
     "id": "KISTE-OEL-1L-12",
@@ -537,7 +558,8 @@
     "size": "8kg",
     "price": 28.0,
     "category": "fruits",
-    "image": "img/products/frucht-orangen.jpg"
+    "image": "img/products/frucht-orangen.jpg",
+    "photo": "scene"
   },
   {
     "id": "FRUIT-BIO-CLEMENTINEN-8KG",
@@ -546,7 +568,8 @@
     "size": "8kg",
     "price": 30.0,
     "category": "fruits",
-    "image": "img/products/frucht-clementinen.jpg"
+    "image": "img/products/frucht-clementinen.jpg",
+    "photo": "scene"
   },
   {
     "id": "FRUIT-BIO-ZITRONEN-8KG",
@@ -555,7 +578,8 @@
     "size": "8kg",
     "price": 32.0,
     "category": "fruits",
-    "image": "img/products/frucht-zitronen.jpg"
+    "image": "img/products/frucht-zitronen.jpg",
+    "photo": "scene"
   },
   {
     "id": "FRUIT-BIO-BERGAMOTTE-3KG",
@@ -564,6 +588,7 @@
     "size": "3kg",
     "price": 15.0,
     "category": "fruits",
-    "image": "img/products/frucht-bergamotten.jpg"
+    "image": "img/products/frucht-bergamotten.jpg",
+    "photo": "scene"
   }
 ]

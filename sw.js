@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v2";
+const CACHE = "lieferschein-v3";
 const CORE = [
   "./",
   "index.html",
@@ -13,6 +13,8 @@ const CORE = [
   "vendor/jspdf.umd.min.js",
   "img/header.jpg",
   "img/logo-baum.png",
+  "img/logo-baum-dunkel.png",
+  "img/baum-hintergrund.png",
   "fonts/lora-600.woff2",
   "fonts/lora-700.woff2",
   "img/icons/icon-192.png",

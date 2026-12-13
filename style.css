@@ -23,13 +23,13 @@
 
 :root {
   /* Flächen: von dunkel (Hintergrund) nach hell (Karten) */
-  --bg: #1b1f17;
-  --bg-2: #20251b;
-  --card: #282e22;
-  --card-2: #303728;
-  --card-hover: #353d2c;
-  --line: #3c4432;
-  --line-strong: #4d5740;
+  --bg: #20281b;
+  --bg-2: #252e1f;
+  --card: #2d3725;
+  --card-2: #36412d;
+  --card-hover: #3c4833;
+  --line: #44503a;
+  --line-strong: #56644a;
 
   /* Schrift */
   --text: #f1e9d6;
@@ -65,19 +65,53 @@
 
 html { -webkit-text-size-adjust: 100%; }
 
+html { background: var(--bg); }
+
 body {
   font-family: var(--sans);
   font-size: 17px;
   line-height: 1.45;
   color: var(--text);
-  background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(214, 177, 106, 0.07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(155, 173, 98, 0.06), transparent 60%),
-    var(--bg);
-  background-attachment: fixed;
+  background: transparent;
   min-height: 100vh;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Hintergrund: Himmel über dem Olivenhain oben, großer Olivenbaum unten rechts */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+
+body::before {
+  inset: 0 0 auto 0;
+  height: 420px;
+  background: url("img/header.jpg") center bottom / cover no-repeat;
+  opacity: 0.32;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%);
+  filter: saturate(0.85);
+}
+
+body::after {
+  right: -40px;
+  bottom: -30px;
+  width: min(62vw, 680px);
+  aspect-ratio: 360 / 275;
+  background: url("img/baum-hintergrund.png") center / contain no-repeat;
+  opacity: 0.075;
+}
+
+/* Farben der Kategorien */
+[data-cat="oele"] { --cat: #b4c165; }
+[data-cat="bals"] { --cat: #c0675b; }
+[data-cat="gift"] { --cat: #dd7c4c; }
+[data-cat="feinkost"] { --cat: #e6bb4f; }
+[data-cat="boxes"] { --cat: #c9a273; }
+[data-cat="fruits"] { --cat: #f0943c; }
 
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
@@ -198,10 +232,16 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
 
 .shop-top {
   position: sticky;
-  top: calc(var(--topbar-h) + env(safe-area-inset-top));
+  top: calc(var(--topbar-h) + env(safe-area-inset-top) + 0.5rem);
   z-index: 20;
-  padding: 0.25rem 0 0.75rem;
-  background: linear-gradient(var(--bg) 85%, rgba(27, 31, 23, 0));
+  padding: 0.6rem;
+  margin: 0 -0.6rem 0.9rem;
+  border-radius: var(--radius-lg);
+  background: rgba(34, 43, 29, 0.88);
+  border: 1px solid rgba(86, 100, 74, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 
 .search-wrap {
@@ -288,6 +328,18 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
 
 .cat-tile:hover { background: var(--card-hover); }
 
+.cat-tile::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--cat, var(--gold));
+  opacity: 0.85;
+}
+
 .cat-tile-img {
   width: 44px;
   height: 44px;
@@ -307,6 +359,16 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
   mix-blend-mode: multiply;
 }
 
+.cat-tile-img.cat-tile-img--scene img,
+.product-thumb.product-thumb--scene img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  mix-blend-mode: normal;
+}
+
 .cat-tile-label {
   font-weight: 650;
   font-size: 0.98rem;
@@ -317,10 +379,13 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
 }
 
 .cat-tile.active {
-  border-color: var(--gold);
-  background: linear-gradient(180deg, #3a3a26 0%, #2f3324 100%);
-  box-shadow: 0 0 0 1px var(--gold) inset;
+  border-color: var(--cat, var(--gold));
+  background: var(--card-2);
+  background: color-mix(in srgb, var(--cat, var(--gold)) 24%, var(--card));
+  box-shadow: 0 0 0 1px var(--cat, var(--gold)) inset, 0 6px 16px rgba(0, 0, 0, 0.25);
 }
+
+.cat-tile.active::before { left: 0; right: 0; height: 4px; border-radius: 0; opacity: 1; bottom: -1px; }
 
 .cat-tile.active .cat-tile-label { color: #fff3d6; }
 
@@ -359,11 +424,21 @@ body.searching .cat.hidden-by-search { display: none; }
   gap: 0.75rem;
 }
 
+.cat-title::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cat, var(--gold));
+  flex-shrink: 0;
+}
+
 .cat-title::after {
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, rgba(214, 177, 106, 0.45), transparent);
+  background: linear-gradient(90deg, var(--cat, var(--gold)), transparent);
+  opacity: 0.6;
 }
 
 .no-results {
@@ -402,14 +477,35 @@ body.searching .cat.hidden-by-search { display: none; }
 }
 
 @media (hover: hover) {
-  .product-btn:hover { background: var(--card-hover); border-color: var(--line-strong); }
+  .product-btn:hover { background: var(--card-hover); border-color: var(--cat, var(--line-strong)); }
 }
 
 .product-btn:active { transform: scale(0.98); }
 
 .product-btn.in-cart {
-  border-color: rgba(214, 177, 106, 0.75);
-  background: linear-gradient(180deg, #343623 0%, #2d3122 100%);
+  border-color: var(--cat, var(--gold));
+  background: var(--card-2);
+  background: color-mix(in srgb, var(--cat, var(--gold)) 14%, var(--card));
+}
+
+/* Geschenk (Marmelade gratis) */
+.product-price.product-price--gift {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--terra);
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+}
+
+.product-btn--gift { border-style: dashed; border-color: rgba(221, 124, 76, 0.6); }
+
+.price.price--gift {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-style: italic;
+  color: #f0a27e;
 }
 
 .product-btn.hidden-by-search { display: none; }
@@ -450,6 +546,9 @@ body.searching .cat.hidden-by-search { display: none; }
 
 .product-name {
   font-weight: 650;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  -webkit-hyphens: auto;
   font-size: 1.02rem;
   line-height: 1.2;
 }
@@ -458,6 +557,24 @@ body.searching .cat.hidden-by-search { display: none; }
   font-size: 0.85rem;
   color: var(--muted);
   line-height: 1.2;
+}
+
+.product-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.product-size {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-2);
+  background: rgba(241, 233, 214, 0.08);
+  border: 1px solid rgba(241, 233, 214, 0.12);
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 .product-price {
@@ -1164,7 +1281,7 @@ body.cart-is-empty .cart-empty { display: block; }
     padding: 0.75rem 0.75rem calc(6.5rem + env(safe-area-inset-bottom));
   }
 
-  .shop-top { padding-bottom: 0.5rem; }
+  .shop-top { padding: 0.45rem; margin: 0 -0.35rem 0.75rem; top: calc(var(--topbar-h) + env(safe-area-inset-top) + 0.35rem); }
   .cat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
   .cat-tile { flex-direction: column; justify-content: center; text-align: center; min-height: 0; padding: 0.35rem 0.3rem 0.3rem; gap: 0.2rem; }
   .cat-tile-img { width: 34px; height: 34px; border-radius: 8px; }
@@ -1188,6 +1305,7 @@ body.cart-is-empty .cart-empty { display: block; }
 
   .product-thumb { width: 68px; height: 68px; }
   .product-text { align-items: center; }
+  .product-side { align-items: center; flex-direction: row-reverse; gap: 0.5rem; }
   .product-name { font-size: 0.98rem; }
   .product-sub { font-size: 0.8rem; }
   .product-qty { left: auto; right: -6px; }
@@ -1296,6 +1414,7 @@ body.cart-is-empty .cart-empty { display: block; }
     min-height: 78px;
   }
   .product-text { align-items: flex-start; }
+  .product-side { align-items: flex-end; flex-direction: column; gap: 0.2rem; }
   .product-qty { left: -6px; right: auto; }
 }
 
@@ -1305,7 +1424,7 @@ body.cart-is-empty .cart-empty { display: block; }
   .brand-sub { display: none; }
   .brand-logo { width: 32px; }
   .btn-menu { height: 38px; width: 40px; }
-  .shop-top { position: static; padding-bottom: 0.4rem; }
+  .shop-top { position: static; padding: 0.4rem; }
   #productSearch { height: 40px; }
   .cat-title { display: none; }
   body.searching .cat-title { display: flex; font-size: 1.1rem; }
@@ -1325,6 +1444,7 @@ body.cart-is-empty .cart-empty { display: block; }
   }
   .product-thumb { width: 52px; height: 52px; }
   .product-text { align-items: flex-start; }
+  .product-side { align-items: flex-end; flex-direction: column; gap: 0.2rem; }
   .product-qty { left: -6px; right: auto; }
   .cart-bar-main { padding-top: 0.35rem; padding-bottom: 0.35rem; }
   .cart-bar-go { padding: 0.55rem 1rem; }
