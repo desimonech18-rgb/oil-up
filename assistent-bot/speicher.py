@@ -9,7 +9,7 @@ DATEN.mkdir(exist_ok=True)
 GEDAECHTNIS = DATEN / "gedaechtnis.md"
 ERINNERUNGEN = DATEN / "erinnerungen.json"
 VERLAUF = DATEN / "verlauf.json"
-MAX_VERLAUF = 40  # Nachrichten (20 Hin-und-her), damit es nicht teuer wird
+MAX_VERLAUF = 10  # Nachrichten (5 Hin-und-her) – kurz halten spart Geld
 
 
 def _lies_json(pfad: Path, leer):
@@ -87,3 +87,19 @@ def verlauf_anhaengen(frage: str, antwort: str) -> None:
 
 def verlauf_loeschen() -> None:
     _schreib_json(VERLAUF, [])
+
+
+# --- Kosten -------------------------------------------------------------
+KOSTEN = DATEN / "kosten.json"
+
+
+def kosten_monat() -> float:
+    """Geschätzte Kosten dieses Monats in Euro (wird am Monatsersten 0)."""
+    d = _lies_json(KOSTEN, {})
+    return d.get("euro", 0.0) if d.get("monat") == datetime.now().strftime("%Y-%m") else 0.0
+
+
+def kosten_dazu(euro: float) -> float:
+    neu = kosten_monat() + euro
+    _schreib_json(KOSTEN, {"monat": datetime.now().strftime("%Y-%m"), "euro": round(neu, 4)})
+    return neu

@@ -18,9 +18,12 @@ Bot weg, und Erinnerungen kommen erst, wenn der PC wieder läuft.
 | Claude-API-Zugang (console.anthropic.com) | Bezahlung pro Nutzung, **getrennt** von einem claude.ai-Abo |
 | Thorsten-Stimme (Piper) | gratis, läuft offline |
 
-Zu den Kosten: Abgerechnet wird nach Textmenge. Was dein Gebrauch genau kostet, kann ich
-nicht verlässlich sagen. In der Console kannst du ein **monatliches Limit** setzen, damit
-dich keine Rechnung überrascht. Mach das unbedingt (Schritt 3).
+Zu den Kosten: Der Bot nutzt Claude Opus 5.5, das stärkste Modell. Abgerechnet wird nach
+Textmenge, es gibt kein Abo. Du lädst Guthaben auf, und ist es leer, steht der Bot einfach.
+Zusätzlich hat der Bot eine **eigene Bremse bei 10 € im Monat** (`MONATSBUDGET_EURO` in
+der `.env`). Bei 80 % warnt er dich, bei 100 % kommen bis zum Monatsersten nur noch
+Erinnerungen. Seine Kostenzählung ist eine Schätzung, eher zu hoch. Was wirklich abgebucht
+wird, steht in der Console.
 
 ---
 
@@ -41,7 +44,9 @@ dich keine Rechnung überrascht. Mach das unbedingt (Schritt 3).
 ## Schritt 3: Claude-API-Schlüssel
 
 1. https://console.anthropic.com öffnen und ein Konto anlegen (das ist ein anderes Konto als claude.ai).
-2. Unter **Billing** Guthaben aufladen und unter **Limits** ein Monatslimit setzen, z. B. 10 €.
+2. Unter **Billing** Guthaben aufladen, z. B. 10 $. **Automatisches Nachladen („auto reload“)
+   NICHT einschalten.** So kann nie mehr abgebucht werden als aufgeladen.
+   Pausieren heißt also einfach: nicht mehr aufladen.
 3. Unter **API Keys** auf „Create Key“ klicken und den Schlüssel kopieren (`sk-ant-...`).
 
 ## Schritt 4: Den Ordner einrichten
@@ -60,7 +65,8 @@ dich keine Rechnung überrascht. Mach das unbedingt (Schritt 3).
 ## Schritt 5: Erster Start
 
 1. Doppelklick auf **`start.bat`**. Beim ersten Mal lädt er ein paar Minuten lang alles
-   herunter, auch die Thorsten-Stimme (ca. 110 MB).
+   herunter, auch die Thorsten-Stimme (ca. 110 MB). Bei der ersten Sprachnachricht
+   kommt noch die Spracherkennung dazu (ca. 500 MB).
 2. In Telegram deinen Bot suchen und `/start` schicken.
 3. Der Bot antwortet mit deiner **Chat-ID** (eine Zahl).
 4. Das schwarze Fenster schließen, die Zahl in `.env` bei `ERLAUBTE_CHAT_ID=` eintragen und speichern.
@@ -73,10 +79,15 @@ dich keine Rechnung überrascht. Mach das unbedingt (Schritt 3).
 - **Merken:** „Merk dir: Hochzeit mit Petra am 26.06.2026 in Villach.“
 - **Erinnern:** „Erinnere mich morgen um 7 an den Ölwechsel“ oder „... wichtig: Freitag
   14 Uhr Anwalt anrufen“. Zur Zeit kommt eine Text- **und** eine Sprachnachricht mit Thorsten.
-- **Morgenbericht:** jeden Tag zur Uhrzeit aus `BRIEFING_UHRZEIT` (Standard 07:00) als
+- **Sprachnachrichten:** Schick ihm einfach eine. Er schreibt zurück, was er verstanden hat,
+  und antwortet mit Thorsten-Stimme.
+- **Morgenbericht:** jeden Tag um 05:30 (`BRIEFING_UHRZEIT` in der `.env`) als
   Sprachnachricht. Leer lassen = kein Bericht.
 - Befehle:
+  - `/schlau Frage`: gründlich nachdenken, für knifflige Sachen (kostet mehr)
   - `/stimme`: jede Antwort auch vorlesen (an/aus)
+  - `/bericht`: Morgenbericht sofort
+  - `/kosten`: geschätzte Kosten diesen Monat
   - `/erinnerungen`: offene Erinnerungen anzeigen
   - `/gedaechtnis`: zeigt, was er sich gemerkt hat
   - `/neu`: Gesprächsverlauf löschen (das Gedächtnis bleibt)
@@ -85,23 +96,7 @@ Am Anfang weiß der Bot **nichts über dich**. Erzähl ihm das Wichtigste und sa
 Gespeichert wird alles als Textdatei in `daten\gedaechtnis.md`. Die kannst du auch selbst
 mit dem Editor bearbeiten.
 
-## Schritt 7 (optional): Sprachnachrichten von dir verstehen
-
-Damit der Bot deine Sprachnachrichten versteht, braucht er eine Spracherkennung, die offline
-auf deinem PC läuft:
-
-1. Im Ordner in der Adresszeile des Explorers `cmd` eintippen und Enter drücken.
-2. Folgendes eintippen:
-   ```
-   venv\Scripts\activate
-   pip install faster-whisper
-   ```
-3. Den Bot neu starten. Bei der ersten Sprachnachricht lädt er ca. 500 MB nach. Danach
-   antwortet er auf Sprachnachrichten automatisch auch mit Sprache.
-
-Auf älteren PCs dauert das Erkennen ein paar Sekunden.
-
-## Schritt 8: Automatisch beim Hochfahren starten
+## Schritt 7: Automatisch beim Hochfahren starten
 
 1. `Windows-Taste + R` drücken, `shell:startup` eintippen und Enter drücken.
 2. Mit der rechten Maustaste in den Ordner klicken, „Neu“ und dann „Verknüpfung“ wählen, und

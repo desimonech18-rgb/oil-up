@@ -39,6 +39,11 @@ ZONE = ZoneInfo(os.environ.get("ZEITZONE", "Europe/Vienna"))
 BRIEFING = os.environ.get("BRIEFING_UHRZEIT", "").strip()
 MODELL = "claude-opus-5-5"
 EINSTELLUNGEN = speicher.DATEN / "einstellungen.json"
+BUDGET = float(os.environ.get("MONATSBUDGET_EURO", "10") or 0)  # 0 = keine Bremse
+
+# Preise Claude Opus 5.5 in USD pro 1 Mio. Tokens (Stand Nov. 2026). Gerechnet wird 1 USD = 1 EUR,
+# also eher zu hoch geschätzt. Die echte Abrechnung steht in der Anthropic-Console.
+PREIS_EIN, PREIS_AUS, PREIS_CACHE_LESEN, PREIS_CACHE_SCHREIBEN = 4.0, 20.0, 0.20, 5.0
 
 client = anthropic.AsyncAnthropic()  # liest ANTHROPIC_API_KEY aus der .env
 
@@ -160,7 +165,25 @@ async def erinnerung_loeschen(erinnerung_id: str) -> str:
 WERKZEUGE = [merken, vergessen, erinnerung_setzen, erinnerungen_anzeigen, erinnerung_loeschen]
 
 
-async def frag_claude(frage: str, verlauf_speichern: bool = True) -> str:
+def kosten_von(usage) -> float:
+    return (
+        (usage.input_tokens or 0) * PREIS_EIN
+        + (usage.output_tokens or 0) * PREIS_AUS
+        + (getattr(usage, "cache_read_input_tokens", 0) or 0) * PREIS_CACHE_LESEN
+        + (getattr(usage, "cache_creation_input_tokens", 0) or 0) * PREIS_CACHE_SCHREIBEN
+    ) / 1_000_000
+
+
+def budget_aus() -> bool:
+    return BUDGET > 0 and speicher.kosten_monat() >= BUDGET
+
+
+async def frag_claude(frage: str, verlauf_speichern: bool = True, gruendlich: bool = False) -> str:
+    if budget_aus():
+        return (
+            f"Das Monatsbudget von {BUDGET:.0f} € ist aufgebraucht. Bis zum Monatsersten "
+            "kommen nur noch Erinnerungen. (Erhöhen: MONATSBUDGET_EURO in der .env)"
+        )
     jetzt = datetime.now(ZONE)
     inhalt = f"[Aktuelle Zeit: {wann(jetzt)}]\n{frage}"
     messages = speicher.verlauf() + [{"role": "user", "content": inhalt}]
@@ -170,14 +193,17 @@ async def frag_claude(frage: str, verlauf_speichern: bool = True) -> str:
             model=MODELL,
             max_tokens=16000,
             system=SYSTEM + gedaechtnis,
-            output_config={"effort": "medium"},
+            output_config={"effort": "high" if gruendlich else "low"},
             # Falls Claude eine Anfrage aus Sicherheitsgründen ablehnt, springt ein anderes Modell ein.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
             tools=WERKZEUGE,
             messages=messages,
         )
-        antwort = await runner.until_done()
+        antwort, kosten = None, 0.0
+        async for nachricht_ in runner:  # jede Runde einzeln, damit alle Kosten gezählt werden
+            antwort = nachricht_
+            kosten += kosten_von(nachricht_.usage)
     except anthropic.AuthenticationError:
         return "Der Claude-API-Schlüssel stimmt nicht. Bitte die .env prüfen."
     except anthropic.RateLimitError:
@@ -188,6 +214,15 @@ async def frag_claude(frage: str, verlauf_speichern: bool = True) -> str:
     except anthropic.APIConnectionError:
         return "Keine Verbindung zu Claude. Ist der PC online?"
 
+    vorher = speicher.kosten_monat()
+    jetzt_kosten = speicher.kosten_dazu(kosten)
+    warnung = ""
+    if BUDGET > 0 and vorher < BUDGET <= jetzt_kosten:
+        warnung = f"\n\n(Monatsbudget von {BUDGET:.0f} € erreicht. Ab jetzt nur noch Erinnerungen bis zum Monatsersten.)"
+    elif BUDGET > 0 and vorher < 0.8 * BUDGET <= jetzt_kosten:
+        warnung = f"\n\n(Hinweis: 80 % vom Monatsbudget verbraucht, ca. {jetzt_kosten:.2f} € von {BUDGET:.0f} €.)"
+    if antwort is None:
+        return "(keine Antwort)"
     if antwort.stop_reason == "refusal":
         return "Dazu kann ich leider nichts sagen."
     text = "\n".join(b.text for b in antwort.content if b.type == "text").strip()
@@ -195,7 +230,7 @@ async def frag_claude(frage: str, verlauf_speichern: bool = True) -> str:
         text = "(keine Antwort)"
     if verlauf_speichern:
         speicher.verlauf_anhaengen(frage, text)
-    return text
+    return text + warnung
 
 
 # --- Telegram -----------------------------------------------------------
@@ -224,7 +259,10 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     elif str(cid) == CHAT_ID:
         await update.message.reply_text(
             "Servus Christopher! Schreib mir einfach oder schick eine Sprachnachricht.\n\n"
+            "/schlau Frage – gründlich nachdenken (kostet mehr)\n"
             "/stimme – Antworten immer auch vorlesen (an/aus)\n"
+            "/bericht – Morgenbericht jetzt\n"
+            "/kosten – Kosten diesen Monat\n"
             "/erinnerungen – offene Erinnerungen\n"
             "/gedaechtnis – was ich mir gemerkt habe\n"
             "/neu – Gesprächsverlauf löschen (Gedächtnis bleibt)"
@@ -235,6 +273,29 @@ async def cmd_stimme(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     neu = not einstellung("immer_stimme", False)
     einstellung_setzen("immer_stimme", neu)
     await update.message.reply_text("Ich lese ab jetzt alles vor." if neu else "Vorlesen nur noch, wenn du mir eine Sprachnachricht schickst.")
+
+
+async def cmd_schlau(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    frage = " ".join(context.args).strip()
+    if not frage:
+        await update.message.reply_text("So geht's: /schlau und dahinter deine Frage.")
+        return
+    await context.bot.send_chat_action(update.effective_chat.id, "typing")
+    antwort = await frag_claude(frage, gruendlich=True)
+    await sende(update.effective_chat.id, context.bot, antwort, einstellung("immer_stimme", False))
+
+
+async def cmd_kosten(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    k = speicher.kosten_monat()
+    grenze = f" von {BUDGET:.0f} € Budget" if BUDGET > 0 else ""
+    await update.message.reply_text(
+        f"Diesen Monat geschätzt: {k:.2f} €{grenze}.\n"
+        "Die echte Abrechnung steht in der Anthropic-Console."
+    )
+
+
+async def cmd_bericht(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await morgenbericht(context)
 
 
 async def cmd_neu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -294,7 +355,10 @@ async def morgenbericht(context: ContextTypes.DEFAULT_TYPE) -> None:
         "den nächsten 14 Tagen liegt, erwähn es. Erfinde nichts dazu.\n\n"
         f"Erinnerungen der nächsten 2 Tage:\n{liste or '(keine)'}"
     )
-    text = await frag_claude(frage, verlauf_speichern=False)
+    if budget_aus():
+        text = "Guten Morgen! Anstehend:\n" + (liste or "nichts eingetragen.")
+    else:
+        text = await frag_claude(frage, verlauf_speichern=False)
     await sende(int(CHAT_ID), context.bot, "☀️ " + text, mit_stimme=True)
 
 
@@ -308,6 +372,9 @@ def main() -> None:
         nur_ich = filters.Chat(chat_id=int(CHAT_ID))
         app.add_handler(CommandHandler("stimme", cmd_stimme, filters=nur_ich))
         app.add_handler(CommandHandler("neu", cmd_neu, filters=nur_ich))
+        app.add_handler(CommandHandler("schlau", cmd_schlau, filters=nur_ich))
+        app.add_handler(CommandHandler("kosten", cmd_kosten, filters=nur_ich))
+        app.add_handler(CommandHandler("bericht", cmd_bericht, filters=nur_ich))
         app.add_handler(CommandHandler("gedaechtnis", cmd_gedaechtnis, filters=nur_ich))
         app.add_handler(CommandHandler("erinnerungen", cmd_erinnerungen, filters=nur_ich))
         app.add_handler(MessageHandler(nur_ich & filters.TEXT & ~filters.COMMAND, nachricht))
