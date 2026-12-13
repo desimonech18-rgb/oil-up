@@ -881,10 +881,9 @@ async function getProducts(){
         throw new Error("products.json muss eine Liste von Produkten enthalten.");
     }
 
-    result.forEach(product => {
-        productsById[product.id] = product;
-        listProductsByCategory(product);
-    });
+    // Erst alle einlesen (für den Größenvergleich der Fotos), dann anzeigen
+    result.forEach(product => { productsById[product.id] = product; });
+    result.forEach(product => listProductsByCategory(product));
 
     return result.length;
 }
@@ -1370,6 +1369,7 @@ function listProductsByCategory(product) {
   btn.dataset.search = haystack;
   btn.onclick = () => {
     addToCart(product.id);
+    addHistory.push(product.id);
     btn.classList.remove("flash");
     void btn.offsetWidth;
     btn.classList.add("flash");
@@ -1378,8 +1378,14 @@ function listProductsByCategory(product) {
   // Bild: Foto aus products.json ("image"), sonst das Symbol der Kategorie
   const thumb = document.createElement("span");
   thumb.className = "product-thumb";
-  // Kleine Flaschen (100 ml) mit kleinerem Foto, damit man die Größe sofort sieht
-  if (/^\s*100\s*ml\s*$/i.test(product.size || "")) thumb.classList.add("product-thumb--small");
+  // Kleinere Flaschen mit kleinerem Foto, damit man die Größe sofort sieht:
+  // 100 ml halb so groß; sonst etwas kleiner, wenn es dasselbe Foto mit
+  // mindestens doppelt so viel Inhalt gibt (z. B. Weiss 250 ml neben 500 ml)
+  const ml = sizeInMl(product.size);
+  if (ml === 100) thumb.classList.add("product-thumb--small");
+  else if (ml && product.image && Object.values(productsById).some(p => p.image === product.image && sizeInMl(p.size) >= ml * 2)) {
+    thumb.classList.add("product-thumb--medium");
+  }
   const fallbackIcon = () => {
     const icon = container.closest("details")?.querySelector("summary svg");
     if (icon) thumb.appendChild(icon.cloneNode(true));
@@ -1436,6 +1442,35 @@ function renderProductBadges() {
   }
 }
 
+/** Inhalt in ml aus "250 ml", "1 L", "5 L" (sonst null) */
+function sizeInMl(size) {
+  const m = /^\s*([\d.,]+)\s*(ml|l)\s*$/i.exec(size || "");
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(",", "."));
+  return m[2].toLowerCase() === "l" ? n * 1000 : n;
+}
+
+/** Reihenfolge der Produkt-Tipps, damit "Letztes weg" das zuletzt getippte entfernt */
+const addHistory = [];
+
+/** Entfernt 1 Stück des zuletzt eingegebenen Produkts (nicht den ganzen Warenkorb) */
+function undoLastAdd() {
+  let id = null;
+  while (addHistory.length) {
+    const candidate = addHistory.pop();
+    if (cart[candidate]) { id = candidate; break; }
+  }
+  // Nach Neuladen gibt es keinen Verlauf: dann den zuletzt hinzugefügten Warenkorb-Eintrag nehmen
+  if (!id) {
+    const ids = Object.keys(cart);
+    id = ids.length ? ids[ids.length - 1] : null;
+  }
+  if (!id) return;
+  const p = cart[id].product;
+  chCartQty(id, -1);
+  toast(`Entfernt: 1× ${[p.variant || p.name, p.size].filter(Boolean).join(" ")}`);
+}
+
 /** Leiste unten am Handy */
 function renderCartBar() {
   const count = cartItemCount();
@@ -1445,7 +1480,8 @@ function renderCartBar() {
   cartBar.classList.toggle("hidden", count === 0);
 }
 
-cartBar.onclick = () => cartPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+document.getElementById("cartUndo").onclick = undoLastAdd;
+document.getElementById("cartBarGo").onclick = () => cartPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 
 // Leiste ausblenden, solange der Warenkorb ohnehin sichtbar ist
 if ("IntersectionObserver" in window) {
