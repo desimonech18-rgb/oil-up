@@ -189,15 +189,20 @@ function printPDF(doc) {
   };
 }
 
+// Drucken und PDF speichern den Lieferschein automatisch mit,
+// damit er in der Liste und im Tagesabschluss auftaucht.
 btnSavePDF.onclick = () => {
-  downloadPDF(buildPDFDoc(), pdfFileName());
-  toast("PDF gespeichert");
-  commitReceiptNumber();
+  const order = saveOrder({ quiet: true });
+  if (!order) return;
+  downloadPDF(buildPDFDoc(order), pdfFileName(order));
+  toast(`Lieferschein ${order.no} gespeichert – PDF wird geladen`);
 };
 
 btnPrintPDF.onclick = () => {
-  printPDF(buildPDFDoc());
-  commitReceiptNumber();
+  const order = saveOrder({ quiet: true });
+  if (!order) return;
+  printPDF(buildPDFDoc(order));
+  toast(`Lieferschein ${order.no} gespeichert – Druckfenster öffnet sich`);
 };
 
 btnSaveOrder.onclick = () => { saveOrder(); };
@@ -581,7 +586,7 @@ function writeOrders(orders) {
 }
 
 /** Speichert den aktuellen Verkauf. Gleiche Lieferscheinnummer am selben Tag wird ersetzt. */
-function saveOrder() {
+function saveOrder(opts = {}) {
     if (Object.keys(cart).length === 0) {
         toast("Warenkorb ist leer", "warn");
         return null;
@@ -607,7 +612,7 @@ function saveOrder() {
 
     commitReceiptNumber();
     renderOrders();
-    toast(replaced ? `Beleg ${order.no} aktualisiert` : `Beleg ${order.no} gespeichert`);
+    if (!opts.quiet) toast(replaced ? `Lieferschein ${order.no} aktualisiert` : `Lieferschein ${order.no} gespeichert`);
     showStorageNotice();
     return order;
 }
@@ -1146,6 +1151,7 @@ function renderCartCount() {
 
     cartCount.textContent = count;
     cartCount.classList.toggle("is-empty", count === 0);
+    document.body.classList.toggle("cart-is-empty", count === 0);
     lblItemCount.textContent = count;
 }
 
@@ -1154,7 +1160,7 @@ function renderCart(){
     divDiscounts.innerHTML = "";
     renderCartCount();
     renderProductBadges();
-    if (window.__tabsReady) updateTabCounts();
+    if (window.__tilesReady) updateTileCounts();
 
     // Händisch gesetzte Summe gilt nur für den Warenkorb, für den sie
     // eingegeben wurde. Ändert sich die berechnete Summe (Produkt dazu/weg,
@@ -1392,7 +1398,7 @@ function listProductsByCategory(product) {
     thumb.classList.add("product-thumb--medium");
   }
   const fallbackIcon = () => {
-    const icon = container.closest("details")?.querySelector("summary svg");
+    const icon = null;
     if (icon) thumb.appendChild(icon.cloneNode(true));
     thumb.classList.add("product-thumb--icon");
   };
@@ -1488,14 +1494,9 @@ function renderCartBar() {
 
 document.getElementById("cartUndo").onclick = undoLastAdd;
 document.getElementById("btnUndoLast").onclick = undoLastAdd;
-document.getElementById("cartBarGo").onclick = () => cartPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+document.getElementById("cartBarGo").onclick = () => openCart();
 
-// Leiste ausblenden, solange der Warenkorb ohnehin sichtbar ist
-if ("IntersectionObserver" in window) {
-  new IntersectionObserver(entries => {
-    document.body.classList.toggle("cart-visible", entries[0].isIntersecting);
-  }, { rootMargin: "0px 0px -40% 0px" }).observe(cartPanel);
-}
+
 
 
 /* ── Produktsuche ── */
@@ -1504,41 +1505,27 @@ function filterProducts() {
   const terms = query.split(/\s+/).filter(Boolean);
   let visibleTotal = 0;
 
-  document.querySelectorAll(".products-panel details").forEach((detail) => {
-    const buttons = detail.querySelectorAll(".menu button");
+  catSections.forEach((sec) => {
     let visibleInCategory = 0;
-
-    buttons.forEach((btn) => {
+    sec.querySelectorAll(".menu button").forEach((btn) => {
       // Jedes Suchwort muss vorkommen ("zitrone 250" findet Zitronenöl 250 ml)
       const matches = terms.every((t) => btn.dataset.search.includes(t));
       btn.classList.toggle("hidden-by-search", !matches);
       if (matches) visibleInCategory++;
     });
-
     visibleTotal += visibleInCategory;
-
-    if (terms.length === 0) {
-      // Suche leer: alles wieder anzeigen und zuklappen
-      detail.classList.remove("hidden-by-search");
-      detail.open = false;
-    } else {
-      // Kategorien ohne Treffer ausblenden, Treffer automatisch aufklappen
-      detail.classList.toggle("hidden-by-search", visibleInCategory === 0);
-      detail.open = visibleInCategory > 0;
-    }
+    sec.classList.toggle("hidden-by-search", terms.length > 0 && visibleInCategory === 0);
   });
 
   document.body.classList.toggle("searching", terms.length > 0);
-  if (terms.length === 0) applyTabs();
-  else document.querySelectorAll(".products-panel details").forEach(d => d.classList.remove("tab-hidden"));
+  showCategory(activeCat);
 
   if (terms.length === 0) {
     searchCount.classList.add("hidden");
     noResults.classList.add("hidden");
     btnClearSearch.classList.add("hidden");
   } else {
-    searchCount.textContent =
-      visibleTotal === 1 ? "1 Treffer" : `${visibleTotal} Treffer`;
+    searchCount.textContent = visibleTotal === 1 ? "1 Treffer" : `${visibleTotal} Treffer`;
     searchCount.classList.remove("hidden");
     noResults.classList.toggle("hidden", visibleTotal > 0);
     btnClearSearch.classList.remove("hidden");
@@ -1793,72 +1780,92 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 
 
 /* ══════════════════════════════════════════════════════════════════
-   Tablet/PC: Kategorien als Reiter, damit man nicht lange scrollen muss.
-   Am Handy bleiben die aufklappbaren Kategorien.
+   Kategorien als Kacheln: eine Kategorie sichtbar, ein Tipp wechselt.
+   Bei der Suche werden alle Treffer aus allen Kategorien gezeigt.
    ══════════════════════════════════════════════════════════════════ */
-const wideQuery = window.matchMedia("(min-width: 769px)");
-const catDetails = [...document.querySelectorAll(".products-panel details")];
-let activeCat = catDetails[0];
+const catSections = [...document.querySelectorAll(".cats .cat")];
+let activeCat = catSections[0];
 
-function buildTabs() {
+function showCategory(sec) {
+    activeCat = sec;
+    const searching = document.body.classList.contains("searching");
+    catSections.forEach(s => {
+        s.classList.toggle("is-active", s === sec);
+        if (s._tile) {
+            s._tile.classList.toggle("active", !searching && s === sec);
+            s._tile.setAttribute("aria-pressed", !searching && s === sec ? "true" : "false");
+        }
+    });
+}
+
+function buildTiles() {
     const nav = document.getElementById("catTabs");
     nav.innerHTML = "";
-    catDetails.forEach(d => {
-        const sum = d.querySelector("summary");
+    catSections.forEach(sec => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "cat-tab";
-        const icon = sum.querySelector("svg");
-        if (icon) btn.appendChild(icon.cloneNode(true));
+        btn.className = "cat-tile";
+        const well = document.createElement("span");
+        well.className = "cat-tile-img";
+        const img = document.createElement("img");
+        img.src = sec.dataset.img;
+        img.alt = "";
+        img.decoding = "async";
+        well.appendChild(img);
         const label = document.createElement("span");
-        label.textContent = sum.textContent.trim().replace(" & Spezialitäten", "");
-        btn.appendChild(label);
+        label.className = "cat-tile-label";
+        label.textContent = sec.dataset.label;
         const count = document.createElement("span");
-        count.className = "cat-tab-count hidden";
-        btn.appendChild(count);
+        count.className = "cat-tile-count hidden";
+        btn.append(well, label, count);
         btn.onclick = () => {
-            activeCat = d;
-            if (productSearch.value.trim()) { productSearch.value = ""; filterProducts(); }
-            else applyTabs();
+            if (productSearch.value.trim()) productSearch.value = "";
+            showCategory(sec);
+            filterProducts();
+            // Auf kleinen Bildschirmen zum Anfang der Produkte springen
+            const top = document.querySelector(".cats").getBoundingClientRect().top;
+            if (top < 0) window.scrollTo({ top: window.scrollY + top - 200, behavior: "smooth" });
         };
-        d._tab = btn;
+        sec._tile = btn;
         nav.appendChild(btn);
     });
 }
 
-function applyTabs() {
-    const wide = wideQuery.matches;
-    document.body.classList.toggle("tabs-mode", wide);
-    if (!wide) {
-        catDetails.forEach(d => d.classList.remove("tab-hidden"));
-        return;
-    }
-    catDetails.forEach(d => {
-        const on = d === activeCat;
-        d.classList.toggle("tab-hidden", !on);
-        d.open = on;
-        d._tab.classList.toggle("active", on);
-        d._tab.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-}
-
-/** Zahl am Reiter: wie viele Stück aus dieser Kategorie im Warenkorb sind */
-function updateTabCounts() {
-    catDetails.forEach(d => {
-        if (!d._tab) return;
-        const id = d.querySelector(".menu").id;
+/** Zahl an der Kachel: wie viele Stück aus dieser Kategorie im Lieferschein sind */
+function updateTileCounts() {
+    catSections.forEach(sec => {
+        const id = sec.dataset.cat;
         const n = Object.values(cart).filter(e => e.product.category === id).reduce((s, e) => s + e.qty, 0);
-        const c = d._tab.querySelector(".cat-tab-count");
+        const c = sec._tile.querySelector(".cat-tile-count");
         c.textContent = n;
         c.classList.toggle("hidden", n === 0);
     });
 }
 
-buildTabs();
-applyTabs();
-window.__tabsReady = true;
-updateTabCounts();
-wideQuery.addEventListener("change", () => {
-    if (wideQuery.matches) applyTabs();
-    else { catDetails.forEach(d => { d.classList.remove("tab-hidden"); d.open = false; }); document.body.classList.remove("tabs-mode"); }
-});
+buildTiles();
+showCategory(activeCat);
+window.__tilesReady = true;
+updateTileCounts();
+
+/* ── Handy/Tablet hochkant: Lieferschein als eigenes Blatt ── */
+const sheetQuery = window.matchMedia("(max-width: 899px), (max-height: 519px)");
+
+function openCart() {
+    if (!sheetQuery.matches) { cartPanel.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    document.body.classList.add("cart-open");
+    cartPanel.setAttribute("aria-modal", "true");
+    cartPanel.querySelector(".cart-body").scrollTop = 0;
+    history.pushState({ cart: true }, "");
+}
+
+function closeCart(fromHistory) {
+    if (!document.body.classList.contains("cart-open")) return;
+    document.body.classList.remove("cart-open");
+    cartPanel.removeAttribute("aria-modal");
+    if (!fromHistory && history.state && history.state.cart) history.back();
+}
+
+document.getElementById("btnCloseCart").onclick = () => closeCart();
+// Zurück-Taste (Android/Browser) schließt das Blatt statt die Seite zu verlassen
+window.addEventListener("popstate", () => closeCart(true));
+sheetQuery.addEventListener("change", () => { if (!sheetQuery.matches) closeCart(); });
