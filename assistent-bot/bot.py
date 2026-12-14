@@ -3,6 +3,7 @@
 Start:  python bot.py      (Details siehe ANLEITUNG.md)
 """
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -178,7 +179,9 @@ def budget_aus() -> bool:
     return BUDGET > 0 and speicher.kosten_monat() >= BUDGET
 
 
-async def frag_claude(frage: str, verlauf_speichern: bool = True, gruendlich: bool = False) -> str:
+async def frag_claude(
+    frage: str, verlauf_speichern: bool = True, gruendlich: bool = False, bild: bytes | None = None
+) -> str:
     if budget_aus():
         return (
             f"Das Monatsbudget von {BUDGET:.0f} € ist aufgebraucht. Bis zum Monatsersten "
@@ -186,6 +189,13 @@ async def frag_claude(frage: str, verlauf_speichern: bool = True, gruendlich: bo
         )
     jetzt = datetime.now(ZONE)
     inhalt = f"[Aktuelle Zeit: {wann(jetzt)}]\n{frage}"
+    if bild:
+        # Bild + Text; im Verlauf bleibt später nur der Text (spart Kosten).
+        inhalt = [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                         "data": base64.b64encode(bild).decode()}},
+            {"type": "text", "text": inhalt},
+        ]
     messages = speicher.verlauf() + [{"role": "user", "content": inhalt}]
     gedaechtnis = speicher.gedaechtnis_lesen() or "(noch nichts)"
     try:
@@ -229,7 +239,7 @@ async def frag_claude(frage: str, verlauf_speichern: bool = True, gruendlich: bo
     if not text:
         text = "(keine Antwort)"
     if verlauf_speichern:
-        speicher.verlauf_anhaengen(frage, text)
+        speicher.verlauf_anhaengen(("[Bild] " if bild else "") + frage, text)
     return text + warnung
 
 
@@ -362,6 +372,34 @@ async def morgenbericht(context: ContextTypes.DEFAULT_TYPE) -> None:
     await sende(int(CHAT_ID), context.bot, "☀️ " + text, mit_stimme=True)
 
 
+async def foto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await context.bot.send_chat_action(update.effective_chat.id, "typing")
+    # Telegram liefert mehrere Größen; die größte bis ca. 1600 px reicht und spart Kosten.
+    passend = [p for p in update.message.photo if max(p.width, p.height) <= 1600]
+    groesse = passend[-1] if passend else update.message.photo[0]
+    datei = await groesse.get_file()
+    bild = bytes(await datei.download_as_bytearray())
+    frage = update.message.caption or "Was siehst du auf dem Bild? Kurz beschreiben."
+    antwort = await frag_claude(frage, bild=bild)
+    await sende(update.effective_chat.id, context.bot, antwort, einstellung("immer_stimme", False))
+
+
+async def unbekannt(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.message.reply_text(
+        "Damit kann ich (noch) nichts anfangen. Text, Sprachnachrichten und Fotos gehen. "
+        "Bilder bitte als Foto schicken, nicht als Datei."
+    )
+
+
+async def fehler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    log.error("Unerwarteter Fehler", exc_info=context.error)
+    if CHAT_ID:
+        try:
+            await context.bot.send_message(int(CHAT_ID), f"Da ist was schiefgegangen: {context.error}")
+        except Exception:
+            pass
+
+
 def main() -> None:
     if not TOKEN:
         raise SystemExit("TELEGRAM_TOKEN fehlt in der .env – siehe ANLEITUNG.md")
@@ -379,6 +417,8 @@ def main() -> None:
         app.add_handler(CommandHandler("erinnerungen", cmd_erinnerungen, filters=nur_ich))
         app.add_handler(MessageHandler(nur_ich & filters.TEXT & ~filters.COMMAND, nachricht))
         app.add_handler(MessageHandler(nur_ich & filters.VOICE, sprachnachricht))
+        app.add_handler(MessageHandler(nur_ich & filters.PHOTO, foto))
+        app.add_handler(MessageHandler(nur_ich & ~filters.COMMAND, unbekannt))
         app.job_queue.run_repeating(pruefe_erinnerungen, interval=30, first=5)
         if BRIEFING:
             h, m = (int(x) for x in BRIEFING.split(":"))
@@ -387,6 +427,7 @@ def main() -> None:
     else:
         log.warning("ERLAUBTE_CHAT_ID fehlt: Bot antwortet nur auf /start mit deiner Chat-ID.")
 
+    app.add_error_handler(fehler)
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
