@@ -74,6 +74,7 @@ function resetSale() {
     recipt.value = "";
     info.value = "";
     savedKey = null;
+    editKey = null;
     givenInput.value = "";
     changeRow.classList.add('hidden');
     // clear total override
@@ -820,6 +821,7 @@ let lastAddedProduct = null;
 let global_discount = 0;
 let restoring = false;
 let savedKey = null;   // Schlüssel des zuletzt gespeicherten Lieferscheins dieses Verkaufs
+let editKey = null;    // Lieferschein aus dem Archiv, der gerade bearbeitet wird (Speichern ersetzt ihn)
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -1046,6 +1048,9 @@ function toast(message, type = "ok", action = null) {
         el.appendChild(b);
     }
     if (type !== "ok" || action) el.addEventListener("click", close);
+    // höchstens 3 Meldungen gleichzeitig – die älteste geht zuerst
+    const shown = toastHost.querySelectorAll(".toast:not(.toast--out)");
+    for (let i = 0; i <= shown.length - 3; i++) shown[i].remove();
     toastHost.appendChild(el);
 
     setTimeout(close, action ? 7000 : type === "ok" ? 2200 : 5000);
@@ -1057,7 +1062,7 @@ function saveSale() {
     if (restoring) return;
 
     const data = {
-        cart: Object.keys(cart).map(id => ({ id, qty: cart[id].qty })),
+        cart: Object.keys(cart).map(id => ({ id, qty: cart[id].qty, price: cart[id].product.price })),
         discounts: Object.keys(discounts).map(id => ({
             id,
             qty: discounts[id].qty,
@@ -1067,6 +1072,7 @@ function saveSale() {
         override: lblTotal.dataset.override ?? null,
         given: givenInput.value,
         savedKey,
+        editKey,
         customer: {
             name: customername.value,
             number: customernumber.value,
@@ -1097,8 +1103,10 @@ function restoreSale() {
 
     restoring = true;
     try {
-        (data.cart || []).forEach(({ id, qty }) => {
-            const product = productsById[id];
+        (data.cart || []).forEach(({ id, qty, price }) => {
+            let product = productsById[id];
+            // beim Bearbeiten alter Lieferscheine: damaligen Preis behalten
+            if (product && typeof price === "number" && price !== product.price) product = { ...product, price };
             if (product && qty > 0) cart[id] = { product, qty };
         });
 
@@ -1119,6 +1127,7 @@ function restoreSale() {
         global_discount = data.global_discount || 0;
         givenInput.value = data.given || "";
         savedKey = data.savedKey || null;
+        editKey = data.editKey || null;
 
         const c = data.customer || {};
         customername.value = c.name || "";
@@ -1267,17 +1276,21 @@ function saveOrder(opts = {}) {
         return null;
     }
 
+    const orders = readOrders();
+    // Bearbeitung eines gespeicherten Lieferscheins: dieser wird ersetzt
+    let idx = editKey ? orders.findIndex(o => o.key === editKey) : -1;
+    if (editKey && idx < 0) editKey = null;   // inzwischen gelöscht -> als neuer speichern
+    const original = idx >= 0 ? orders[idx] : null;
+
     // Nummer erst jetzt vergeben: Datum und Uhrzeit des Speicherns
-    if (!recipt.value) recipt.value = nextReceiptNumber(Date.now());
+    if (!recipt.value) recipt.value = nextReceiptNumber(original ? original.ts : Date.now());
 
     let order = snapshotOrder();
-    const orders = readOrders();
     // Eine Nummer gehört immer nur zu EINEM Lieferschein (egal an welchem Tag):
     // ist sie schon vergeben, bekommt dieser automatisch die nächste freie.
-    let idx = -1;
-    if (orders.some(o => sameNo(o.no, order.no))) {
+    if (orders.some((o, i) => i !== idx && sameNo(o.no, order.no))) {
         const taken = order.no;
-        recipt.value = nextReceiptNumber(Date.now());
+        recipt.value = nextReceiptNumber(original ? original.ts : Date.now());
         order = snapshotOrder();
         toast(`Nr. ${taken} war schon vergeben – gespeichert als Nr. ${order.no}`, "warn");
         opts.quiet = true;
@@ -1285,7 +1298,11 @@ function saveOrder(opts = {}) {
 
     let replaced = false;
     if (idx >= 0) {
-        order.key = orders[idx].key;
+        // Datum, Uhrzeit und Schlüssel des ursprünglichen Lieferscheins bleiben
+        order.key = original.key;
+        order.ts = original.ts;
+        order.day = original.day;
+        order.edited = Date.now();
         orders[idx] = order;
         replaced = true;
     } else {
@@ -1297,8 +1314,9 @@ function saveOrder(opts = {}) {
         return null;
     }
 
-    commitReceiptNumber(order.no, order.ts);
+    if (!replaced) commitReceiptNumber(order.no, order.ts);
     savedKey = order.key;
+    editKey = null;
     saveSale();
     renderOrders();
     if (!opts.quiet) toast(replaced ? `Lieferschein ${order.no} aktualisiert` : `Lieferschein ${order.no} gespeichert`);
@@ -1540,6 +1558,9 @@ function renderOrderDetail(order) {
     if (order.isOverridden) {
         orderDetail.appendChild(el("div", "detail-flag", "Summe manuell angepasst"));
     }
+    if (order.edited) {
+        orderDetail.appendChild(el("div", "detail-flag", `Nachträglich bearbeitet am ${stampFrom(order.edited)} Uhr`));
+    }
 
     // Aktionen
     const actions = el("div", "detail-actions");
@@ -1553,16 +1574,87 @@ function renderOrderDetail(order) {
     const printBtn = el("button", "btn-primary", "Drucken");
     printBtn.onclick = () => printOrder(order);
 
+    const editBtn = el("button", "btn-primary btn-edit", "Bearbeiten");
+    editBtn.onclick = () => loadOrderForEdit(order);
+
     const delBtn = el("button", "btn-danger", "Beleg löschen");
     delBtn.onclick = () => {
         if (confirm(`Beleg ${order.no} endgültig löschen?`)) deleteOrder(order.key);
     };
 
+    actions.appendChild(editBtn);
     actions.appendChild(pdfBtn);
     actions.appendChild(printBtn);
     actions.appendChild(delBtn);
     orderDetail.appendChild(actions);
 }
+
+/** Gespeicherten Lieferschein zum Bearbeiten in den Warenkorb laden.
+    Speichern ersetzt dann den alten (gleiche Nummer, gleiches Datum). */
+function loadOrderForEdit(order) {
+    const missing = (order.lines || []).filter(l => !productsById[l.id]);
+    if (missing.length) {
+        alert(`Dieser Lieferschein enthält Produkte, die es in der App nicht mehr gibt:\n\n${missing.map(l => "• " + pdfProductTitle(l)).join("\n")}\n\nBearbeiten ist darum nicht möglich (löschen und neu machen geht).`);
+        return;
+    }
+    const busy = Object.keys(cart).length > 0 || customername.value.trim();
+    if (busy && !confirm("Im Lieferschein ist gerade etwas eingetippt. Verwerfen und den gespeicherten zum Bearbeiten laden?")) return;
+
+    resetSale();
+    restoring = true;
+    try {
+        (order.lines || []).forEach(l => {
+            const base = productsById[l.id];
+            const price = Number(l.price);
+            const product = !isNaN(price) && price !== base.price ? { ...base, price } : base;
+            const qty = Math.max(1, Math.round(Number(l.qty) || 1));
+            if (cart[l.id]) cart[l.id].qty += qty; else cart[l.id] = { product, qty };
+        });
+        (order.discountLines || []).forEach(l => {
+            if (!cart[l.id]) return;
+            const qty = Math.min(Math.round(Number(l.qty) || 0), cart[l.id].qty);
+            if (qty > 0) discounts[l.id] = { product: cart[l.id].product, qty, price: Number(l.price) };
+        });
+        const ids = Object.keys(cart);
+        if (ids.length) lastAddedProduct = cart[ids[ids.length - 1]].product;
+        global_discount = Number(order.globalDiscount) || 0;
+        const c = order.customer || {};
+        customername.value = c.name || "";
+        customernumber.value = c.number || "";
+        customeraddress.value = c.address || "";
+        info.value = c.info || "";
+        recipt.value = order.no && order.no !== "—" ? order.no : "";
+        givenInput.value = Number(order.given) ? String(order.given).replace(".", ",") : "";
+        editKey = order.key;
+        delete lblTotal.dataset.calc;
+        if (order.isOverridden) {
+            lblTotal.dataset.override = Number(order.total);
+            btnClearOverride.classList.remove("hidden");
+        }
+    } finally {
+        restoring = false;
+    }
+    renderCart();
+    saveSale();
+    closeMenu();
+    openCart();
+    toast(`Lieferschein ${order.no} geladen – ändern und speichern`);
+}
+
+function renderEditBanner() {
+    const banner = document.getElementById("editBanner");
+    if (!banner) return;
+    const orig = editKey ? readOrders().find(o => o.key === editKey) : null;
+    if (!orig) { banner.classList.add("hidden"); return; }
+    document.getElementById("editBannerText").textContent =
+        `Du bearbeitest Lieferschein ${orig.no} vom ${stampFrom(orig.ts).split(" – ")[0]} – „Speichern“ ersetzt ihn.`;
+    banner.classList.remove("hidden");
+}
+
+document.getElementById("btnCancelEdit").onclick = () => {
+    resetSale();
+    toast("Bearbeiten abgebrochen – der gespeicherte Lieferschein bleibt unverändert");
+};
 
 
 
@@ -1829,6 +1921,7 @@ function renderCartCount() {
 }
 
 function renderCart(){
+    renderEditBanner();
     divCart.innerHTML = "";
     divDiscounts.innerHTML = "";
     renderCartCount();

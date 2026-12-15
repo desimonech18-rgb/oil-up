@@ -1285,6 +1285,7 @@ body.cart-is-empty .cart-empty { display: block; }
 .detail-flag { margin-top: 0.5rem; font-size: 0.82rem; color: var(--gold); }
 .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 1rem; }
 .detail-actions .btn-danger { grid-column: 1 / -1; }
+.detail-actions .btn-edit { grid-column: 1 / -1; }
 
 /* ── Meldungen ───────────────────────────────────────────────────── */
 .toast-host {
@@ -1777,3 +1778,32 @@ body.cart-is-empty .cart-empty { display: block; }
 }
 
 .totals .abzug-row.hidden + .summary-row { border-top: 0; }
+
+/* ── Bearbeiten eines gespeicherten Lieferscheins ── */
+.edit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(214, 177, 106, 0.16);
+  border: 1px solid rgba(214, 177, 106, 0.55);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.edit-banner.hidden { display: none; }
+.edit-cancel {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--card-2);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
