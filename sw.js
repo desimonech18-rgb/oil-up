@@ -1,11 +1,12 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v10";
+const CACHE = "lieferschein-v11";
 const CORE = [
   "./",
   "index.html",
   "app.js",
+  "produkt-info.js",
   "style.css",
   "products.json",
   "manifest.webmanifest",
