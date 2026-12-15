@@ -465,6 +465,30 @@ function buildPrintSheet(o) {
   }
   printSheet.append(el("div", "ps-foot", "Grazie mille – vielen Dank für Ihren Einkauf!"));
   printSheet.append(el("div", "ps-sender", SENDER_LINE));
+
+  // Rahmen-Tabelle: Seitenränder oben/unten als wiederholter Kopf/Fuß.
+  // So kann @page oben/unten 0 Rand haben – der Browser druckt dann KEINE
+  // eigene Kopf-/Fußzeile (Internet-Adresse der App, Datum, Seitentitel).
+  const frame = document.createElement("table");
+  frame.className = "ps-frame";
+  const spacer = (tag) => {
+    const sec = document.createElement(tag);
+    const sRow = document.createElement("tr");
+    const sCell = document.createElement("td");
+    sCell.className = "ps-gap";
+    sRow.appendChild(sCell);
+    sec.appendChild(sRow);
+    return sec;
+  };
+  const fBody = document.createElement("tbody");
+  const fRow = document.createElement("tr");
+  const fCell = document.createElement("td");
+  fCell.className = "ps-content";
+  fCell.append(...printSheet.childNodes);
+  fRow.appendChild(fCell);
+  fBody.appendChild(fRow);
+  frame.append(spacer("thead"), spacer("tfoot"), fBody);
+  printSheet.appendChild(frame);
 }
 
 function printOrder(order) {

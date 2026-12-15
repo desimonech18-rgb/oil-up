@@ -1704,7 +1704,13 @@ body.cart-is-empty .cart-empty { display: block; }
 .print-sheet { display: none; }
 
 @media print {
-  @page { size: A4; margin: 14mm 16mm; }
+  /* Oben/unten 0 Rand: Browser druckt keine Kopf-/Fußzeile mit der App-Adresse.
+     Den Abstand oben/unten auf jeder Seite liefert .ps-frame (thead/tfoot). */
+  @page { size: A4; margin: 0; }
+  .ps-frame { width: 100%; border-collapse: collapse; }
+  .ps-frame > thead > tr > td.ps-gap, .ps-frame > tfoot > tr > td.ps-gap { height: 14mm; padding: 0; border: 0; }
+  .ps-frame > tbody > tr { break-inside: auto; }
+  .ps-frame > tbody > tr > td.ps-content { padding: 0 16mm; border: 0; vertical-align: top; }
   html, body { background: #fff !important; color: #28281f; min-height: 0; }
   body::before, body::after { display: none !important; }
   body > *:not(.print-sheet) { display: none !important; }
