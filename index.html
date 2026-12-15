@@ -58,8 +58,10 @@
         Die Belege liegen im Speicher dieses Browsers. Sie verschwinden, wenn du
         die Browserdaten löschst, einen anderen Browser oder ein anderes Gerät
         verwendest oder im privaten Modus surfst. Schließen des Browsers oder
-        Ausschalten des Geräts löscht nichts. Sichere regelmäßig mit
-        „Alle als CSV“ – die App erinnert einmal pro Woche daran.
+        Ausschalten des Geräts löscht nichts. <strong>iPhone:</strong> die App über
+        „Teilen → Zum Home-Bildschirm“ benutzen – sonst kann Safari die Daten
+        nach 7 Tagen ohne Benutzung löschen. Sichere regelmäßig mit
+        „Sicherung speichern“ – die App erinnert einmal pro Woche daran.
       </div>
 
       <div class="order-stats">
@@ -98,6 +100,22 @@
           </svg>
           Alle als CSV
         </button>
+        <button id="btnBackup" class="btn-secondary" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+          </svg>
+          Sicherung speichern
+        </button>
+        <button id="btnRestore" class="btn-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          Sicherung laden
+        </button>
+        <input id="restoreFile" type="file" accept=".json,application/json" hidden />
         <button id="btnClearOrders" class="btn-danger" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/>
@@ -124,6 +142,14 @@
 
     <!-- ── Produkte ── -->
     <section class="shop products-panel" aria-label="Produkte">
+      <div class="hero">
+        <img class="hero-logo" src="img/logo-voll-hell.png" alt="Colline degli Ulivi – di Daniele De Simone" width="520" height="643" />
+        <div class="hero-text">
+          <span class="hero-kicker">Bio-Olivenöl &amp; Balsamico</span>
+          <strong class="hero-place">aus Rossano · Kalabrien</strong>
+        </div>
+        <img class="hero-map" src="img/karte.png" alt="Italienkarte mit Rossano in Kalabrien" width="349" height="420" />
+      </div>
       <div class="shop-top">
         <div class="search-wrap">
           <span class="search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
@@ -137,11 +163,11 @@
       <p id="noResults" class="no-results hidden">Nichts gefunden – anders schreiben oder Suche löschen.</p>
 
       <div class="cats">
-        <section class="cat" data-cat="oele" data-label="Öle" data-img="img/products/oel-natur.jpg">
+        <section class="cat" data-cat="oele" data-label="Öle" data-img="img/kat-oele.jpg" data-wide>
           <h3 class="cat-title">Öle</h3>
           <div class="menu" id="oele"></div>
         </section>
-        <section class="cat" data-cat="bals" data-label="Balsamico" data-img="img/products/balsamico-weiss.jpg">
+        <section class="cat" data-cat="bals" data-label="Balsamico" data-img="img/kat-balsamico.jpg" data-wide>
           <h3 class="cat-title">Balsamico</h3>
           <div class="menu" id="bals"></div>
         </section>
