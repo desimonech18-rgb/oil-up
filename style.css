@@ -53,6 +53,8 @@
   /* Produktfotos liegen auf „Papier“ wie ein Etikett */
   --paper: #ece2c9;
   --paper-bg: radial-gradient(ellipse 85% 75% at 50% 38%, #f7f0de 0%, #ece1c6 62%, #ddcfad 100%);
+  /* Freigestellte Fotos: sanfter Lichtschein statt weißem Kasten */
+  --glow-bg: radial-gradient(ellipse 70% 68% at 50% 46%, rgba(246, 232, 196, 0.26) 0%, rgba(214, 177, 106, 0.10) 50%, rgba(214, 177, 106, 0) 78%), linear-gradient(180deg, #34402b 0%, #2a3323 100%);
 
   --radius: 14px;
   --radius-sm: 10px;
@@ -407,7 +409,8 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
   height: 52px;
   flex-shrink: 0;
   border-radius: 10px;
-  background: var(--paper-bg);
+  background: var(--glow-bg);
+  box-shadow: inset 0 0 0 1px rgba(214, 177, 106, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -418,7 +421,7 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
   max-width: 88%;
   max-height: 88%;
   object-fit: contain;
-  mix-blend-mode: multiply;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
 
 /* Gruppenfotos (Öle, Balsamico) füllen die ganze Breite */
@@ -438,6 +441,7 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
   max-height: none;
   object-fit: cover;
   mix-blend-mode: normal;
+  filter: none;
 }
 
 .cat-tile-label {
@@ -592,7 +596,8 @@ body.searching .cat.hidden-by-search { display: none; }
   width: 64px;
   height: 64px;
   border-radius: 11px;
-  background: var(--paper-bg);
+  background: var(--glow-bg);
+  box-shadow: inset 0 0 0 1px rgba(214, 177, 106, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -603,7 +608,7 @@ body.searching .cat.hidden-by-search { display: none; }
   width: 92%;
   height: 92%;
   object-fit: contain;
-  mix-blend-mode: multiply;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
 }
 
 .product-thumb--medium { align-items: flex-end; }
