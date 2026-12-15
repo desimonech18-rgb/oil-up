@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v3";
+const CACHE = "lieferschein-v7";
 const CORE = [
   "./",
   "index.html",
@@ -13,13 +13,18 @@ const CORE = [
   "vendor/jspdf.umd.min.js",
   "img/header.jpg",
   "img/logo-baum.png",
+  "img/logo-voll-hell.png",
+  "img/kueste.jpg",
+  "img/ernte.jpg",
+  "img/karte.png",
+  "img/kat-oele.jpg",
+  "img/kat-balsamico.jpg",
   "img/logo-baum-dunkel.png",
-  "img/baum-hintergrund.png",
   "fonts/lora-600.woff2",
   "fonts/lora-700.woff2",
-  "img/icons/icon-192.png",
-  "img/icons/apple-touch-icon.png",
-  "img/icons/favicon-32.png"
+  "img/icons/icon-192-baum.png",
+  "img/icons/apple-touch-icon-baum.png",
+  "img/icons/favicon-32-baum.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -45,25 +50,45 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
+/** Im Hintergrund neu laden und im Speicher ablegen */
+function refresh(req) {
+  return fetch(req, { cache: "no-cache" }).then(res => {
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    return res;
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   const isAsset = /\/(img|vendor|fonts)\//.test(new URL(req.url).pathname);
 
   if (isAsset) {
-    // Bilder und jsPDF ändern sich kaum: zuerst aus dem Speicher
-    event.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-      return res;
-    })));
+    // Bilder, Schrift, jsPDF: sofort aus dem Speicher, dabei im Hintergrund
+    // nachsehen, ob es eine neue Version gibt (kommt beim nächsten Öffnen)
+    event.respondWith(caches.match(req).then(hit => {
+      const update = refresh(req).catch(() => hit);
+      if (hit) { event.waitUntil(update.then(() => {}, () => {})); return hit; }
+      return update;
+    }));
     return;
   }
 
-  // Seite, Programm, Preisliste: zuerst Internet (neueste Version), sonst Speicher
-  event.respondWith(
-    fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-      return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match("index.html")))
-  );
+  // Seite, Programm, Preisliste: zuerst Internet (neueste Version).
+  // Antwortet das Netz nicht innerhalb von 2,5 Sekunden (schlechter Empfang),
+  // wird die gespeicherte Version gezeigt – das Laden läuft im Hintergrund weiter.
+  event.respondWith((async () => {
+    const network = refresh(req);
+    event.waitUntil(network.then(() => {}, () => {}));
+    const fallback = () => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match("index.html"));
+    const timeout = new Promise(resolve => setTimeout(resolve, 2500, "timeout"));
+    try {
+      const first = await Promise.race([network, timeout]);
+      if (first !== "timeout") return first;
+      const cached = await fallback();
+      return cached || network;
+    } catch {
+      return (await fallback()) || Response.error();
+    }
+  })());
 });

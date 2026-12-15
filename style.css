@@ -47,7 +47,8 @@
   --ok: #9bad62;
 
   /* Produktfotos liegen auf „Papier“ wie ein Etikett */
-  --paper: #efe7d3;
+  --paper: #ece2c9;
+  --paper-bg: radial-gradient(ellipse 85% 75% at 50% 38%, #f7f0de 0%, #ece1c6 62%, #ddcfad 100%);
 
   --radius: 14px;
   --radius-sm: 10px;
@@ -87,22 +88,79 @@ body::after {
 }
 
 body::before {
-  inset: 0 0 auto 0;
-  height: 420px;
-  background: url("img/header.jpg") center bottom / cover no-repeat;
-  opacity: 0.32;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%);
-  filter: saturate(0.85);
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(24, 31, 19, 0.62) 0%, rgba(24, 31, 19, 0.78) 45%, rgba(24, 31, 19, 0.9) 100%),
+    url("img/ernte.jpg") 65% 35% / cover no-repeat;
+  filter: saturate(0.9);
 }
 
 body::after {
-  right: -40px;
-  bottom: -30px;
-  width: min(62vw, 680px);
-  aspect-ratio: 360 / 275;
-  background: url("img/baum-hintergrund.png") center / contain no-repeat;
-  opacity: 0.075;
+  right: -30px;
+  bottom: -20px;
+  width: min(55vw, 560px);
+  aspect-ratio: 240 / 205;
+  background: url("img/logo-baum.png") center / contain no-repeat;
+  opacity: 0.06;
+}
+
+/* ── Kopfbild: Küste von Rossano, Logo, Italienkarte ── */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  height: 168px;
+  margin-bottom: 0.9rem;
+  padding: 0.9rem 1.2rem;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid rgba(214, 177, 106, 0.3);
+  background:
+    linear-gradient(90deg, rgba(20, 26, 16, 0.9) 0%, rgba(20, 26, 16, 0.62) 42%, rgba(20, 26, 16, 0.12) 75%, rgba(20, 26, 16, 0.35) 100%),
+    url("img/kueste.jpg") 30% 55% / cover no-repeat,
+    #1b2a33;
+  box-shadow: var(--shadow);
+}
+
+.hero-logo {
+  height: 100%;
+  width: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.hero-kicker {
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.hero-place {
+  font-family: var(--serif);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fbf4e2;
+}
+
+.hero-map {
+  margin-left: auto;
+  height: 100%;
+  width: auto;
+  flex-shrink: 0;
+  opacity: 0.95;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
 }
 
 /* Farben der Kategorien */
@@ -341,11 +399,11 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
 }
 
 .cat-tile-img {
-  width: 44px;
-  height: 44px;
+  width: 100%;
+  height: 52px;
   flex-shrink: 0;
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--paper-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -357,6 +415,15 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
   max-height: 88%;
   object-fit: contain;
   mix-blend-mode: multiply;
+}
+
+/* Gruppenfotos (Öle, Balsamico) füllen die ganze Breite */
+.cat-tile-img.cat-tile-img--wide img {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .cat-tile-img.cat-tile-img--scene img,
@@ -521,7 +588,7 @@ body.searching .cat.hidden-by-search { display: none; }
   width: 64px;
   height: 64px;
   border-radius: 11px;
-  background: var(--paper);
+  background: var(--paper-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -745,9 +812,7 @@ body.cart-is-empty .cart-empty { display: block; }
 .itemTitle {
   font-weight: 600;
   font-size: 0.98rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;   /* ganzer Name sichtbar (z. B. „Geschenkspackung A“) */
 }
 
 .itemSub {
@@ -1001,7 +1066,7 @@ body.cart-is-empty .cart-empty { display: block; }
 /* Feste Knöpfe unten im Lieferschein */
 .cart-actions {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr;
+  grid-template-columns: 1.45fr 1fr;
   gap: 0.5rem;
   padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
@@ -1196,6 +1261,7 @@ body.cart-is-empty .cart-empty { display: block; }
 .detail-head { margin-bottom: 0.75rem; }
 .detail-no { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; }
 .detail-when, .detail-customer { color: var(--text-2); font-size: 0.9rem; }
+.detail-customer { white-space: pre-line; }
 .detail-section-title { margin: 0.9rem 0 0.3rem; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
 .detail-line { display: grid; grid-template-columns: 38px 1fr auto; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px dashed var(--line); }
 .detail-line-qty { font-weight: 700; color: var(--olive-strong); }
@@ -1284,7 +1350,12 @@ body.cart-is-empty .cart-empty { display: block; }
   .shop-top { padding: 0.45rem; margin: 0 -0.35rem 0.75rem; top: calc(var(--topbar-h) + env(safe-area-inset-top) + 0.35rem); }
   .cat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
   .cat-tile { flex-direction: column; justify-content: center; text-align: center; min-height: 0; padding: 0.35rem 0.3rem 0.3rem; gap: 0.2rem; }
-  .cat-tile-img { width: 34px; height: 34px; border-radius: 8px; }
+  .cat-tile-img { height: 38px; border-radius: 8px; }
+
+  .hero { height: 112px; gap: 0.7rem; padding: 0.6rem 0.8rem; margin-bottom: 0.7rem; }
+  .hero-kicker { font-size: 0.66rem; letter-spacing: 1px; }
+  .hero-place { font-size: 1.05rem; }
+  .hero-map { height: 100%; }
   .cat-tile-label { font-size: 0.9rem; max-width: 100%; }
   .cat-tile-count { top: -6px; right: -4px; }
 
@@ -1333,7 +1404,7 @@ body.cart-is-empty .cart-empty { display: block; }
   .cart-head-actions .btn-ghost span { display: none; }
   .cart-head-actions .btn-ghost { width: 42px; padding: 0; height: 42px; }
   .cart-body { padding: 0.5rem 0.9rem 1rem; }
-  .cart-actions { padding-left: 0.75rem; padding-right: 0.75rem; grid-template-columns: 1.35fr 0.9fr 1.25fr; }
+  .cart-actions { padding-left: 0.75rem; padding-right: 0.75rem; grid-template-columns: 1.4fr 1fr; }
   .btn-main, .btn-second { font-size: 1rem; gap: 0.35rem; }
 
   /* Leiste unten: Summe + „Letztes weg“ + Lieferschein öffnen */
@@ -1403,7 +1474,7 @@ body.cart-is-empty .cart-empty { display: block; }
 /* Tablet hochkant: Kacheln in einer Reihe, Produkte als Rechtecke */
 @media (min-width: 700px) and (max-width: 899px) and (min-height: 520px) {
   .cat-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .cat-tile-img { width: 42px; height: 42px; }
+  .cat-tile-img { height: 44px; }
   .menu { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .product-btn {
     grid-template-columns: 64px minmax(0, 1fr) auto;
@@ -1432,7 +1503,8 @@ body.cart-is-empty .cart-empty { display: block; }
   .cart-bar-undo svg { width: 18px; height: 18px; }
   .cat-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .cat-tile { padding: 0.3rem; gap: 0.1rem; }
-  .cat-tile-img { width: 28px; height: 28px; }
+  .cat-tile-img { height: 28px; }
+  .hero { display: none; }
   .cat-tile-label { font-size: 0.85rem; }
   .menu { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .product-btn {
@@ -1467,8 +1539,8 @@ body.cart-is-empty .cart-empty { display: block; }
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -1484,7 +1556,7 @@ body.cart-is-empty .cart-empty { display: block; }
   z-index: 2;
 }
 
-.product-btn.has-info .product-side { margin-right: 22px; }
+.product-btn.has-info .product-side { margin-right: 30px; }
 
 .product-info-pop {
   display: none;
@@ -1530,19 +1602,77 @@ body.cart-is-empty .cart-empty { display: block; }
   background: var(--cat, var(--terra));
 }
 
-.product-btn.show-info { z-index: 30; }
+.product-btn.show-info { z-index: 15; }   /* unter der festen Kategorieleiste (20) */
 .product-btn.show-info .product-info-pop { display: flex; }
 
 @media (hover: hover) {
-  .product-btn.has-info:hover { z-index: 30; }
+  .product-btn.has-info:hover { z-index: 15; }
   .product-btn.has-info:hover .product-info-pop { display: flex; }
 }
 
 @media (max-width: 899px), (max-height: 519px) {
   .product-btn.has-info .product-side { margin-right: 0; }
-  .product-info-btn { top: 6px; right: auto; left: 6px; width: 30px; height: 30px; }
+  .product-info-btn { top: 4px; right: auto; left: 4px; width: 40px; height: 40px; font-size: 1.1rem; }
 }
 
 @media (max-width: 899px) {
   .product-info-item { font-size: 0.85rem; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   Druckblatt (Lieferschein auf Papier) – nur beim Drucken sichtbar
+   ══════════════════════════════════════════════════════════════════ */
+.print-sheet { display: none; }
+
+@media print {
+  @page { size: A4; margin: 14mm 16mm; }
+  html, body { background: #fff !important; color: #28281f; min-height: 0; }
+  body::before, body::after { display: none !important; }
+  body > *:not(.print-sheet) { display: none !important; }
+  .print-sheet {
+    display: block !important;
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 10.5pt;
+    color: #28281f;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .ps-head { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 10pt; border-bottom: 1.2pt solid #c4a05c; margin-bottom: 16pt; }
+  .ps-brand { display: flex; align-items: center; gap: 12pt; }
+  .ps-logo { width: 62pt; height: auto; }
+  .ps-name { font-family: "Times New Roman", Times, serif; font-weight: 700; font-size: 22pt; color: #3a4820; line-height: 1.1; }
+  .ps-tag { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 10pt; color: #767266; }
+  .ps-meta { text-align: right; font-size: 10pt; line-height: 1.45; }
+  .ps-title { font-weight: 700; font-size: 16pt; color: #b05832; margin-bottom: 4pt; }
+  .ps-customer { margin-bottom: 14pt; line-height: 1.4; }
+  .ps-label { font-size: 8pt; color: #767266; letter-spacing: 0.5pt; margin-bottom: 2pt; }
+  .ps-cname { font-weight: 700; font-size: 11.5pt; }
+  .ps-table { width: 100%; border-collapse: collapse; }
+  .ps-table th { background: #f1ede1; color: #3a4820; font-size: 8pt; text-transform: uppercase; text-align: left; padding: 6pt; }
+  .ps-table td { padding: 6pt; border-bottom: 0.6pt solid #ded8c8; vertical-align: top; }
+  .ps-table tr { break-inside: avoid; }
+  .ps-qty { width: 40pt; font-weight: 700; white-space: nowrap; }
+  .ps-num { text-align: right !important; white-space: nowrap; width: 78pt; }
+  .ps-strong { font-weight: 700; }
+  .ps-gift { color: #b05832; font-style: italic; }
+  .ps-pname { font-weight: 700; }
+  .ps-sub { font-size: 9pt; color: #767266; }
+  .ps-sums { width: 62%; margin: 16pt 0 0 auto; break-inside: avoid; }
+  .ps-row { display: flex; justify-content: space-between; gap: 12pt; padding: 3pt 6pt; }
+  .ps-total { margin-top: 6pt; padding: 8pt 6pt; background: #f1ede1; border-top: 1.2pt solid #c4a05c; font-weight: 700; font-size: 14pt; }
+  .ps-total span:first-child { font-family: "Times New Roman", Times, serif; color: #3a4820; }
+  .ps-small { font-size: 9pt; color: #767266; }
+  .ps-note { text-align: right; font-size: 8.5pt; font-style: italic; color: #767266; padding: 2pt 6pt; }
+  .ps-info { margin-top: 18pt; break-inside: avoid; white-space: pre-line; }
+  .ps-foot { margin: 36pt auto 0; width: 60%; text-align: center; font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 12pt; color: #3a4820; border-top: 0.6pt solid #c4a05c; padding-top: 8pt; }
+}
+
+/* Abzug direkt über der Summe */
+.abzug-row .summary-label { font-size: 0.92rem; }
+.abzug-row .summary-value { color: var(--olive-strong); }
+.cart-actions .btn-main span, .cart-actions .btn-second span { white-space: nowrap; }
+@media (min-width: 900px) {
+  .cart-actions .btn-main, .cart-actions .btn-second { font-size: 0.98rem; gap: 0.35rem; padding: 0 0.5rem; }
+}
+
+.totals .abzug-row.hidden + .summary-row { border-top: 0; }

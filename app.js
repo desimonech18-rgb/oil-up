@@ -8,14 +8,14 @@
 const lblTotal = document.getElementById("lblTotal");
 const lblSubTotal = document.getElementById("lblSubTotal");
 const lblDiscount = document.getElementById("lblDiscount");
-const lblReciptText = document.getElementById("lblReciptText")
+const rowAbzug = document.getElementById("rowAbzug");
+const lblAbzug = document.getElementById("lblAbzug");
+const lblAbzugLabel = document.getElementById("lblAbzugLabel");
 const btnClearCart = document.getElementById("btnClearCart");
 const btnClearOverride = document.getElementById('btnClearOverride');
 const btnDiscountZ = document.getElementById("btnDiscountZ");
 const btnDiscountF = document.getElementById("btnDiscountF");
-const btnSavePDF = document.getElementById("btnSavePDF");
 const btnPrintPDF = document.getElementById("btnPrintPDF");
-const btnWhatsapp = document.getElementById("btnWhatsapp");
 const btnFreeItem = document.getElementById("btnFreeItem");
 const divCart = document.getElementById("divCart");
 const divDiscounts = document.getElementById("divDiscounts");
@@ -58,17 +58,18 @@ const customeraddress = document.getElementById("customeraddress");
 const recipt = document.getElementById("reciptid");
 const info = document.getElementById("info");
 
-btnClearCart.onclick = () =>{
+/** Neuer, leerer Lieferschein (gespeicherte Lieferscheine bleiben im Archiv) */
+function resetSale() {
     cart = {};
     discounts = {};
     global_discount = 0;
-    lblReciptText.classList.add("hidden");
     btnClearOverride.classList.add("hidden");
     customername.value = "";
     customernumber.value = "";
     customeraddress.value = "";
     recipt.value = "";
     info.value = "";
+    savedKey = null;
     givenInput.value = "";
     changeRow.classList.add('hidden');
     // clear total override
@@ -78,6 +79,8 @@ btnClearCart.onclick = () =>{
     ensureReceiptNumber();
     renderCart();
 }
+
+btnClearCart.onclick = resetSale;
 
 btnDiscountZ.onclick = () => {
   global_discount = global_discount === 0.1 ? 0 : 0.1;
@@ -89,19 +92,6 @@ btnDiscountF.onclick = () => {
   renderCart();
 };
 
-btnWhatsapp.onclick = async () => {
-  const text = buildReceiptText();
-  lblReciptText.classList.remove("hidden");
-  lblReciptText.value = text;
-  lblReciptText.select();
-  try {
-    await navigator.clipboard.writeText(text);
-    toast("Text in die Zwischenablage kopiert");
-  } catch {
-    toast("Kopieren fehlgeschlagen – Text unten markiert", "warn");
-  }
-  commitReceiptNumber();
-};
 
 // Dunkles Baum-Logo für den Ausdruck vorab laden (das weiße wäre auf Papier unsichtbar)
 let pdfLogo = null;
@@ -135,10 +125,41 @@ function pdfProductTitle(l) {
  * Lieferschein als PDF (A4): Kopf mit Logo, Tabelle der Produkte,
  * Abzüge, Summe, Dank. Mehrseitig mit wiederholtem Tabellenkopf.
  */
-function buildPDFDoc(order) {
-  const o = order || snapshotOrder();
+/**
+ * Die eingebauten PDF-Schriften kennen nur westeuropäische Zeichen.
+ * Andere Buchstaben werden zum nächsten passenden gemacht (Č -> C, ł -> l),
+ * statt unleserlich zu erscheinen. Umlaute, ß, é, š, ž, € bleiben.
+ */
+const PDF_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+const PDF_MAP = { "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ı": "i", "ħ": "h", "Ħ": "H", "ŧ": "t", "ŋ": "n", "ſ": "s",
+  "А":"A","Б":"B","В":"V","Г":"G","Д":"D","Е":"E","Ё":"E","Ж":"Zh","З":"Z","И":"I","Й":"J","К":"K","Л":"L","М":"M","Н":"N","О":"O","П":"P","Р":"R","С":"S","Т":"T","У":"U","Ф":"F","Х":"H","Ц":"C","Ч":"Ch","Ш":"Sh","Щ":"Shch","Ъ":"","Ы":"Y","Ь":"","Э":"E","Ю":"Ju","Я":"Ja","Ђ":"Dj","Ј":"J","Љ":"Lj","Њ":"Nj","Ћ":"C","Џ":"Dz" };
+function pdfSafe(text) {
+  let out = "";
+  for (const ch of String(text ?? "")) {
+    if (ch.charCodeAt(0) <= 0xff || PDF_EXTRA.includes(ch)) { out += ch; continue; }
+    const low = ch.toLowerCase() !== ch;
+    const m = PDF_MAP[ch] ?? (PDF_MAP[ch.toUpperCase()] !== undefined ? PDF_MAP[ch.toUpperCase()].toLowerCase() : undefined);
+    if (m !== undefined) { out += m; continue; }
+    const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    out += [...base].every(c => c.charCodeAt(0) <= 0xff) && base ? base : "?";
+  }
+  return out;
+}
+
+/** jsPDF-Dokument, das jeden Text automatisch mit pdfSafe druckbar macht */
+function newPdfDoc() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const fix = t => Array.isArray(t) ? t.map(pdfSafe) : pdfSafe(t);
+  const text = doc.text.bind(doc), split = doc.splitTextToSize.bind(doc);
+  doc.text = (t, ...rest) => text(fix(t), ...rest);
+  doc.splitTextToSize = (t, ...rest) => split(pdfSafe(t), ...rest);
+  return doc;
+}
+
+function buildPDFDoc(order) {
+  const o = order || snapshotOrder();
+  const doc = newPdfDoc();
 
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -158,12 +179,12 @@ function buildPDFDoc(order) {
   // ── Kopf ──
   let x0 = M;
   if (pdfLogo) {
-    try { doc.addImage(pdfLogo, "PNG", M, 36, 66, 50); x0 = M + 80; } catch { /* ohne Logo weiter */ }
+    try { doc.addImage(pdfLogo, "PNG", M, 36, 59, 50); x0 = M + 74; } catch { /* ohne Logo weiter */ }
   }
   font("times", "bold", 24); color(OLIVE);
   doc.text("Colline degli Ulivi", x0, 64);
   font("times", "italic", 10.5); color(GREY);
-  doc.text("Bio-Olivenöl · Balsamico · Feinkost", x0, 80);
+  doc.text("di Daniele De Simone · Bio-Olivenöl · Balsamico · Feinkost", x0, 80);
 
   font("helvetica", "bold", 17); color(TERRA);
   doc.text("LIEFERSCHEIN", R, 56, { align: "right" });
@@ -183,7 +204,7 @@ function buildPDFDoc(order) {
   if (c.name || c.number || c.address) {
     font("helvetica", "normal", 8.5); color(GREY);
     doc.text("KUNDE", M, y); y += 14;
-    if (c.name) { font("helvetica", "bold", 11.5); color(TEXT); doc.text(c.name, M, y); y += 15; }
+    if (c.name) { font("helvetica", "bold", 11.5); color(TEXT); doc.splitTextToSize(c.name, R - M).forEach(t => { doc.text(t, M, y); y += 15; }); }
     font("helvetica", "normal", 10); color(TEXT);
     if (c.address) { doc.splitTextToSize(c.address, 300).forEach(t => { doc.text(t, M, y); y += 13; }); }
     if (c.number) { doc.text(`Tel. ${c.number}`, M, y); y += 13; }
@@ -245,24 +266,37 @@ function buildPDFDoc(order) {
   // ── Summen ──
   const rows = [];
   rows.push([`Zwischensumme (${o.items} ${o.items === 1 ? "Produkt" : "Produkte"})`, euro(o.subtotal)]);
-  if (o.globalDiscount > 0) {
-    rows.push([`Rabatt ${Math.round(o.globalDiscount * 100)} %`, "- " + euro(Math.round(o.subtotal * o.globalDiscount * 100) / 100)]);
-  }
+  // Erst die Gratis-Artikel (voller Preis), dann der Rabatt auf den Rest –
+  // so ergeben die Zeilen auf dem Papier genau die Summe.
+  let free = 0;
   (o.discountLines || []).forEach(l => {
     const t = `Gratis: ${l.qty} × ${pdfProductTitle(l)}${l.size ? " " + prettySize(l.size) : ""}`;
-    rows.push([t, "- " + euro(l.price * l.qty * (1 - (o.globalDiscount || 0)))]);
+    const v = round2(l.price * l.qty);
+    free += v;
+    rows.push([t, "- " + euro(v)]);
   });
+  if (o.globalDiscount > 0) {
+    // Rabatt = Abzug gesamt − Gratis: stimmt immer mit der gespeicherten Summe überein
+    const rebate = round2((Number(o.discountAmount) || 0) - free);
+    rows.push([`Rabatt ${Math.round(o.globalDiscount * 100)} %`, "- " + euro(rebate)]);
+  }
 
-  const needed = 20 + rows.length * 17 + 44 + (o.given ? 34 : 0) + (o.isOverridden ? 14 : 0);
+  if (o.isOverridden) {
+    const diff = round2(Number(o.total) - (Number(o.subtotal) - (Number(o.discountAmount) || 0)));
+    if (diff !== 0) rows.push([diff < 0 ? "Nachlass (vereinbarter Preis)" : "Aufschlag (vereinbarter Preis)", (diff < 0 ? "- " : "+ ") + euro(Math.abs(diff))]);
+  }
+
+  font("helvetica", "normal", 10);
+  const rowLines = rows.map(([label]) => doc.splitTextToSize(label, 175));
+  const needed = 20 + rowLines.reduce((n, l) => n + 17 + (l.length - 1) * 12, 0) + 44 + (o.given ? 34 : 0) + (o.isOverridden ? 14 : 0);
   if (y + needed > H - footerSpace) { doc.addPage(); y = 56; }
   y += 22;
   const labelX = R - 250;
-  rows.forEach(([label, val]) => {
+  rows.forEach(([label, val], i) => {
     font("helvetica", "normal", 10); color(TEXT);
-    const lab = doc.splitTextToSize(label, 170)[0];
-    doc.text(lab, labelX, y);
     doc.text(val, colSum, y, { align: "right" });
-    y += 17;
+    rowLines[i].forEach((t, k) => { doc.text(t, labelX, y + k * 12); });
+    y += 17 + (rowLines[i].length - 1) * 12;
   });
 
   y += 2;
@@ -275,14 +309,10 @@ function buildPDFDoc(order) {
   font("helvetica", "bold", 15); color(TEXT);
   doc.text(euro(o.total), colSum, y + 17, { align: "right" });
   y += 40;
-  if (o.isOverridden) {
-    font("helvetica", "italic", 8.5); color(GREY);
-    doc.text("Summe vereinbart", colSum, y, { align: "right" }); y += 14;
-  }
   if (o.given) {
     font("helvetica", "normal", 9.5); color(GREY);
     doc.text("Bar gegeben", labelX, y); doc.text(euro(o.given), colSum, y, { align: "right" }); y += 14;
-    doc.text("Rückgeld", labelX, y); doc.text(euro(o.change), colSum, y, { align: "right" }); y += 14;
+    doc.text(o.change < 0 ? "Noch offen" : "Rückgeld", labelX, y); doc.text(euro(Math.abs(o.change)), colSum, y, { align: "right" }); y += 14;
   }
 
   // ── Hinweis ──
@@ -335,47 +365,138 @@ function downloadPDF(doc, fileName) {
   }, 500);
 }
 
-/** Druckdialog über ein verstecktes Iframe. */
-function printPDF(doc) {
-  const url = URL.createObjectURL(doc.output("blob"));
-  const iframe = document.createElement("iframe");
-  iframe.style.display = "none";
-  iframe.src = url;
-  document.body.appendChild(iframe);
+/* ── Drucken: Lieferschein als Druckblatt (wie das PDF) über das Druckfenster
+   des Systems. Funktioniert am PC, am iPhone/iPad (AirPrint) und unter Android. ── */
+const printSheet = document.getElementById("printSheet");
+const printLogo = new Image();
+printLogo.src = "img/logo-baum-dunkel.png";
 
-  iframe.onload = function () {
-    iframe.contentWindow.focus();
-    iframe.contentWindow.print();
-    // Iframe und Blob wieder freigeben, sonst sammeln sie sich über den Tag an
-    setTimeout(() => {
-      if (iframe.parentNode) document.body.removeChild(iframe);
-      URL.revokeObjectURL(url);
-    }, 60000);
+function buildPrintSheet(o) {
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
   };
+  const d = new Date(o.ts);
+  const pad = x => String(x).padStart(2, "0");
+  printSheet.innerHTML = "";
+
+  const head = el("div", "ps-head");
+  const brand = el("div", "ps-brand");
+  const logo = printLogo.cloneNode();
+  logo.alt = "";
+  logo.className = "ps-logo";
+  const bt = el("div");
+  bt.append(el("div", "ps-name", "Colline degli Ulivi"), el("div", "ps-tag", "di Daniele De Simone · Bio-Olivenöl · Balsamico · Feinkost"));
+  brand.append(logo, bt);
+  const meta = el("div", "ps-meta");
+  meta.append(el("div", "ps-title", "LIEFERSCHEIN"));
+  if (o.no && o.no !== "—") meta.append(el("div", null, `Nr. ${o.no}`));
+  meta.append(el("div", null, `Datum: ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`));
+  meta.append(el("div", null, `Uhrzeit: ${pad(d.getHours())}:${pad(d.getMinutes())} Uhr`));
+  head.append(brand, meta);
+  printSheet.append(head);
+
+  const c = o.customer || {};
+  if (c.name || c.number || c.address) {
+    const cu = el("div", "ps-customer");
+    cu.append(el("div", "ps-label", "KUNDE"));
+    if (c.name) cu.append(el("div", "ps-cname", c.name));
+    if (c.address) cu.append(el("div", null, c.address));
+    if (c.number) cu.append(el("div", null, `Tel. ${c.number}`));
+    printSheet.append(cu);
+  }
+
+  const table = el("table", "ps-table");
+  const thead = el("thead");
+  const hr = el("tr");
+  [["Menge", "ps-qty"], ["Produkt", ""], ["Einzelpreis", "ps-num"], ["Betrag", "ps-num"]].forEach(([t, cls]) => hr.append(el("th", cls, t)));
+  thead.append(hr);
+  const tbody = el("tbody");
+  o.lines.forEach(l => {
+    const tr = el("tr");
+    tr.append(el("td", "ps-qty", `${l.qty} ×`));
+    const td = el("td");
+    td.append(el("div", "ps-pname", pdfProductTitle(l)));
+    const sub = l.gift ? "Als kleines Dankeschön – Geschenk"
+      : (l.contents && l.contents.length ? "Inhalt: " + l.contents.map(x => x.replace(/^Olivenöl mit /, "")).join(", ") : prettySize(l.size));
+    if (sub) td.append(el("div", "ps-sub", sub));
+    tr.append(td);
+    tr.append(el("td", "ps-num", l.gift ? "–" : euro(l.price)));
+    tr.append(el("td", "ps-num ps-strong" + (l.gift ? " ps-gift" : ""), l.gift ? "Geschenk" : euro(l.price * l.qty)));
+    tbody.append(tr);
+  });
+  table.append(thead, tbody);
+  printSheet.append(table);
+
+  const sums = el("div", "ps-sums");
+  const row = (label, val, cls) => {
+    const r = el("div", "ps-row" + (cls ? " " + cls : ""));
+    r.append(el("span", null, label), el("span", null, val));
+    sums.append(r);
+  };
+  row(`Zwischensumme (${o.items} ${o.items === 1 ? "Produkt" : "Produkte"})`, euro(o.subtotal));
+  let free = 0;
+  (o.discountLines || []).forEach(l => {
+    const v = round2(l.price * l.qty);
+    free += v;
+    row(`Gratis: ${l.qty} × ${pdfProductTitle(l)}${l.size ? " " + prettySize(l.size) : ""}`, "- " + euro(v));
+  });
+  if (o.globalDiscount > 0) {
+    row(`Rabatt ${Math.round(o.globalDiscount * 100)} %`, "- " + euro(round2((Number(o.discountAmount) || 0) - free)));
+  }
+  if (o.isOverridden) {
+    const diff = round2(Number(o.total) - (Number(o.subtotal) - (Number(o.discountAmount) || 0)));
+    if (diff !== 0) row(diff < 0 ? "Nachlass (vereinbarter Preis)" : "Aufschlag (vereinbarter Preis)", (diff < 0 ? "- " : "+ ") + euro(Math.abs(diff)));
+  }
+  row("Summe", euro(o.total), "ps-total");
+  if (o.given) {
+    row("Bar gegeben", euro(o.given), "ps-small");
+    row(o.change < 0 ? "Noch offen" : "Rückgeld", euro(Math.abs(o.change)), "ps-small");
+  }
+  printSheet.append(sums);
+
+  if (c.info) {
+    const n = el("div", "ps-info");
+    n.append(el("div", "ps-label", "HINWEIS"), el("div", null, c.info));
+    printSheet.append(n);
+  }
+  printSheet.append(el("div", "ps-foot", "Grazie mille – vielen Dank für Ihren Einkauf!"));
 }
 
-// Drucken und PDF speichern den Lieferschein automatisch mit,
-// damit er in der Liste und im Tagesabschluss auftaucht.
-btnSavePDF.onclick = () => {
-  const order = saveOrder({ quiet: true });
-  if (!order) return;
-  downloadPDF(buildPDFDoc(order), pdfFileName(order));
-  toast(`Lieferschein ${order.no} gespeichert – PDF wird geladen`);
-};
+function printOrder(order) {
+  buildPrintSheet(order);
+  try { window.print(); } catch { toast("Drucken nicht möglich – im Archiv als PDF speichern", "error"); }
+}
+
+/** Nach dem Speichern: Blatt zu, leerer Lieferschein für den nächsten Kunden */
+function finishSale(order, text) {
+  resetSale();
+  closeCart();
+  window.scrollTo({ top: 0 });
+  toast(`Lieferschein ${order.no} ${text} – bereit für den nächsten Kunden`);
+}
 
 btnPrintPDF.onclick = () => {
   const order = saveOrder({ quiet: true });
   if (!order) return;
-  printPDF(buildPDFDoc(order));
-  toast(`Lieferschein ${order.no} gespeichert – Druckfenster öffnet sich`);
+  printOrder(order);
+  finishSale(order, "gespeichert und gedruckt");
 };
 
-btnSaveOrder.onclick = () => { saveOrder(); };
+btnSaveOrder.onclick = () => {
+  const order = saveOrder({ quiet: true });
+  if (!order) return;
+  finishSale(order, "gespeichert");
+};
 
 /* ── Export und Massenlöschung ── */
 function csvCell(value) {
-  const s = String(value ?? "");
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = String(value ?? "");
+  // Text, der mit = + - @ beginnt, würde Excel als Formel ausführen -> mit ' entschärfen
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d[\d.,]*$/.test(s)) s = "'" + s;
+  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function exportOrdersCSV() {
@@ -384,24 +505,25 @@ function exportOrdersCSV() {
 
   // Semikolon und Komma-Dezimaltrenner: so öffnet Excel auf deutschen Systemen sauber
   const rows = [[
-    "Datum", "Zeit", "Lieferscheinnummer", "Kunde", "Produkte",
-    "Zwischensumme", "Abzug", "Summe", "Bar gegeben", "Rückgeld", "Positionen"
+    "Datum", "Zeit", "Lieferscheinnummer", "Kunde", "Telefon", "Adresse", "Notiz", "Produkte",
+    "Zwischensumme", "Abzug", "Summe", "Bar gegeben", "Rückgeld", "Positionen", "Gratis"
   ]];
 
   const num = v => (Number(v) || 0).toFixed(2).replace(".", ",");
 
   [...orders].sort((a, b) => a.ts - b.ts).forEach(o => {
     const d = new Date(o.ts);
-    const positions = (o.lines || [])
-      .map(l => `${l.qty}x ${[l.name, l.variant, l.size].filter(Boolean).join(" ")}`)
-      .join(" | ");
+    const describe = l => `${l.qty}x ${[l.name, l.variant, l.size].filter(Boolean).join(" ")} à ${num(l.price)}`;
+    const positions = (o.lines || []).map(describe).join(" | ");
+    const free = (o.discountLines || []).map(describe).join(" | ");
+    const c = o.customer || {};
 
     rows.push([
       d.toLocaleDateString("de-AT"),
       d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }),
-      o.no, (o.customer && o.customer.name) || "", o.items,
+      String(o.no ?? ""), c.name || "", c.number || "", c.address || "", c.info || "", o.items,
       num(o.subtotal), num(o.discountAmount), num(o.total),
-      num(o.given), num(o.change), positions
+      num(o.given), num(o.change), positions, free
     ]);
   });
 
@@ -422,18 +544,144 @@ function exportOrdersCSV() {
     URL.revokeObjectURL(url);
   }, 500);
 
-  storeSet(STORE.lastBackup, String(Date.now()));
-  toast("CSV exportiert");
+  toast("CSV exportiert (zum Ansehen in Excel)");
 }
 
 btnExportOrders.onclick = exportOrdersCSV;
+
+/* ── Komplette Sicherung: Datei speichern und wieder einlesen ── */
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    if (a.parentNode) document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 500);
+}
+
+function backupOrders() {
+  const orders = readOrders();
+  if (orders.length === 0) return;
+  const data = {
+    app: "colline-lieferschein",
+    version: 1,
+    created: new Date().toISOString(),
+    seq: storeGet(STORE.seq) || "0",
+    closedDays: readClosedDays(),
+    orders
+  };
+  downloadBlob(new Blob([JSON.stringify(data)], { type: "application/json" }),
+    `Colline_Sicherung_${new Date().toISOString().slice(0, 10)}.json`);
+  storeSet(STORE.lastBackup, String(Date.now()));
+  toast(`Sicherung mit ${orders.length} Lieferscheinen gespeichert`);
+}
+
+/** Prüft einen Beleg aus einer Sicherungsdatei; unbrauchbare werden verworfen. */
+function cleanOrder(o) {
+  const money = v => Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) < 1e7;
+  const str = v => (typeof v === "string" ? v : "").slice(0, 500);
+  if (!o || typeof o !== "object" || typeof o.key !== "string" || !o.key) return null;
+  if (!Number.isFinite(o.ts) || o.ts < 946684800000 || o.ts > Date.now() + 86400000 * 366) return null;
+  const line = l => (l && typeof l === "object" && typeof l.name === "string" && money(l.price) &&
+    Number.isInteger(l.qty) && l.qty > 0 && l.qty < 100000) ? {
+      id: str(l.id), name: str(l.name), variant: l.variant ? str(l.variant) : null, size: l.size ? str(l.size) : null,
+      price: Number(l.price), qty: l.qty, gift: !!l.gift,
+      contents: Array.isArray(l.contents) ? l.contents.filter(c => typeof c === "string").map(str) : null
+    } : null;
+  if (!Array.isArray(o.lines) || !o.lines.length) return null;
+  const lines = o.lines.map(line);
+  const dlines = Array.isArray(o.discountLines) ? o.discountLines.map(line) : [];
+  if (lines.includes(null) || dlines.includes(null)) return null;
+  if (![o.subtotal, o.total].every(money) || !money(o.discountAmount ?? 0) || !money(o.given ?? 0)) return null;
+  if (typeof o.no !== "string" && typeof o.no !== "number") return null;
+  if (o.ts > Date.now() + 86400000) return null;
+  const sub = lines.reduce((t, l) => t + round2(l.price * l.qty), 0);
+  if (Math.abs(sub - Number(o.subtotal)) > 0.011) return null;
+  if (Number(o.discountAmount || 0) > Number(o.subtotal) + 0.001) return null;
+  const calcTotal = round2(Number(o.subtotal) - Number(o.discountAmount || 0));
+  if (!o.isOverridden && Math.abs(calcTotal - Number(o.total)) > 0.011) return null;
+  if (o.change !== undefined && !(Number.isFinite(Number(o.change)) && Math.abs(Number(o.change)) < 1e7)) return null;
+  const c = o.customer && typeof o.customer === "object" ? o.customer : {};
+  return {
+    key: o.key.slice(0, 100), no: String(o.no).slice(0, 20), ts: o.ts, day: dayKey(o.ts),
+    customer: { name: str(c.name), number: str(c.number), address: str(c.address), info: str(c.info) },
+    globalDiscount: [0, 0.1, 0.15].includes(o.globalDiscount) ? o.globalDiscount : 0,
+    lines, discountLines: dlines,
+    items: lines.reduce((n, l) => n + l.qty, 0),
+    subtotal: Number(o.subtotal), discountAmount: Number(o.discountAmount) || 0, total: Number(o.total),
+    isOverridden: !!o.isOverridden, given: Number(o.given) || 0, change: Number.isFinite(Number(o.change)) ? Number(o.change) : 0
+  };
+}
+
+/** Liest eine Sicherung ein. Vorhandene Lieferscheine bleiben, fehlende kommen dazu. */
+function restoreOrders(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { data = null; }
+  if (!data || data.app !== "colline-lieferschein" || !Array.isArray(data.orders)) {
+    toast("Das ist keine Sicherungsdatei dieser App", "error");
+    return;
+  }
+  const valid = data.orders.map(cleanOrder).filter(Boolean);
+  const orders = readOrders();
+  const have = new Set(orders.map(o => o.key));
+  const add = valid.filter(o => !have.has(o.key));
+  if (add.length === 0) {
+    toast("Alle Lieferscheine aus der Sicherung sind schon da");
+    return;
+  }
+  // Nummern, die es hier schon gibt (z. B. zweites Gerät oder neu angefangen)
+  const clash = add.filter(o => orders.some(x => sameNo(x.no, o.no)));
+  let msg = `${add.length} Lieferscheine aus der Sicherung übernehmen?\n\nVorhandene Lieferscheine bleiben unverändert.`;
+  if (clash.length) {
+    const list = clash.slice(0, 8).map(o => `Nr. ${o.no} (${o.customer.name || "ohne Name"}, ${euro(o.total)})`).join("\n");
+    msg = `ACHTUNG: ${clash.length} davon haben eine Nummer, die es hier schon gibt:\n${list}${clash.length > 8 ? "\n…" : ""}\n\n` +
+          `OK = trotzdem alle übernehmen (diese Nummern gibt es dann doppelt)\n` +
+          `Abbrechen = nichts übernehmen`;
+  }
+  if (!confirm(msg)) return;
+  if (!writeOrders(orders.concat(add))) {
+    toast("Einlesen fehlgeschlagen – Speicher voll oder gesperrt", "error");
+    return;
+  }
+  const seq = parseInt(data.seq, 10);
+  const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
+  if (!isNaN(seq) && seq > last && seq < 1e12) storeSet(STORE.seq, String(seq));
+  if (data.closedDays && typeof data.closedDays === "object" && !Array.isArray(data.closedDays)) {
+    const days = readClosedDays();
+    Object.keys(data.closedDays).forEach(d => { if (/^\d{4}-\d\d-\d\d$/.test(d)) days[d] = days[d] || data.closedDays[d]; });
+    storeSet(STORE.closedDays, JSON.stringify(days));
+  }
+  // Ab jetzt nach der höchsten Nummer weiterzählen
+  const maxNo = readOrders().reduce((m, o) => Math.max(m, parseInt(o.no, 10) || 0), 0);
+  if (maxNo > (parseInt(storeGet(STORE.seq) || "0", 10) || 0) && maxNo < 1e12) storeSet(STORE.seq, String(maxNo));
+  renderOrders();
+  toast(clash.length ? `${add.length} eingelesen – ${clash.length} Nummern doppelt` : `${add.length} Lieferscheine eingelesen`, clash.length ? "warn" : "ok");
+}
+
+const btnBackup = document.getElementById("btnBackup");
+const btnRestore = document.getElementById("btnRestore");
+const restoreFile = document.getElementById("restoreFile");
+btnBackup.onclick = backupOrders;
+btnRestore.onclick = () => restoreFile.click();
+restoreFile.onchange = () => {
+  const f = restoreFile.files && restoreFile.files[0];
+  restoreFile.value = "";
+  if (!f) return;
+  if (f.size > 20 * 1024 * 1024) { toast("Datei zu groß", "error"); return; }
+  f.text().then(restoreOrders).catch(() => toast("Datei konnte nicht gelesen werden", "error"));
+};
 
 btnClearOrders.onclick = () => {
   const orders = readOrders();
   if (orders.length === 0) return;
   if (!confirm(
     `${orders.length} gespeicherte Belege endgültig löschen?\n\n` +
-    `Das lässt sich nicht rückgängig machen. Exportiere vorher die CSV, wenn du die Daten behalten willst.`
+    `Das lässt sich nicht rückgängig machen. Speichere vorher eine Sicherung, wenn du die Daten behalten willst.`
   )) return;
   storeRemove(STORE.orders);
   renderOrders();
@@ -468,6 +716,7 @@ let discounts = {};
 let lastAddedProduct = null;
 let global_discount = 0;
 let restoring = false;
+let savedKey = null;   // Schlüssel des zuletzt gespeicherten Lieferscheins dieses Verkaufs
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -477,18 +726,41 @@ let restoring = false;
    stehen, wenn sich der Warenkorb änderte.
    ══════════════════════════════════════════════════════════════════ */
 
+/** Überall gleich: "1109,70 €" (ohne Tausenderpunkt, damit nichts verwechselt wird) */
 function formatEuro(value) {
-    return value.toLocaleString('de-AT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    return euro(value);
+}
+
+/**
+ * Betrag aus Text lesen: "12,50", "12.50", "1.234,50", "1 234,50 €", "1234" ...
+ * Ungültig -> NaN
+ */
+function parseAmount(text) {
+    let t = String(text ?? "").replace(/[€\s\u00a0\u202f']/g, "");
+    if (!t) return NaN;
+    const lastComma = t.lastIndexOf(","), lastDot = t.lastIndexOf(".");
+    if (lastComma >= 0 && lastDot >= 0) {
+        // Beides vorhanden: das letzte Zeichen ist das Komma für die Cent
+        const dec = lastComma > lastDot ? "," : ".";
+        const thou = dec === "," ? "." : ",";
+        t = t.split(thou).join("").replace(dec, ".");
+    } else if (lastComma >= 0) {
+        t = t.split(".").join("").replace(/,(?=.*,)/g, "").replace(",", ".");
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) {
+        t = t.split(".").join("");           // "1.500" = tausendfünfhundert
+    }
+    if (!/^-?\d*\.?\d+$/.test(t)) return NaN;
+    return parseFloat(t);
 }
 
 function getTotalFromInput() {
-    const raw = (lblTotal.value || '0').replace(/[€\s]/g, '').replace(',', '.');
-    return parseFloat(raw) || 0;
+    const v = parseAmount(lblTotal.value);
+    return isNaN(v) ? 0 : v;
 }
 
 /** "12,50", "12.50" oder "12" -> 12.5; leer/ungültig -> 0 */
 function parseMoney(text) {
-    const v = parseFloat(String(text || "").replace(/[€\s]/g, "").replace(",", "."));
+    const v = parseAmount(text);
     return isNaN(v) ? 0 : v;
 }
 
@@ -519,8 +791,8 @@ lblTotal.addEventListener('click', function () {
     if (!this.readOnly) return;
     this.readOnly = false;
     this.classList.add('total-editable--active');
-    const raw = (this.value || '').replace(/[€\s]/g, '').replace(',', '.');
-    this.value = raw === '0.00' || raw === '0' ? '' : raw;
+    const v = getTotalFromInput();
+    this.value = v === 0 ? '' : v.toFixed(2).replace('.', ',');
     this.select();
 });
 
@@ -528,8 +800,17 @@ lblTotal.addEventListener('click', function () {
 lblTotal.addEventListener('blur', function () {
     this.readOnly = true;
     this.classList.remove('total-editable--active');
-    const raw = parseFloat((this.value || '').replace(',', '.'));
+    let raw = parseAmount(this.value);
     const calc = parseFloat(this.dataset.calc) || 0;
+    if (!isNaN(raw) && raw < 0) {
+        toast("Die Summe kann nicht negativ sein", "warn");
+        raw = NaN;
+    }
+    if (!isNaN(raw)) raw = round2(raw);
+    if (!isNaN(raw) && raw !== calc && (raw === 0 || raw > calc) &&
+        !confirm(`Summe von Hand: ${euro(raw)}\nBerechnet wären: ${euro(calc)}\n\nStimmt das?`)) {
+        raw = NaN;
+    }
 
     if (!isNaN(raw) && raw !== calc) {
         this.dataset.override = raw;
@@ -571,7 +852,15 @@ btnClearOverride.addEventListener('click', function () {
     saveSale();
 });
 
-givenInput.addEventListener('input', updateChange);
+recipt.addEventListener('input', () => {
+    const clean = recipt.value.replace(/\D/g, '').slice(0, 12);
+    if (clean !== recipt.value) recipt.value = clean;
+});
+
+givenInput.addEventListener('input', () => {
+    if (givenInput.value.includes('-')) givenInput.value = givenInput.value.replace(/-/g, '');
+    updateChange();
+});
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -585,7 +874,7 @@ const STORE = {
     seq: "colline.receiptSeq.v1",
     orders: "colline.orders.v1",
     closedDays: "colline.closedDays.v1",   // Tage, für die ein Tagesabschluss erstellt wurde
-    lastBackup: "colline.lastBackup.v1"    // Zeitpunkt des letzten CSV-Exports
+    lastBackup: "colline.lastBackup.v1"    // Zeitpunkt der letzten Sicherung
 };
 
 function storeGet(key) {
@@ -630,6 +919,7 @@ function saveSale() {
         global_discount,
         override: lblTotal.dataset.override ?? null,
         given: givenInput.value,
+        savedKey,
         customer: {
             name: customername.value,
             number: customernumber.value,
@@ -681,6 +971,7 @@ function restoreSale() {
 
         global_discount = data.global_discount || 0;
         givenInput.value = data.given || "";
+        savedKey = data.savedKey || null;
 
         const c = data.customer || {};
         customername.value = c.name || "";
@@ -702,8 +993,25 @@ function restoreSale() {
 
 
 /* ── Lieferscheinnummer ── */
+/** Nächste freie Nummer: höher als die gemerkte UND höher als jede gespeicherte. */
+/** "5" und "00000005" sind dieselbe Nummer */
+function sameNo(a, b) {
+    const x = parseInt(a, 10), y = parseInt(b, 10);
+    return !isNaN(x) && !isNaN(y) ? x === y : String(a) === String(b);
+}
+
+/** Nummer einheitlich schreiben: nur Ziffern, mindestens 8 Stellen */
+function normalizeNo(v) {
+    const d = String(v || "").replace(/\D/g, "");
+    return d ? d.padStart(8, "0") : "";
+}
+
 function nextReceiptNumber() {
-    const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
+    let last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
+    readOrders().forEach(o => {
+        const n = parseInt(o.no, 10);
+        if (!isNaN(n) && n > last && n < 1e12) last = n;
+    });
     return String(last + 1).padStart(8, "0");
 }
 
@@ -715,7 +1023,10 @@ function ensureReceiptNumber() {
 /** Merkt sich die verwendete Nummer, damit die nächste darauf aufbaut. */
 function commitReceiptNumber() {
     const n = parseInt(recipt.value, 10);
-    if (!isNaN(n)) storeSet(STORE.seq, String(n));
+    const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
+    // Nie zurückzählen: eine von Hand eingetippte kleinere Nummer
+    // darf die Zählung nicht zurücksetzen (sonst doppelte Nummern)
+    if (!isNaN(n) && n > last && n < 1e12) storeSet(STORE.seq, String(n));
 }
 
 
@@ -757,9 +1068,28 @@ function saveOrder(opts = {}) {
         return null;
     }
 
-    const order = snapshotOrder();
+    recipt.value = normalizeNo(recipt.value);
+    if (!recipt.value) ensureReceiptNumber();
+
+    // Bar gegeben kleiner als die Summe? Kurz nachfragen (Tippfehler abfangen)
+    const givenNow = parseMoney(givenInput.value);
+    if (givenNow > 0 && givenNow + 0.001 < getEffectiveTotal() &&
+        !confirm(`Bar gegeben (${euro(givenNow)}) ist weniger als die Summe (${euro(getEffectiveTotal())}).\n\nTrotzdem speichern?`)) {
+        return null;
+    }
+
+    let order = snapshotOrder();
     const orders = readOrders();
-    const idx = orders.findIndex(o => o.no === order.no && o.day === order.day && order.no !== "—");
+    // Eine Nummer gehört immer nur zu EINEM Lieferschein (egal an welchem Tag):
+    // ist sie schon vergeben, bekommt dieser automatisch die nächste freie.
+    let idx = -1;
+    if (orders.some(o => sameNo(o.no, order.no))) {
+        const taken = order.no;
+        recipt.value = nextReceiptNumber();
+        order = snapshotOrder();
+        toast(`Nr. ${taken} war schon vergeben – gespeichert als Nr. ${order.no}`, "warn");
+        opts.quiet = true;
+    }
 
     let replaced = false;
     if (idx >= 0) {
@@ -776,6 +1106,8 @@ function saveOrder(opts = {}) {
     }
 
     commitReceiptNumber();
+    savedKey = order.key;
+    saveSale();
     renderOrders();
     if (!opts.quiet) toast(replaced ? `Lieferschein ${order.no} aktualisiert` : `Lieferschein ${order.no} gespeichert`);
     showStorageNotice();
@@ -864,6 +1196,7 @@ function renderOrders() {
     menuBadge.classList.toggle("hidden", orders.length === 0);
 
     btnExportOrders.disabled = orders.length === 0;
+    btnBackup.disabled = orders.length === 0;
     updateDayReportButton(orders);
     btnClearOrders.disabled = orders.length === 0;
 
@@ -949,8 +1282,8 @@ function renderOrderDetail(order) {
         row.appendChild(el("div", "detail-line-qty", `${isDiscount ? "−" : ""}${l.qty}×`));
 
         const name = el("div", "detail-line-name");
-        name.appendChild(document.createTextNode(l.name));
-        const sub = [l.variant, l.size].filter(Boolean).join(" · ");
+        name.appendChild(document.createTextNode(pdfProductTitle(l)));
+        const sub = prettySize(l.size);
         if (sub) name.appendChild(el("span", "detail-line-sub", `${sub} · à ${euro(l.price)}`));
         else name.appendChild(el("span", "detail-line-sub", `à ${euro(l.price)}`));
         row.appendChild(name);
@@ -966,15 +1299,16 @@ function renderOrderDetail(order) {
     const hasDiscounts = (order.discountLines || []).length > 0 || order.globalDiscount > 0;
     if (hasDiscounts) {
         orderDetail.appendChild(el("div", "detail-section-title", "Abzüge"));
+        (order.discountLines || []).forEach(l => addLine(l, true));
         if (order.globalDiscount > 0) {
+            const free = (order.discountLines || []).reduce((s, l) => s + round2(l.price * l.qty), 0);
             const row = el("div", "detail-line detail-line--discount");
             row.appendChild(el("div", "detail-line-qty", ""));
             row.appendChild(el("div", "detail-line-name",
-                `Rabatt auf alle Positionen (${Math.round(order.globalDiscount * 100)} %)`));
-            row.appendChild(el("div", "detail-line-sum", ""));
+                `Rabatt ${Math.round(order.globalDiscount * 100)} %`));
+            row.appendChild(el("div", "detail-line-sum", "−" + euro(round2((Number(order.discountAmount) || 0) - free))));
             orderDetail.appendChild(row);
         }
-        (order.discountLines || []).forEach(l => addLine(l, true));
     }
 
     // Summen
@@ -991,7 +1325,7 @@ function renderOrderDetail(order) {
     totals.appendChild(totalRow("Summe", euro(order.total), "detail-total-row--sum"));
     if (order.given) {
         totals.appendChild(totalRow("Bar gegeben", euro(order.given)));
-        totals.appendChild(totalRow("Rückgeld", euro(order.change)));
+        totals.appendChild(totalRow(order.change < 0 ? "Noch offen" : "Rückgeld", euro(Math.abs(order.change))));
     }
     orderDetail.appendChild(totals);
 
@@ -1009,7 +1343,7 @@ function renderOrderDetail(order) {
     };
 
     const printBtn = el("button", "btn-primary", "Drucken");
-    printBtn.onclick = () => printPDF(buildPDFDoc(order));
+    printBtn.onclick = () => printOrder(order);
 
     const delBtn = el("button", "btn-danger", "Beleg löschen");
     delBtn.onclick = () => {
@@ -1079,8 +1413,14 @@ function showProductError(message) {
 }
 
 
+/** Auf ganze Cent runden (kaufmännisch, ohne Rechenungenauigkeit: 4,675 -> 4,68) */
+function round2(n) {
+  const x = Number(n) || 0;
+  return Math.round((x + (x >= 0 ? 1e-9 : -1e-9)) * 100) / 100;
+}
+
 function euro(n) {
-  return n.toFixed(2).replace(".", ",") + " €";
+  return round2(n).toFixed(2).replace(".", ",") + " €";
 }
 
 function nowStamp() {
@@ -1102,11 +1442,12 @@ function chCartQty(productId, changeValue){
 function chDiscountQty(productId, changeValue){
     if (!discounts[productId]) return;
 
-    discounts[productId].qty += changeValue;
-    
-    if(cart[productId]){
-        if(cart[productId].qty < discounts[productId].qty) cart[productId].qty = discounts[productId].qty;
+    const inCart = cart[productId] ? cart[productId].qty : 0;
+    if (changeValue > 0 && discounts[productId].qty + changeValue > inCart) {
+        toast(`Schon alle ${inCart} Stück gratis`, "warn");
+        return;
     }
+    discounts[productId].qty += changeValue;
     
     if (discounts[productId].qty === 0) delete discounts[productId];
 
@@ -1174,19 +1515,29 @@ function subtotal(){
 }
 
 
-function discountAmount(){
-    let discount = subtotal() *global_discount;
-
+/** Wert der Gratis-Artikel (voller Preis) */
+function freeAmount(){
+    let free = 0;
     for(const id in discounts){
-        const {product,qty,price} = discounts[id];
-        discount += price*qty * (1-global_discount);
+        const {qty,price} = discounts[id];
+        free += round2(price * qty);
     }
+    return round2(free);
+}
 
-    return Math.round(discount * 100)/100;
+/** Rabatt in Euro: Prozent auf das, was nach den Gratis-Artikeln übrig bleibt */
+function rebateAmount(){
+    return round2((subtotal() - freeAmount()) * global_discount);
+}
+
+/** Abzüge = Gratis-Artikel + Rabatt. Genau diese Zeilen stehen auch auf dem
+    Lieferschein – dadurch geht die Rechnung am Papier immer auf den Cent auf. */
+function discountAmount(){
+    return round2(freeAmount() + rebateAmount());
 }
 
 function total(){
-    return Math.round((subtotal() - discountAmount()) * 100) / 100;
+    return round2(subtotal() - discountAmount());
 }
 
 function getEffectiveTotal() {
@@ -1240,62 +1591,6 @@ function snapshotOrder() {
     };
 }
 
-/** Belegtext aus einem Datensatz – funktioniert für den aktuellen wie für jeden alten Verkauf. */
-function buildReceiptText(order) {
-    const o = order || snapshotOrder();
-    const lines = [];
-
-    const describe = l => {
-        const sub = [l.variant, l.size].filter(Boolean).join(" · ");
-        return `${l.name}${sub ? " · " + sub : ""}`;
-    };
-
-    lines.push("Colline degli Ulivi");
-    lines.push("Lieferschein");
-    lines.push(`Datum: ${stampFrom(o.ts)}`);
-
-    if (o.customer.name) lines.push(`Name: ${o.customer.name}`);
-    if (o.customer.number) lines.push(`Nummer: ${o.customer.number}`);
-    if (o.customer.address) lines.push(`Adresse: ${o.customer.address}`);
-    if (o.no && o.no !== "—") lines.push(`Lieferscheinnummer: ${o.no}`);
-    if (o.customer.info) lines.push(`Informationen: \n"${o.customer.info}"`);
-
-    lines.push("");
-    lines.push("EINKAUF:");
-    o.lines.forEach(l => {
-        if (l.gift) lines.push(`${l.qty}× ${l.name} … Geschenk (als kleines Dankeschön)`);
-        else lines.push(`${l.qty}× (${euro(l.price)})${describe(l)} … ${euro(l.price * l.qty)}`);
-    });
-
-    lines.push("----------------------------------------------------------------");
-    lines.push(`PRODUKTE GESAMT: ${o.items}`);
-    lines.push(`ZWISCHENSUMME: ${euro(o.subtotal)}`);
-    lines.push("");
-
-    if (o.discountAmount > 0) {
-        lines.push("ABZÜGE:");
-        if (o.globalDiscount > 0) {
-            lines.push(`Rabatt auf alle Positionen: ${Math.round(o.globalDiscount * 100)} %`);
-        }
-        o.discountLines.forEach(l => {
-            lines.push(`${l.qty}× (${euro(l.price)})${describe(l)} … ${euro(l.price * l.qty * -1)}`);
-        });
-        lines.push("");
-        lines.push(`Abzug: -${euro(o.discountAmount)}`);
-    }
-
-    lines.push(`SUMME: ${euro(o.total)}`);
-    if (o.isOverridden) lines.push("(Summe manuell angepasst)");
-
-    if (o.given) {
-        lines.push("----------------------------------------------------------------");
-        lines.push("Bargeld gegeben: " + euro(o.given));
-        lines.push("");
-        lines.push("RÜCKGELD: " + euro(o.change));
-    }
-
-    return lines.join("\n");
-}
 
 
 /**
@@ -1354,16 +1649,15 @@ function renderCart(){
         divCart.innerHTML = "<p style='color:#666;margin:0'></p>";
         lblSubTotal.textContent = euro(0);
         lblDiscount.textContent = euro(0);
+        rowAbzug.classList.add("hidden");
         // reset total input
         delete lblTotal.dataset.override;
         lblTotal.dataset.calc = 0;
         lblTotal.value = euro(0);
         lblTotal.readOnly = true;
         lblTotal.classList.remove('total-editable--active');
-        btnSavePDF.disabled = true;
         btnSaveOrder.disabled = true;
         btnPrintPDF.disabled = true;
-        btnWhatsapp.disabled = true;
         btnDiscountZ.disabled = true;
         btnDiscountF.disabled = true;
         btnFreeItem.disabled = true;
@@ -1420,7 +1714,7 @@ function renderCart(){
 
         const priceEl = document.createElement("div");
         priceEl.className = "price";
-        const price = Number(product.price) * qty * (1 - global_discount);
+        const price = Number(product.price) * qty;   // voller Preis – Abzüge stehen darunter extra
         priceEl.textContent = product.gift ? "Geschenk" : euro(price);
         if (product.gift) { priceEl.classList.add("price--gift"); row.classList.add("item--gift"); }
 
@@ -1478,7 +1772,7 @@ function renderCart(){
 
         const priceEl = document.createElement("div");
         priceEl.className = "price";
-        priceEl.textContent = euro(price*qty* (1-global_discount));
+        priceEl.textContent = "−" + euro(price * qty);
 
         right.appendChild(controls);
         right.appendChild(priceEl);
@@ -1488,6 +1782,14 @@ function renderCart(){
         divDiscounts.appendChild(row);
     }
     lblDiscount.textContent = euro(discountAmount());
+    // Abzug gut sichtbar direkt über der Summe
+    const abz = discountAmount();
+    rowAbzug.classList.toggle("hidden", abz <= 0);
+    const parts = [];
+    if (global_discount > 0) parts.push(`Rabatt ${Math.round(global_discount * 100)} %`);
+    if (Object.keys(discounts).length) parts.push("Gratis");
+    lblAbzugLabel.textContent = "Abzug" + (parts.length ? " (" + parts.join(" + ") + ")" : "");
+    lblAbzug.textContent = "−" + euro(abz);
 
     // Update total input — keep override if set, otherwise use calculated
     const calcTotal = total();
@@ -1499,12 +1801,8 @@ function renderCart(){
     // Summe hat sich geändert -> Rückgeld muss neu gerechnet werden
     updateChange();
 
-    lblReciptText.value = buildReceiptText();
-
-    btnSavePDF.disabled = false;
     btnSaveOrder.disabled = false;
     btnPrintPDF.disabled = false;
-    btnWhatsapp.disabled = false;
     btnDiscountZ.disabled = false;
     btnDiscountF.disabled = false;
     btnFreeItem.disabled = false;
@@ -1521,8 +1819,6 @@ function renderCart(){
         btnDiscountZ.classList.remove("toggleOn");
         btnDiscountF.classList.remove("toggleOn");
     }
-    
-    lblReciptText.value = buildReceiptText();
     renderCartBar();
 }
 
@@ -1867,7 +2163,7 @@ function updateDayReportButton(orders) {
 function buildDayReportDoc(day, orders) {
     const list = orders.filter(o => o.day === day).sort((a, b) => a.ts - b.ts);
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const doc = newPdfDoc();
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     const L = 48, R = W - 48;
     let y = 64;
@@ -1891,6 +2187,8 @@ function buildDayReportDoc(day, orders) {
     row([["Produkte (Stück)", L], [sum("items"), R, "right"]]);
     row([["Zwischensumme", L], [euro(sum("subtotal")), R, "right"]]);
     row([["Abzüge / Gratis", L], ["- " + euro(sum("discountAmount")), R, "right"]]);
+    const adj = round2(sum("total") - (sum("subtotal") - sum("discountAmount")));
+    if (adj !== 0) row([[adj < 0 ? "Nachlass (vereinbarte Preise)" : "Aufschlag (vereinbarte Preise)", L], [(adj < 0 ? "- " : "+ ") + euro(Math.abs(adj)), R, "right"]]);
     rule();
     row([["Summe des Tages", L], [euro(sum("total")), R, "right"]], { bold: true, size: 12, gap: 28 });
 
@@ -1913,7 +2211,7 @@ function buildDayReportDoc(day, orders) {
         per[k].sum += l.qty * (Number(l.price) || 0);
         if (l.gift) per[k].gift = true;
     }));
-    row([["Verkaufte Produkte", L]], { bold: true, size: 12, gap: 18 });
+    row([["Verkaufte Produkte (Listenpreis, vor Rabatt/Gratis)", L]], { bold: true, size: 12, gap: 18 });
     row([["Produkt", L], ["Stück", R - 90, "right"], ["Betrag", R, "right"]], { bold: true });
     rule();
     Object.keys(per).sort((a, b) => per[b].qty - per[a].qty || a.localeCompare(b)).forEach(k => {
@@ -1964,8 +2262,8 @@ function startupChecks() {
     const WEEK = 7 * 24 * 3600 * 1000;
     if (Date.now() - Math.max(lastBackup, oldest) > WEEK) {
         const since = lastBackup ? `Die letzte Sicherung ist ${Math.floor((Date.now() - lastBackup) / 86400000)} Tage her.` : "Es wurde noch nie gesichert.";
-        if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt alle als CSV-Datei sichern?`)) {
-            exportOrdersCSV();
+        if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt eine Sicherungsdatei speichern?\n\nTipp: Die Datei aufheben (z. B. in iCloud/Google Drive oder per Mail an dich). Mit „Sicherung laden“ kommt alles wieder zurück.`)) {
+            backupOrders();
         } else {
             // In einer Woche wieder erinnern
             storeSet(STORE.lastBackup, String(Date.now()));
@@ -1973,6 +2271,12 @@ function startupChecks() {
     }
 }
 setTimeout(startupChecks, 800);
+
+// Browser bitten, die Daten dauerhaft zu behalten (nicht bei Platzmangel löschen).
+// Ob er zustimmt, entscheidet der Browser selbst.
+if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+}
 
 /** Am Computer: Warnung beim Schließen, wenn noch etwas offen ist.
     Der Browser zeigt dabei seinen eigenen Hinweis (Text lässt sich nicht ändern).
@@ -2025,6 +2329,7 @@ function buildTiles() {
         const well = document.createElement("span");
         well.className = "cat-tile-img";
         if ("scene" in sec.dataset) well.classList.add("cat-tile-img--scene");
+        if ("wide" in sec.dataset) well.classList.add("cat-tile-img--wide");
         const img = document.createElement("img");
         img.src = sec.dataset.img;
         img.alt = "";
