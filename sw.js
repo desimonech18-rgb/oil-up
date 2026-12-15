@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v5";
+const CACHE = "lieferschein-v6";
 const CORE = [
   "./",
   "index.html",
@@ -22,9 +22,9 @@ const CORE = [
   "img/logo-baum-dunkel.png",
   "fonts/lora-600.woff2",
   "fonts/lora-700.woff2",
-  "img/icons/icon-192.png",
-  "img/icons/apple-touch-icon.png",
-  "img/icons/favicon-32.png"
+  "img/icons/icon-192-baum.png",
+  "img/icons/apple-touch-icon-baum.png",
+  "img/icons/favicon-32-baum.png"
 ];
 
 self.addEventListener("install", (event) => {

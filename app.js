@@ -184,7 +184,7 @@ function buildPDFDoc(order) {
   font("times", "bold", 24); color(OLIVE);
   doc.text("Colline degli Ulivi", x0, 64);
   font("times", "italic", 10.5); color(GREY);
-  doc.text("Bio-Olivenöl · Balsamico · Feinkost", x0, 80);
+  doc.text("di Daniele De Simone · Bio-Olivenöl · Balsamico · Feinkost", x0, 80);
 
   font("helvetica", "bold", 17); color(TERRA);
   doc.text("LIEFERSCHEIN", R, 56, { align: "right" });
@@ -204,7 +204,7 @@ function buildPDFDoc(order) {
   if (c.name || c.number || c.address) {
     font("helvetica", "normal", 8.5); color(GREY);
     doc.text("KUNDE", M, y); y += 14;
-    if (c.name) { font("helvetica", "bold", 11.5); color(TEXT); doc.text(c.name, M, y); y += 15; }
+    if (c.name) { font("helvetica", "bold", 11.5); color(TEXT); doc.splitTextToSize(c.name, R - M).forEach(t => { doc.text(t, M, y); y += 15; }); }
     font("helvetica", "normal", 10); color(TEXT);
     if (c.address) { doc.splitTextToSize(c.address, 300).forEach(t => { doc.text(t, M, y); y += 13; }); }
     if (c.number) { doc.text(`Tel. ${c.number}`, M, y); y += 13; }
@@ -286,16 +286,17 @@ function buildPDFDoc(order) {
     if (diff !== 0) rows.push([diff < 0 ? "Nachlass (vereinbarter Preis)" : "Aufschlag (vereinbarter Preis)", (diff < 0 ? "- " : "+ ") + euro(Math.abs(diff))]);
   }
 
-  const needed = 20 + rows.length * 17 + 44 + (o.given ? 34 : 0) + (o.isOverridden ? 14 : 0);
+  font("helvetica", "normal", 10);
+  const rowLines = rows.map(([label]) => doc.splitTextToSize(label, 175));
+  const needed = 20 + rowLines.reduce((n, l) => n + 17 + (l.length - 1) * 12, 0) + 44 + (o.given ? 34 : 0) + (o.isOverridden ? 14 : 0);
   if (y + needed > H - footerSpace) { doc.addPage(); y = 56; }
   y += 22;
   const labelX = R - 250;
-  rows.forEach(([label, val]) => {
+  rows.forEach(([label, val], i) => {
     font("helvetica", "normal", 10); color(TEXT);
-    const lab = doc.splitTextToSize(label, 170)[0];
-    doc.text(lab, labelX, y);
     doc.text(val, colSum, y, { align: "right" });
-    y += 17;
+    rowLines[i].forEach((t, k) => { doc.text(t, labelX, y + k * 12); });
+    y += 17 + (rowLines[i].length - 1) * 12;
   });
 
   y += 2;
@@ -311,7 +312,7 @@ function buildPDFDoc(order) {
   if (o.given) {
     font("helvetica", "normal", 9.5); color(GREY);
     doc.text("Bar gegeben", labelX, y); doc.text(euro(o.given), colSum, y, { align: "right" }); y += 14;
-    doc.text("Rückgeld", labelX, y); doc.text(euro(o.change), colSum, y, { align: "right" }); y += 14;
+    doc.text(o.change < 0 ? "Noch offen" : "Rückgeld", labelX, y); doc.text(euro(Math.abs(o.change)), colSum, y, { align: "right" }); y += 14;
   }
 
   // ── Hinweis ──
@@ -387,7 +388,7 @@ function buildPrintSheet(o) {
   logo.alt = "";
   logo.className = "ps-logo";
   const bt = el("div");
-  bt.append(el("div", "ps-name", "Colline degli Ulivi"), el("div", "ps-tag", "Bio-Olivenöl · Balsamico · Feinkost"));
+  bt.append(el("div", "ps-name", "Colline degli Ulivi"), el("div", "ps-tag", "di Daniele De Simone · Bio-Olivenöl · Balsamico · Feinkost"));
   brand.append(logo, bt);
   const meta = el("div", "ps-meta");
   meta.append(el("div", "ps-title", "LIEFERSCHEIN"));
@@ -452,7 +453,7 @@ function buildPrintSheet(o) {
   row("Summe", euro(o.total), "ps-total");
   if (o.given) {
     row("Bar gegeben", euro(o.given), "ps-small");
-    row("Rückgeld", euro(o.change), "ps-small");
+    row(o.change < 0 ? "Noch offen" : "Rückgeld", euro(Math.abs(o.change)), "ps-small");
   }
   printSheet.append(sums);
 
@@ -598,6 +599,13 @@ function cleanOrder(o) {
   if (lines.includes(null) || dlines.includes(null)) return null;
   if (![o.subtotal, o.total].every(money) || !money(o.discountAmount ?? 0) || !money(o.given ?? 0)) return null;
   if (typeof o.no !== "string" && typeof o.no !== "number") return null;
+  if (o.ts > Date.now() + 86400000) return null;
+  const sub = lines.reduce((t, l) => t + round2(l.price * l.qty), 0);
+  if (Math.abs(sub - Number(o.subtotal)) > 0.011) return null;
+  if (Number(o.discountAmount || 0) > Number(o.subtotal) + 0.001) return null;
+  const calcTotal = round2(Number(o.subtotal) - Number(o.discountAmount || 0));
+  if (!o.isOverridden && Math.abs(calcTotal - Number(o.total)) > 0.011) return null;
+  if (o.change !== undefined && !(Number.isFinite(Number(o.change)) && Math.abs(Number(o.change)) < 1e7)) return null;
   const c = o.customer && typeof o.customer === "object" ? o.customer : {};
   return {
     key: o.key.slice(0, 100), no: String(o.no).slice(0, 20), ts: o.ts, day: dayKey(o.ts),
@@ -626,7 +634,16 @@ function restoreOrders(text) {
     toast("Alle Lieferscheine aus der Sicherung sind schon da");
     return;
   }
-  if (!confirm(`${add.length} Lieferscheine aus der Sicherung übernehmen?\n\nVorhandene Lieferscheine bleiben unverändert.`)) return;
+  // Nummern, die es hier schon gibt (z. B. zweites Gerät oder neu angefangen)
+  const clash = add.filter(o => orders.some(x => sameNo(x.no, o.no)));
+  let msg = `${add.length} Lieferscheine aus der Sicherung übernehmen?\n\nVorhandene Lieferscheine bleiben unverändert.`;
+  if (clash.length) {
+    const list = clash.slice(0, 8).map(o => `Nr. ${o.no} (${o.customer.name || "ohne Name"}, ${euro(o.total)})`).join("\n");
+    msg = `ACHTUNG: ${clash.length} davon haben eine Nummer, die es hier schon gibt:\n${list}${clash.length > 8 ? "\n…" : ""}\n\n` +
+          `OK = trotzdem alle übernehmen (diese Nummern gibt es dann doppelt)\n` +
+          `Abbrechen = nichts übernehmen`;
+  }
+  if (!confirm(msg)) return;
   if (!writeOrders(orders.concat(add))) {
     toast("Einlesen fehlgeschlagen – Speicher voll oder gesperrt", "error");
     return;
@@ -639,8 +656,11 @@ function restoreOrders(text) {
     Object.keys(data.closedDays).forEach(d => { if (/^\d{4}-\d\d-\d\d$/.test(d)) days[d] = days[d] || data.closedDays[d]; });
     storeSet(STORE.closedDays, JSON.stringify(days));
   }
+  // Ab jetzt nach der höchsten Nummer weiterzählen
+  const maxNo = readOrders().reduce((m, o) => Math.max(m, parseInt(o.no, 10) || 0), 0);
+  if (maxNo > (parseInt(storeGet(STORE.seq) || "0", 10) || 0) && maxNo < 1e12) storeSet(STORE.seq, String(maxNo));
   renderOrders();
-  toast(`${add.length} Lieferscheine eingelesen`);
+  toast(clash.length ? `${add.length} eingelesen – ${clash.length} Nummern doppelt` : `${add.length} Lieferscheine eingelesen`, clash.length ? "warn" : "ok");
 }
 
 const btnBackup = document.getElementById("btnBackup");
@@ -832,6 +852,11 @@ btnClearOverride.addEventListener('click', function () {
     saveSale();
 });
 
+recipt.addEventListener('input', () => {
+    const clean = recipt.value.replace(/\D/g, '').slice(0, 12);
+    if (clean !== recipt.value) recipt.value = clean;
+});
+
 givenInput.addEventListener('input', () => {
     if (givenInput.value.includes('-')) givenInput.value = givenInput.value.replace(/-/g, '');
     updateChange();
@@ -969,6 +994,18 @@ function restoreSale() {
 
 /* ── Lieferscheinnummer ── */
 /** Nächste freie Nummer: höher als die gemerkte UND höher als jede gespeicherte. */
+/** "5" und "00000005" sind dieselbe Nummer */
+function sameNo(a, b) {
+    const x = parseInt(a, 10), y = parseInt(b, 10);
+    return !isNaN(x) && !isNaN(y) ? x === y : String(a) === String(b);
+}
+
+/** Nummer einheitlich schreiben: nur Ziffern, mindestens 8 Stellen */
+function normalizeNo(v) {
+    const d = String(v || "").replace(/\D/g, "");
+    return d ? d.padStart(8, "0") : "";
+}
+
 function nextReceiptNumber() {
     let last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
     readOrders().forEach(o => {
@@ -1031,7 +1068,8 @@ function saveOrder(opts = {}) {
         return null;
     }
 
-    if (!recipt.value.trim()) ensureReceiptNumber();
+    recipt.value = normalizeNo(recipt.value);
+    if (!recipt.value) ensureReceiptNumber();
 
     // Bar gegeben kleiner als die Summe? Kurz nachfragen (Tippfehler abfangen)
     const givenNow = parseMoney(givenInput.value);
@@ -1045,7 +1083,7 @@ function saveOrder(opts = {}) {
     // Eine Nummer gehört immer nur zu EINEM Lieferschein (egal an welchem Tag):
     // ist sie schon vergeben, bekommt dieser automatisch die nächste freie.
     let idx = -1;
-    if (orders.some(o => String(o.no) === order.no)) {
+    if (orders.some(o => sameNo(o.no, order.no))) {
         const taken = order.no;
         recipt.value = nextReceiptNumber();
         order = snapshotOrder();
@@ -1244,8 +1282,8 @@ function renderOrderDetail(order) {
         row.appendChild(el("div", "detail-line-qty", `${isDiscount ? "−" : ""}${l.qty}×`));
 
         const name = el("div", "detail-line-name");
-        name.appendChild(document.createTextNode(l.name));
-        const sub = [l.variant, l.size].filter(Boolean).join(" · ");
+        name.appendChild(document.createTextNode(pdfProductTitle(l)));
+        const sub = prettySize(l.size);
         if (sub) name.appendChild(el("span", "detail-line-sub", `${sub} · à ${euro(l.price)}`));
         else name.appendChild(el("span", "detail-line-sub", `à ${euro(l.price)}`));
         row.appendChild(name);
@@ -1287,7 +1325,7 @@ function renderOrderDetail(order) {
     totals.appendChild(totalRow("Summe", euro(order.total), "detail-total-row--sum"));
     if (order.given) {
         totals.appendChild(totalRow("Bar gegeben", euro(order.given)));
-        totals.appendChild(totalRow("Rückgeld", euro(order.change)));
+        totals.appendChild(totalRow(order.change < 0 ? "Noch offen" : "Rückgeld", euro(Math.abs(order.change))));
     }
     orderDetail.appendChild(totals);
 
@@ -1404,11 +1442,12 @@ function chCartQty(productId, changeValue){
 function chDiscountQty(productId, changeValue){
     if (!discounts[productId]) return;
 
-    discounts[productId].qty += changeValue;
-    
-    if(cart[productId]){
-        if(cart[productId].qty < discounts[productId].qty) cart[productId].qty = discounts[productId].qty;
+    const inCart = cart[productId] ? cart[productId].qty : 0;
+    if (changeValue > 0 && discounts[productId].qty + changeValue > inCart) {
+        toast(`Schon alle ${inCart} Stück gratis`, "warn");
+        return;
     }
+    discounts[productId].qty += changeValue;
     
     if (discounts[productId].qty === 0) delete discounts[productId];
 
@@ -2148,6 +2187,8 @@ function buildDayReportDoc(day, orders) {
     row([["Produkte (Stück)", L], [sum("items"), R, "right"]]);
     row([["Zwischensumme", L], [euro(sum("subtotal")), R, "right"]]);
     row([["Abzüge / Gratis", L], ["- " + euro(sum("discountAmount")), R, "right"]]);
+    const adj = round2(sum("total") - (sum("subtotal") - sum("discountAmount")));
+    if (adj !== 0) row([[adj < 0 ? "Nachlass (vereinbarte Preise)" : "Aufschlag (vereinbarte Preise)", L], [(adj < 0 ? "- " : "+ ") + euro(Math.abs(adj)), R, "right"]]);
     rule();
     row([["Summe des Tages", L], [euro(sum("total")), R, "right"]], { bold: true, size: 12, gap: 28 });
 
