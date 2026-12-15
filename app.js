@@ -1134,7 +1134,8 @@ function restoreSale() {
         customernumber.value = c.number || "";
         customeraddress.value = c.address || "";
         // Alte, vorab vergebene Nummern (00000012) verwerfen – die neue kommt beim Speichern
-        recipt.value = /^0{2,}\d{1,6}$/.test(c.recipt || "") ? "" : (c.recipt || "");
+        // (beim Bearbeiten gehört die Nummer zum gespeicherten Lieferschein – behalten)
+        recipt.value = !data.editKey && /^0{2,}\d{1,6}$/.test(c.recipt || "") ? "" : (c.recipt || "");
         info.value = c.info || "";
 
         if (data.override !== null && data.override !== undefined) {
@@ -1314,7 +1315,7 @@ function saveOrder(opts = {}) {
         return null;
     }
 
-    if (!replaced) commitReceiptNumber(order.no, order.ts);
+    commitReceiptNumber(order.no, order.ts);
     savedKey = order.key;
     editKey = null;
     saveSale();
@@ -1328,6 +1329,7 @@ function deleteOrder(key) {
     const orders = readOrders().filter(o => o.key !== key);
     if (!writeOrders(orders)) { toast("Löschen hat nicht geklappt – Speicher voll?", "error"); return; }
     renderOrders();
+    renderEditBanner();
     showOrderList();
     toast("Beleg gelöscht", "warn");
 }
@@ -1597,7 +1599,8 @@ function loadOrderForEdit(order) {
         alert(`Dieser Lieferschein enthält Produkte, die es in der App nicht mehr gibt:\n\n${missing.map(l => "• " + pdfProductTitle(l)).join("\n")}\n\nBearbeiten ist darum nicht möglich (löschen und neu machen geht).`);
         return;
     }
-    const busy = Object.keys(cart).length > 0 || customername.value.trim();
+    const busy = Object.keys(cart).length > 0 ||
+        [customername, customernumber, customeraddress, info].some(f => f.value.trim());
     if (busy && !confirm("Im Lieferschein ist gerade etwas eingetippt. Verwerfen und den gespeicherten zum Bearbeiten laden?")) return;
 
     resetSale();
@@ -1796,10 +1799,12 @@ function addToDiscount(productId, qty = 1){
     }
 
     if (!discounts[productId]) {
+        // Preis wie im Warenkorb (beim Bearbeiten alter Lieferscheine: damaliger Preis)
+        const inCartProduct = cart[productId] ? cart[productId].product : product;
         discounts[productId] = {
-            product: product,
+            product: inCartProduct,
             qty: 0,
-            price: product.price
+            price: inCartProduct.price
         };
     }
     discounts[productId].qty += qty;
@@ -2430,7 +2435,9 @@ function readClosedDays() {
     gelöschter und ein neuer Beleg nicht als „unverändert“ durchgehen. */
 function daySignature(day) {
     const list = readOrders().filter(o => o.day === day)
-        .map(o => `${o.key}:${o.total}`).sort().join("|");
+        // (bearbeitete zusätzlich mit Bearbeitungszeit; unbearbeitete wie bisher,
+        //  damit schon abgeschlossene Tage abgeschlossen bleiben)
+        .map(o => `${o.key}:${o.total}` + (o.edited ? `:${o.edited}` : "")).sort().join("|");
     let h = 5381;
     for (let i = 0; i < list.length; i++) h = ((h * 33) ^ list.charCodeAt(i)) >>> 0;
     return "s" + h.toString(36);
@@ -2698,6 +2705,7 @@ updateTileCounts();
 const sheetQuery = window.matchMedia("(max-width: 899px), (max-height: 519px)");
 
 function openCart() {
+    renderEditBanner();
     if (!sheetQuery.matches) { cartPanel.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     document.body.classList.add("cart-open");
     cartPanel.setAttribute("aria-modal", "true");
