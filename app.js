@@ -2390,6 +2390,7 @@ sheetQuery.addEventListener("change", () => { if (!sheetQuery.matches) closeCart
 
 // ── Info-Fenster zu einem Produkt ──
 let infoModal = null;
+let infoReturnFocus = null;
 function openProductInfo(product, info) {
   if (!infoModal) {
     infoModal = document.createElement("div");
@@ -2398,7 +2399,11 @@ function openProductInfo(product, info) {
     infoModal.setAttribute("aria-modal", "true");
     infoModal.innerHTML = '<div class="info-card"><button type="button" class="info-close" aria-label="Schließen">×</button><div class="info-body"></div></div>';
     infoModal.addEventListener("click", (e) => { if (e.target === infoModal || e.target.closest(".info-close")) closeProductInfo(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeProductInfo(); });
+    document.addEventListener("keydown", (e) => {
+      if (!infoModal || infoModal.classList.contains("hidden")) return;
+      if (e.key === "Escape") closeProductInfo();
+      else if (e.key === "Tab") { e.preventDefault(); infoModal.querySelector(".info-close").focus(); }
+    });
     document.body.appendChild(infoModal);
   }
   const body = infoModal.querySelector(".info-body");
@@ -2433,10 +2438,14 @@ function openProductInfo(product, info) {
     sec.append(t, p);
     body.appendChild(sec);
   });
+  infoReturnFocus = document.activeElement;
   infoModal.classList.remove("hidden");
   body.scrollTop = 0;
   infoModal.querySelector(".info-close").focus();
 }
 function closeProductInfo() {
-  if (infoModal) infoModal.classList.add("hidden");
+  if (!infoModal || infoModal.classList.contains("hidden")) return;
+  infoModal.classList.add("hidden");
+  if (infoReturnFocus && document.contains(infoReturnFocus)) infoReturnFocus.focus({ preventScroll: true });
+  infoReturnFocus = null;
 }

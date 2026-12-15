@@ -5,8 +5,8 @@
 "use strict";
 
 const INFO_OEL_HERKUNFT =
-  "Bio, von Hand geerntet, innerhalb von 24 Stunden kalt gepresst (27–28 °C), rein mechanisch ohne chemische Zusätze. " +
-  "Sortenrein aus Dolce di Rossano und Carolea, Jahrgangsöl. Säure nur 0,1–0,3 % (EU-Grenze für „nativ extra“: 0,8 %). " +
+  "Bio, von Hand geerntet, innerhalb von 24 Stunden kalt gepresst (höchstens 27 °C), rein mechanisch ohne chemische Zusätze. " +
+  "Aus den Sorten Dolce di Rossano und Carolea, Jahrgangsöl. Säure nur 0,1–0,3 % (EU-Grenze für „nativ extra“: 0,8 %). " +
   "Für 1 Liter braucht man 10–12 kg Oliven.";
 
 const INFO_OEL_ERHITZEN =
@@ -14,7 +14,7 @@ const INFO_OEL_ERHITZEN =
   "Das Öl soll nicht rauchen; Rauch heißt: zu heiß.";
 
 const INFO_OEL_GESUND =
-  "Ist warm machen gesund? Natives Olivenöl extra besteht großteils aus einfach ungesättigten Fettsäuren und enthält natürliche " +
+  "Natives Olivenöl extra besteht großteils aus einfach ungesättigten Fettsäuren und enthält natürliche " +
   "Antioxidantien (Polyphenole, Vitamin E). Dadurch ist es beim Erhitzen vergleichsweise stabil und gut zum Kochen geeignet. " +
   "Beim starken Erhitzen gehen Aroma und ein Teil der Polyphenole verloren – darum zusätzlich auch roh genießen (allgemein).";
 
@@ -31,14 +31,14 @@ const INFO_AROMA_HERSTELLUNG_ZITRUS =
   "so verbindet sich das Aroma frisch und duftend mit dem Öl. Wenige Tropfen reichen.";
 
 const INFO_AROMA_HERSTELLUNG_KRAUT =
-  "Die Bio-Kräuter bzw. Gewürze werden in unser Bio-Olivenöl extra vergine eingelegt. Wenige Tropfen reichen.";
+  "Die Bio-Kräuter bzw. Gewürze kommen in unser Bio-Olivenöl extra vergine (genaue Herstellung bitte bestätigen). Wenige Tropfen reichen.";
 
 const INFO_AROMA_ERHITZEN =
   "Kann erhitzt werden wie normales Olivenöl. Das Aroma ist aber hitzeempfindlich – am besten zum Schluss " +
   "über das fertige Gericht geben („final touch“) oder nur sanft erwärmen.";
 
 const INFO_BALS_LAGER =
-  "Verschlossen, kühl und dunkel lagern – nicht in den Kühlschrank nötig. Essig ist sehr lange haltbar; Datum am Etikett.";
+  "Verschlossen, kühl und dunkel lagern – muss nicht in den Kühlschrank. Essig ist sehr lange haltbar; Datum am Etikett.";
 
 const INFO_BALS_ALLERGENE =
   "Balsamico kann Sulfite enthalten (entstehen bei der Gärung natürlich) – bitte am Etikett prüfen (unsicher).";
@@ -52,17 +52,17 @@ const INFO_FRUCHT_LAGER =
   "Früchte mit weichen oder schimmeligen Stellen sofort aussortieren – Schimmel springt über.";
 
 const INFO_GESCHENK_BASIS =
-  "Geschenk- und Probierkarton mit kleinen 100-ml-Fläschchen unserer Bio-Öle (laut Prospekt: 5er-, 3er- und 2er-Karton). " +
+  "Geschenk- und Probierkarton mit kleinen Fläschchen unserer Bio-Öle (laut Prospekt: 5er-, 3er- und 2er-Karton; Flaschengröße je nach Packung bitte prüfen). " +
   "Meistens ist ein normales Bio-Olivenöl extra vergine dabei.";
 
 /* Infos je Produktgruppe. Jede Gruppe: kurz + Abschnitte [Überschrift, Text]. */
 const PRODUCT_INFO_GROUPS = {
   "OEL-NATUR": {
-    kurz: "Unser Bio-Olivenöl extra vergine – fruchtig-mild, äußerst intensiv mit frischer, fruchtiger Note.",
+    kurz: "Unser Bio-Olivenöl extra vergine – fruchtig-mild, mit frischer, fruchtiger Note.",
     abschnitte: [
       ["Wofür", "Für alles: Salat, Gemüse, Brot, Pasta, Fisch, Fleisch, zum Braten, Backen und Marinieren. Wenige Tropfen verfeinern jedes Gericht."],
       ["Erhitzen", INFO_OEL_ERHITZEN],
-      ["Gesund?", INFO_OEL_GESUND],
+      ["Ist Erhitzen in Ordnung?", INFO_OEL_GESUND],
       ["Herkunft & Qualität", INFO_OEL_HERKUNFT],
       ["Allergene", INFO_OEL_ALLERGENE],
       ["Lagerung", INFO_OEL_LAGER],
@@ -210,7 +210,7 @@ const PRODUCT_INFO_GROUPS = {
     ]
   },
   "BALS-WEISS": {
-    kurz: "Bio Aceto Balsamico di Modena, weiß – hell, mild und fruchtig.",
+    kurz: "Weißer Bio-Balsamico – hell, mild und fruchtig (genaue Bezeichnung siehe Etikett).",
     abschnitte: [
       ["Wofür", "Passt ausgezeichnet zu rohem Gemüse, Fisch und Meeresfrüchten, ein angenehmes Würzmittel zu allen Sommergerichten. Eine besondere Zutat beim Kochen oder roh als Dressing. Statt Weinessig verwenden."],
       ["Erhitzen", "Ja, man kann damit kochen (z. B. zum Ablöschen). Für das frische Aroma lieber roh oder zum Schluss."],
@@ -254,7 +254,7 @@ const PRODUCT_INFO_GROUPS = {
     abschnitte: [
       ["Wofür", "Perfekt zum Dekorieren. Hebt den Geschmack von Fisch und Meeresfrüchten, Fleisch, Käse, Speiseeis, Obst und saisonalem Gemüse hervor."],
       ["Erhitzen", "Nicht nötig – kalt verwenden, direkt aus der Flasche."],
-      ["Gut zu wissen", "Ohne Konservierungsstoffe und Lebensmittel-Farbstoffe. Pflanzliche Stärke macht sie cremig. Laut Prospekt auch für Allergiker geeignet."],
+      ["Gut zu wissen", "Ohne Konservierungsstoffe und Lebensmittel-Farbstoffe. Pflanzliche Stärke macht sie cremig. Woraus die Stärke ist, bitte am Etikett prüfen (unsicher)."],
       ["Allergene", INFO_BALS_ALLERGENE],
       ["Lagerung", "Verschlossen, kühl und dunkel. Nach dem Öffnen kann sie im Kühlschrank etwas dicker werden (allgemein)."]
     ]
@@ -288,10 +288,10 @@ const PRODUCT_INFO_GROUPS = {
     ]
   },
   "GIFT-GROSS": {
-    kurz: "Große Geschenkspackung im Holzregal – 5 Flaschen.",
+    kurz: "Große Geschenkspackung – 5 Flaschen.",
     abschnitte: [
       ["Inhalt", "Rosmarin, Basilikum, Balsamico weiß, Mandarine, Olivenöl (normal, ¼ Liter)."],
-      ["Gut zu wissen", "Schönes Geschenk mit Regal zum Aufstellen in der Küche. Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
+      ["Gut zu wissen", "Schönes Geschenk zum Aufstellen in der Küche. Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
       ["Allergene", "Öle: keine Hauptallergene. Balsamico kann Sulfite enthalten – bitte am Etikett prüfen (unsicher)."]
     ]
   },
@@ -318,7 +318,7 @@ const PRODUCT_INFO_GROUPS = {
     abschnitte: [
       ["Zutaten (Etikett)", "Bergamottesaft, Wasser (50 %), Zucker (7,2 %)."],
       ["Wofür", "Pur oder mit Wasser bzw. Mineralwasser verdünnt, in Tee, für Cocktails und Spritz, in Dressings oder Desserts."],
-      ["Nährwert (Etikett)", "Pro 100 ml: Kohlenhydrate 16,51 g, davon Zucker 4,80 g, Fett 0,25 g, Salz 0,002 g."],
+      ["Nährwert (Etikett)", "Pro 100 ml: Kohlenhydrate 16,51 g, davon Zucker 4,80 g, Fett 0,25 g, Salz 0,002 g. Achtung: Zucker-Wert passt nicht zur Zutatenliste (7,2 % Zucker) – bitte am Etikett prüfen."],
       ["Allergene", "Keine Hauptallergene laut Zutatenliste."],
       ["Lagerung", "Vor Gebrauch gut schütteln. Kühl und trocken lagern. Nach dem Öffnen in den Kühlschrank und zügig verbrauchen (Richtwert)."]
     ]
@@ -326,7 +326,7 @@ const PRODUCT_INFO_GROUPS = {
   "NEKTAR-BERGA100": {
     kurz: "Bergamotte-Nektar 100 % – reiner Bergamottesaft mit Fruchtfleisch.",
     abschnitte: [
-      ["Zutaten (Etikett)", "Bergamottosaft mit Fruchtfleisch – ohne Wasser und ohne Zucker."],
+      ["Zutaten (Etikett)", "Bergamottesaft mit Fruchtfleisch – ohne Wasser und ohne Zucker."],
       ["Wofür", "Sehr herb-sauer: mit Wasser verdünnen, in Tee, Cocktails, Dressings, zum Kochen statt Zitronensaft."],
       ["Nährwert (Etikett)", "Pro 100 ml: 41 kcal, Kohlenhydrate 10,77 g, davon Zucker 2,50 g, Ballaststoffe 0,98 g, Fett 0,09 g."],
       ["Allergene", "Keine Hauptallergene laut Zutatenliste."],
@@ -344,7 +344,7 @@ const PRODUCT_INFO_GROUPS = {
     ]
   },
   "ORANGENMARMELADE": {
-    kurz: "Bio-Orangen-Marmelade.",
+    kurz: "Orangen-Marmelade aus Kalabrien (ob Bio: bitte am Etikett prüfen).",
     abschnitte: [
       ["Wofür", "Zum Frühstück, zu Käse (z. B. Pecorino), als Kuchenfüllung, für Glasuren zu Ente oder Schwein (allgemein)."],
       ["Zutaten", "Auf dem Etikett-Foto nicht zu sehen – bitte ergänzen."],
@@ -357,7 +357,7 @@ const PRODUCT_INFO_GROUPS = {
       ["Zutaten (Etikett, lesbarer Teil)", "Thymian, Lavendel, Basilikum, Rosmarin, Majoran, Lauch, Kümmel, Pfeffer, Estragon, Karotte, Schnittlauch, Knoblauch – und weitere (Etikett nicht ganz lesbar)."],
       ["Wofür", "Salate, Gemüse, Kartoffeln, Eier, Fleisch, Fisch, Kräuterbutter, Dips, Brot mit Olivenöl."],
       ["Allergene", "Sellerie (ein Hauptallergen) ist im lesbaren Teil nicht dabei – bitte das ganze Etikett prüfen (unsicher)."],
-      ["Lagerung", "Trocken und gut verschlossen. Haltbar bis 12/2032 (laut Etikett)."]
+      ["Lagerung", "Trocken und gut verschlossen. Mindesthaltbarkeit siehe Etikett."]
     ]
   },
   "KISTE-OEL-1L-12": {
@@ -399,7 +399,7 @@ const PRODUCT_INFO_GROUPS = {
       ["Gut zu wissen", INFO_FRUCHT_BIO + " Leicht zu schälen."],
       ["Wofür", "Frisch essen, für Kinder, Obstsalat, Saft."],
       ["Lagerung", INFO_FRUCHT_LAGER],
-      ["Wie lange halten sie?", "Kürzer als Orangen: bei Zimmertemperatur etwa 1 Woche, kühl gelagert etwa 2 Wochen (Richtwert). Die Blätter welken zuerst – das ist normal."]
+      ["Wie lange halten sie?", "Kürzer als Orangen: bei Zimmertemperatur etwa 1 Woche, kühl gelagert etwa 2 Wochen (Richtwert). Welke Blätter sind normal und sagen nichts über die Frucht aus (allgemein)."]
     ]
   },
   "FRUIT-BIO-ZITRONEN": {
