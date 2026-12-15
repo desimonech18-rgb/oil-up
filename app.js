@@ -1919,36 +1919,28 @@ function listProductsByCategory(product) {
   btn.appendChild(text);
   btn.appendChild(side);
 
-  // Geschenkspackungen: Inhalt zeigen (PC: Maus drüber, Handy/Tablet: "i" antippen)
+  // Geschenkspackungen: Inhalt beim Drüberfahren mit der Maus
   if (Array.isArray(product.contents) && product.contents.length) {
-    btn.classList.add("has-info");
     btn.title = "Inhalt: " + product.contents.join(", ");
+  }
+  // „i“: Infos zum Produkt (Verwendung, Erhitzen, Allergene, Lagerung …)
+  const info = typeof productInfoFor === "function" ? productInfoFor(product.id) : null;
+  if (info) {
+    btn.classList.add("has-info");
     const infoBtn = document.createElement("span");
     infoBtn.className = "product-info-btn";
     infoBtn.setAttribute("role", "button");
-    infoBtn.setAttribute("aria-label", "Inhalt anzeigen");
+    infoBtn.setAttribute("tabindex", "0");
+    infoBtn.setAttribute("aria-label", "Infos zum Produkt anzeigen");
     infoBtn.textContent = "i";
-    const pop = document.createElement("span");
-    pop.className = "product-info-pop";
-    const head = document.createElement("span");
-    head.className = "product-info-head";
-    head.textContent = "Inhalt";
-    pop.appendChild(head);
-    product.contents.forEach(c => {
-      const li = document.createElement("span");
-      li.className = "product-info-item";
-      li.textContent = c;
-      pop.appendChild(li);
-    });
-    infoBtn.onclick = (e) => {
+    const openInfo = (e) => {
       e.stopPropagation();
       e.preventDefault();
-      const open = !btn.classList.contains("show-info");
-      document.querySelectorAll(".product-btn.show-info").forEach(b => b.classList.remove("show-info"));
-      if (open) btn.classList.add("show-info");
+      openProductInfo(product, info);
     };
+    infoBtn.onclick = openInfo;
+    infoBtn.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openInfo(e); };
     btn.appendChild(infoBtn);
-    btn.appendChild(pop);
   }
   btn.appendChild(badge);
 
@@ -2396,8 +2388,64 @@ document.getElementById("btnCloseCart").onclick = () => closeCart();
 window.addEventListener("popstate", () => closeCart(true));
 sheetQuery.addEventListener("change", () => { if (!sheetQuery.matches) closeCart(); });
 
-// Inhalts-Info einer Geschenkspackung schließen, wenn woanders hingetippt wird
-document.addEventListener("click", (e) => {
-  if (e.target.closest && e.target.closest(".product-info-btn")) return;
-  document.querySelectorAll(".product-btn.show-info").forEach(b => b.classList.remove("show-info"));
-});
+// ── Info-Fenster zu einem Produkt ──
+let infoModal = null;
+let infoReturnFocus = null;
+function openProductInfo(product, info) {
+  if (!infoModal) {
+    infoModal = document.createElement("div");
+    infoModal.className = "info-modal hidden";
+    infoModal.setAttribute("role", "dialog");
+    infoModal.setAttribute("aria-modal", "true");
+    infoModal.innerHTML = '<div class="info-card"><button type="button" class="info-close" aria-label="Schließen">×</button><div class="info-body"></div></div>';
+    infoModal.addEventListener("click", (e) => { if (e.target === infoModal || e.target.closest(".info-close")) closeProductInfo(); });
+    document.addEventListener("keydown", (e) => {
+      if (!infoModal || infoModal.classList.contains("hidden")) return;
+      if (e.key === "Escape") closeProductInfo();
+      else if (e.key === "Tab") { e.preventDefault(); infoModal.querySelector(".info-close").focus(); }
+    });
+    document.body.appendChild(infoModal);
+  }
+  const body = infoModal.querySelector(".info-body");
+  body.textContent = "";
+  const head = document.createElement("div");
+  head.className = "info-head";
+  if (product.image) {
+    const img = document.createElement("img");
+    img.src = product.image; img.alt = ""; img.className = "info-img";
+    head.appendChild(img);
+  }
+  const ht = document.createElement("div");
+  const h = document.createElement("h2");
+  h.className = "info-title";
+  h.textContent = pdfProductTitle({ name: product.name, variant: product.category === "gift" ? null : product.variant, gift: product.gift });
+  const sub = document.createElement("div");
+  sub.className = "info-sub";
+  sub.textContent = [prettySize(product.size), product.gift ? "Geschenk" : euro(product.price)].filter(Boolean).join(" · ");
+  const kurz = document.createElement("p");
+  kurz.className = "info-kurz";
+  kurz.textContent = info.kurz;
+  ht.append(h, sub, kurz);
+  head.appendChild(ht);
+  body.appendChild(head);
+  info.abschnitte.forEach(([titel, text]) => {
+    const sec = document.createElement("section");
+    sec.className = "info-sec";
+    const t = document.createElement("h3");
+    t.textContent = titel;
+    const p = document.createElement("p");
+    p.textContent = text;
+    sec.append(t, p);
+    body.appendChild(sec);
+  });
+  infoReturnFocus = document.activeElement;
+  infoModal.classList.remove("hidden");
+  body.scrollTop = 0;
+  infoModal.querySelector(".info-close").focus();
+}
+function closeProductInfo() {
+  if (!infoModal || infoModal.classList.contains("hidden")) return;
+  infoModal.classList.add("hidden");
+  if (infoReturnFocus && document.contains(infoReturnFocus)) infoReturnFocus.focus({ preventScroll: true });
+  infoReturnFocus = null;
+}
