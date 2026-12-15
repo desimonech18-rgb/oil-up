@@ -1261,6 +1261,7 @@ body.cart-is-empty .cart-empty { display: block; }
 .detail-head { margin-bottom: 0.75rem; }
 .detail-no { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; }
 .detail-when, .detail-customer { color: var(--text-2); font-size: 0.9rem; }
+.detail-customer { white-space: pre-line; }
 .detail-section-title { margin: 0.9rem 0 0.3rem; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
 .detail-line { display: grid; grid-template-columns: 38px 1fr auto; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px dashed var(--line); }
 .detail-line-qty { font-weight: 700; color: var(--olive-strong); }
@@ -1662,7 +1663,7 @@ body.cart-is-empty .cart-empty { display: block; }
   .ps-total span:first-child { font-family: "Times New Roman", Times, serif; color: #3a4820; }
   .ps-small { font-size: 9pt; color: #767266; }
   .ps-note { text-align: right; font-size: 8.5pt; font-style: italic; color: #767266; padding: 2pt 6pt; }
-  .ps-info { margin-top: 18pt; break-inside: avoid; }
+  .ps-info { margin-top: 18pt; break-inside: avoid; white-space: pre-line; }
   .ps-foot { margin: 36pt auto 0; width: 60%; text-align: center; font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 12pt; color: #3a4820; border-top: 0.6pt solid #c4a05c; padding-top: 8pt; }
 }
 
