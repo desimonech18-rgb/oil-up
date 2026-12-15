@@ -122,9 +122,11 @@ body::after {
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid rgba(214, 177, 106, 0.3);
+  /* Land links frei sichtbar, Logo und Schrift rechts auf dem Meer */
+  justify-content: flex-end;
   background:
-    linear-gradient(90deg, rgba(20, 26, 16, 0.9) 0%, rgba(20, 26, 16, 0.62) 42%, rgba(20, 26, 16, 0.12) 75%, rgba(20, 26, 16, 0.35) 100%),
-    url("img/kueste-warm.jpg") 30% 55% / cover no-repeat,
+    linear-gradient(270deg, rgba(14, 24, 28, 0.82) 0%, rgba(14, 24, 28, 0.55) 38%, rgba(14, 24, 28, 0.08) 68%, rgba(14, 24, 28, 0) 100%),
+    url("img/kueste-warm.jpg") 0% 62% / cover no-repeat,
     #2a2f22;
   box-shadow: var(--shadow);
 }
@@ -161,7 +163,7 @@ body::after {
 }
 
 .hero-map {
-  margin-left: auto;
+  margin-left: 0.2rem;
   height: 100%;
   width: auto;
   flex-shrink: 0;
@@ -1376,6 +1378,8 @@ body.cart-is-empty .cart-empty { display: block; }
   .cat-tile-img { height: 38px; border-radius: 8px; }
 
   .hero { height: 112px; gap: 0.7rem; padding: 0.6rem 0.8rem; margin-bottom: 0.7rem; }
+  .hero-logo { display: none; }   /* Logo steht oben in der Kopfleiste – so bleibt links das Land frei */
+  .hero-text { align-items: flex-end; text-align: right; max-width: 46%; }
   .hero-kicker { font-size: 0.66rem; letter-spacing: 1px; }
   .hero-place { font-size: 1.05rem; }
   .hero-map { height: 100%; }
@@ -1806,4 +1810,10 @@ body.cart-is-empty .cart-empty { display: block; }
   color: var(--text);
   font-weight: 700;
   cursor: pointer;
+}
+
+/* Tablet hochkant: genug Platz – Logo im Kopfbild wieder zeigen (rechts auf dem Meer) */
+@media (min-width: 600px) and (max-width: 899px) {
+  .hero-logo { display: block; }
+  .hero-text { max-width: none; }
 }

@@ -48,8 +48,14 @@ const INFO_FRUCHT_BIO =
   "die Schale kann man daher reiben oder mitverwenden (vorher heiß waschen).";
 
 const INFO_FRUCHT_LAGER =
-  "Kühl und luftig lagern (Keller, Speis oder Gemüsefach), nicht in Plastik einschließen, " +
-  "Früchte mit weichen oder schimmeligen Stellen sofort aussortieren – Schimmel springt über.";
+  "Nicht bei Zimmertemperatur lagern – kühl und luftig, am besten im Keller. " +
+  "Ideal: auf einem Karton auflegen, sodass sich die Früchte nicht berühren. " +
+  "Bleiben sie in der Kiste: jeden Tag einmal durchschauen und eine faule Frucht sofort herausnehmen – sonst steckt sie die anderen an. " +
+  "Nicht in Plastik einschließen.";
+
+const INFO_FRUCHT_KAELTE =
+  "Draußen lagern geht bis etwa −2 °C, wenn die Früchte zugedeckt sind und kein direkter Frost hinkommt – " +
+  "unsere Bio-Früchte haben eine gewisse Eigenwärme (Erfahrung aus unserem Betrieb).";
 
 const INFO_GESCHENK_BASIS =
   "Geschenk- und Probierkarton mit kleinen Fläschchen unserer Bio-Öle (laut Prospekt: 5er-, 3er- und 2er-Karton; Flaschengröße je nach Packung bitte prüfen). " +
@@ -390,7 +396,8 @@ const PRODUCT_INFO_GROUPS = {
       ["Gut zu wissen", INFO_FRUCHT_BIO],
       ["Wofür", "Frisch essen, frisch gepresster Saft, Salat (Orange mit Fenchel und Olivenöl), Marmelade, Kuchen, Schale gerieben."],
       ["Lagerung", INFO_FRUCHT_LAGER],
-      ["Wie lange halten sie?", "Bei Zimmertemperatur etwa 1–2 Wochen, kühl gelagert (ca. 5–10 °C) etwa 3–4 Wochen (Richtwert, je nach Frische)."]
+      ["Kälte / draußen", INFO_FRUCHT_KAELTE],
+      ["Wie lange halten sie?", "Kühl gelagert und täglich durchgeschaut mehrere Wochen (Richtwert, je nach Frische)."]
     ]
   },
   "FRUIT-BIO-CLEMENTINEN": {
@@ -399,7 +406,8 @@ const PRODUCT_INFO_GROUPS = {
       ["Gut zu wissen", INFO_FRUCHT_BIO + " Leicht zu schälen."],
       ["Wofür", "Frisch essen, für Kinder, Obstsalat, Saft."],
       ["Lagerung", INFO_FRUCHT_LAGER],
-      ["Wie lange halten sie?", "Kürzer als Orangen: bei Zimmertemperatur etwa 1 Woche, kühl gelagert etwa 2 Wochen (Richtwert). Welke Blätter sind normal und sagen nichts über die Frucht aus (allgemein)."]
+      ["Kälte / draußen", INFO_FRUCHT_KAELTE],
+      ["Wie lange halten sie?", "Etwas kürzer als Orangen – kühl gelagert und täglich durchgeschaut etwa 2 Wochen (Richtwert). Welke Blätter sind normal und sagen nichts über die Frucht aus."]
     ]
   },
   "FRUIT-BIO-ZITRONEN": {
@@ -408,7 +416,8 @@ const PRODUCT_INFO_GROUPS = {
       ["Gut zu wissen", INFO_FRUCHT_BIO],
       ["Wofür", "Saft, Schale für Kuchen und Risotto, Limoncello, Fisch, Tee, Dressing mit Olivenöl."],
       ["Lagerung", INFO_FRUCHT_LAGER],
-      ["Wie lange halten sie?", "Bei Zimmertemperatur etwa 1–2 Wochen, kühl gelagert 3–4 Wochen und länger (Richtwert)."]
+      ["Kälte / draußen", INFO_FRUCHT_KAELTE],
+      ["Wie lange halten sie?", "Kühl gelagert und täglich durchgeschaut mehrere Wochen (Richtwert)."]
     ]
   },
   "FRUIT-BIO-BERGAMOTTE": {
@@ -417,7 +426,8 @@ const PRODUCT_INFO_GROUPS = {
       ["Gut zu wissen", INFO_FRUCHT_BIO + " Der Großteil der Bergamotten weltweit kommt aus Kalabrien; ihr Öl gibt dem Earl-Grey-Tee sein Aroma (allgemein)."],
       ["Wofür", "Roh eher zu herb-sauer zum Essen. Ideal für Saft (verdünnt), geriebene Schale in Kuchen und Desserts, Marmelade, Likör, Tee, Fisch und Salat-Dressing."],
       ["Lagerung", INFO_FRUCHT_LAGER],
-      ["Wie lange halten sie?", "Kühl gelagert etwa 2–3 Wochen (Richtwert)."]
+      ["Kälte / draußen", INFO_FRUCHT_KAELTE],
+      ["Wie lange halten sie?", "Kühl gelagert und täglich durchgeschaut etwa 2–3 Wochen (Richtwert)."]
     ]
   }
 };
