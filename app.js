@@ -8,14 +8,14 @@
 const lblTotal = document.getElementById("lblTotal");
 const lblSubTotal = document.getElementById("lblSubTotal");
 const lblDiscount = document.getElementById("lblDiscount");
-const lblReciptText = document.getElementById("lblReciptText")
+const rowAbzug = document.getElementById("rowAbzug");
+const lblAbzug = document.getElementById("lblAbzug");
+const lblAbzugLabel = document.getElementById("lblAbzugLabel");
 const btnClearCart = document.getElementById("btnClearCart");
 const btnClearOverride = document.getElementById('btnClearOverride');
 const btnDiscountZ = document.getElementById("btnDiscountZ");
 const btnDiscountF = document.getElementById("btnDiscountF");
-const btnSavePDF = document.getElementById("btnSavePDF");
 const btnPrintPDF = document.getElementById("btnPrintPDF");
-const btnWhatsapp = document.getElementById("btnWhatsapp");
 const btnFreeItem = document.getElementById("btnFreeItem");
 const divCart = document.getElementById("divCart");
 const divDiscounts = document.getElementById("divDiscounts");
@@ -58,11 +58,11 @@ const customeraddress = document.getElementById("customeraddress");
 const recipt = document.getElementById("reciptid");
 const info = document.getElementById("info");
 
-btnClearCart.onclick = () =>{
+/** Neuer, leerer Lieferschein (gespeicherte Lieferscheine bleiben im Archiv) */
+function resetSale() {
     cart = {};
     discounts = {};
     global_discount = 0;
-    lblReciptText.classList.add("hidden");
     btnClearOverride.classList.add("hidden");
     customername.value = "";
     customernumber.value = "";
@@ -80,6 +80,8 @@ btnClearCart.onclick = () =>{
     renderCart();
 }
 
+btnClearCart.onclick = resetSale;
+
 btnDiscountZ.onclick = () => {
   global_discount = global_discount === 0.1 ? 0 : 0.1;
   renderCart();
@@ -90,19 +92,6 @@ btnDiscountF.onclick = () => {
   renderCart();
 };
 
-btnWhatsapp.onclick = async () => {
-  const text = buildReceiptText();
-  lblReciptText.classList.remove("hidden");
-  lblReciptText.value = text;
-  lblReciptText.select();
-  try {
-    await navigator.clipboard.writeText(text);
-    toast("Text in die Zwischenablage kopiert");
-  } catch {
-    toast("Kopieren fehlgeschlagen – Text unten markiert", "warn");
-  }
-  commitReceiptNumber();
-};
 
 // Dunkles Baum-Logo für den Ausdruck vorab laden (das weiße wäre auf Papier unsichtbar)
 let pdfLogo = null;
@@ -343,42 +332,128 @@ function downloadPDF(doc, fileName) {
   }, 500);
 }
 
-/** Druckdialog über ein verstecktes Iframe. */
-function printPDF(doc) {
-  const url = URL.createObjectURL(doc.output("blob"));
-  const iframe = document.createElement("iframe");
-  iframe.style.display = "none";
-  iframe.src = url;
-  document.body.appendChild(iframe);
+/* ── Drucken: Lieferschein als Druckblatt (wie das PDF) über das Druckfenster
+   des Systems. Funktioniert am PC, am iPhone/iPad (AirPrint) und unter Android. ── */
+const printSheet = document.getElementById("printSheet");
+const printLogo = new Image();
+printLogo.src = "img/logo-baum-dunkel.png";
 
-  iframe.onload = function () {
-    iframe.contentWindow.focus();
-    iframe.contentWindow.print();
-    // Iframe und Blob wieder freigeben, sonst sammeln sie sich über den Tag an
-    setTimeout(() => {
-      if (iframe.parentNode) document.body.removeChild(iframe);
-      URL.revokeObjectURL(url);
-    }, 60000);
+function buildPrintSheet(o) {
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
   };
+  const d = new Date(o.ts);
+  const pad = x => String(x).padStart(2, "0");
+  printSheet.innerHTML = "";
+
+  const head = el("div", "ps-head");
+  const brand = el("div", "ps-brand");
+  const logo = printLogo.cloneNode();
+  logo.alt = "";
+  logo.className = "ps-logo";
+  const bt = el("div");
+  bt.append(el("div", "ps-name", "Colline degli Ulivi"), el("div", "ps-tag", "Bio-Olivenöl · Balsamico · Feinkost"));
+  brand.append(logo, bt);
+  const meta = el("div", "ps-meta");
+  meta.append(el("div", "ps-title", "LIEFERSCHEIN"));
+  if (o.no && o.no !== "—") meta.append(el("div", null, `Nr. ${o.no}`));
+  meta.append(el("div", null, `Datum: ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`));
+  meta.append(el("div", null, `Uhrzeit: ${pad(d.getHours())}:${pad(d.getMinutes())} Uhr`));
+  head.append(brand, meta);
+  printSheet.append(head);
+
+  const c = o.customer || {};
+  if (c.name || c.number || c.address) {
+    const cu = el("div", "ps-customer");
+    cu.append(el("div", "ps-label", "KUNDE"));
+    if (c.name) cu.append(el("div", "ps-cname", c.name));
+    if (c.address) cu.append(el("div", null, c.address));
+    if (c.number) cu.append(el("div", null, `Tel. ${c.number}`));
+    printSheet.append(cu);
+  }
+
+  const table = el("table", "ps-table");
+  const thead = el("thead");
+  const hr = el("tr");
+  [["Menge", "ps-qty"], ["Produkt", ""], ["Einzelpreis", "ps-num"], ["Betrag", "ps-num"]].forEach(([t, cls]) => hr.append(el("th", cls, t)));
+  thead.append(hr);
+  const tbody = el("tbody");
+  o.lines.forEach(l => {
+    const tr = el("tr");
+    tr.append(el("td", "ps-qty", `${l.qty} ×`));
+    const td = el("td");
+    td.append(el("div", "ps-pname", pdfProductTitle(l)));
+    const sub = l.gift ? "Als kleines Dankeschön – Geschenk"
+      : (l.contents && l.contents.length ? "Inhalt: " + l.contents.map(x => x.replace(/^Olivenöl mit /, "")).join(", ") : prettySize(l.size));
+    if (sub) td.append(el("div", "ps-sub", sub));
+    tr.append(td);
+    tr.append(el("td", "ps-num", l.gift ? "–" : euro(l.price)));
+    tr.append(el("td", "ps-num ps-strong" + (l.gift ? " ps-gift" : ""), l.gift ? "Geschenk" : euro(l.price * l.qty)));
+    tbody.append(tr);
+  });
+  table.append(thead, tbody);
+  printSheet.append(table);
+
+  const sums = el("div", "ps-sums");
+  const row = (label, val, cls) => {
+    const r = el("div", "ps-row" + (cls ? " " + cls : ""));
+    r.append(el("span", null, label), el("span", null, val));
+    sums.append(r);
+  };
+  row(`Zwischensumme (${o.items} ${o.items === 1 ? "Produkt" : "Produkte"})`, euro(o.subtotal));
+  let free = 0;
+  (o.discountLines || []).forEach(l => {
+    const v = round2(l.price * l.qty);
+    free += v;
+    row(`Gratis: ${l.qty} × ${pdfProductTitle(l)}${l.size ? " " + prettySize(l.size) : ""}`, "- " + euro(v));
+  });
+  if (o.globalDiscount > 0) {
+    row(`Rabatt ${Math.round(o.globalDiscount * 100)} %`, "- " + euro(round2((Number(o.discountAmount) || 0) - free)));
+  }
+  row("Summe", euro(o.total), "ps-total");
+  if (o.isOverridden) sums.append(el("div", "ps-note", "Summe vereinbart"));
+  if (o.given) {
+    row("Bar gegeben", euro(o.given), "ps-small");
+    row("Rückgeld", euro(o.change), "ps-small");
+  }
+  printSheet.append(sums);
+
+  if (c.info) {
+    const n = el("div", "ps-info");
+    n.append(el("div", "ps-label", "HINWEIS"), el("div", null, c.info));
+    printSheet.append(n);
+  }
+  printSheet.append(el("div", "ps-foot", "Grazie mille – vielen Dank für Ihren Einkauf!"));
 }
 
-// Drucken und PDF speichern den Lieferschein automatisch mit,
-// damit er in der Liste und im Tagesabschluss auftaucht.
-btnSavePDF.onclick = () => {
-  const order = saveOrder({ quiet: true });
-  if (!order) return;
-  downloadPDF(buildPDFDoc(order), pdfFileName(order));
-  toast(`Lieferschein ${order.no} gespeichert – PDF wird geladen`);
-};
+function printOrder(order) {
+  buildPrintSheet(order);
+  try { window.print(); } catch { toast("Drucken nicht möglich – im Archiv als PDF speichern", "error"); }
+}
+
+/** Nach dem Speichern: Blatt zu, leerer Lieferschein für den nächsten Kunden */
+function finishSale(order, text) {
+  resetSale();
+  closeCart();
+  window.scrollTo({ top: 0 });
+  toast(`Lieferschein ${order.no} ${text} – bereit für den nächsten Kunden`);
+}
 
 btnPrintPDF.onclick = () => {
   const order = saveOrder({ quiet: true });
   if (!order) return;
-  printPDF(buildPDFDoc(order));
-  toast(`Lieferschein ${order.no} gespeichert – Druckfenster öffnet sich`);
+  printOrder(order);
+  finishSale(order, "gespeichert und gedruckt");
 };
 
-btnSaveOrder.onclick = () => { saveOrder(); };
+btnSaveOrder.onclick = () => {
+  const order = saveOrder({ quiet: true });
+  if (!order) return;
+  finishSale(order, "gespeichert");
+};
 
 /* ── Export und Massenlöschung ── */
 function csvCell(value) {
@@ -1161,7 +1236,7 @@ function renderOrderDetail(order) {
     };
 
     const printBtn = el("button", "btn-primary", "Drucken");
-    printBtn.onclick = () => printPDF(buildPDFDoc(order));
+    printBtn.onclick = () => printOrder(order);
 
     const delBtn = el("button", "btn-danger", "Beleg löschen");
     delBtn.onclick = () => {
@@ -1408,64 +1483,6 @@ function snapshotOrder() {
     };
 }
 
-/** Belegtext aus einem Datensatz – funktioniert für den aktuellen wie für jeden alten Verkauf. */
-function buildReceiptText(order) {
-    const o = order || snapshotOrder();
-    const lines = [];
-
-    const describe = l => {
-        const sub = [l.variant, l.size].filter(Boolean).join(" · ");
-        return `${l.name}${sub ? " · " + sub : ""}`;
-    };
-
-    lines.push("Colline degli Ulivi");
-    lines.push("Lieferschein");
-    lines.push(`Datum: ${stampFrom(o.ts)}`);
-
-    if (o.customer.name) lines.push(`Name: ${o.customer.name}`);
-    if (o.customer.number) lines.push(`Nummer: ${o.customer.number}`);
-    if (o.customer.address) lines.push(`Adresse: ${o.customer.address}`);
-    if (o.no && o.no !== "—") lines.push(`Lieferscheinnummer: ${o.no}`);
-    if (o.customer.info) lines.push(`Informationen: \n"${o.customer.info}"`);
-
-    lines.push("");
-    lines.push("EINKAUF:");
-    o.lines.forEach(l => {
-        if (l.gift) lines.push(`${l.qty}× ${l.name} … Geschenk (als kleines Dankeschön)`);
-        else lines.push(`${l.qty}× (${euro(l.price)})${describe(l)} … ${euro(l.price * l.qty)}`);
-    });
-
-    lines.push("----------------------------------------------------------------");
-    lines.push(`PRODUKTE GESAMT: ${o.items}`);
-    lines.push(`ZWISCHENSUMME: ${euro(o.subtotal)}`);
-    lines.push("");
-
-    if (o.discountAmount > 0) {
-        lines.push("ABZÜGE:");
-        let free = 0;
-        o.discountLines.forEach(l => {
-            free += round2(l.price * l.qty);
-            lines.push(`Gratis: ${l.qty}× (${euro(l.price)})${describe(l)} … -${euro(l.price * l.qty)}`);
-        });
-        if (o.globalDiscount > 0) {
-            lines.push(`Rabatt ${Math.round(o.globalDiscount * 100)} %: -${euro(o.discountAmount - free)}`);
-        }
-        lines.push("");
-        lines.push(`Abzug: -${euro(o.discountAmount)}`);
-    }
-
-    lines.push(`SUMME: ${euro(o.total)}`);
-    if (o.isOverridden) lines.push("(Summe manuell angepasst)");
-
-    if (o.given) {
-        lines.push("----------------------------------------------------------------");
-        lines.push("Bargeld gegeben: " + euro(o.given));
-        lines.push("");
-        lines.push("RÜCKGELD: " + euro(o.change));
-    }
-
-    return lines.join("\n");
-}
 
 
 /**
@@ -1524,16 +1541,15 @@ function renderCart(){
         divCart.innerHTML = "<p style='color:#666;margin:0'></p>";
         lblSubTotal.textContent = euro(0);
         lblDiscount.textContent = euro(0);
+        rowAbzug.classList.add("hidden");
         // reset total input
         delete lblTotal.dataset.override;
         lblTotal.dataset.calc = 0;
         lblTotal.value = euro(0);
         lblTotal.readOnly = true;
         lblTotal.classList.remove('total-editable--active');
-        btnSavePDF.disabled = true;
         btnSaveOrder.disabled = true;
         btnPrintPDF.disabled = true;
-        btnWhatsapp.disabled = true;
         btnDiscountZ.disabled = true;
         btnDiscountF.disabled = true;
         btnFreeItem.disabled = true;
@@ -1590,7 +1606,7 @@ function renderCart(){
 
         const priceEl = document.createElement("div");
         priceEl.className = "price";
-        const price = Number(product.price) * qty * (1 - global_discount);
+        const price = Number(product.price) * qty;   // voller Preis – Abzüge stehen darunter extra
         priceEl.textContent = product.gift ? "Geschenk" : euro(price);
         if (product.gift) { priceEl.classList.add("price--gift"); row.classList.add("item--gift"); }
 
@@ -1658,6 +1674,14 @@ function renderCart(){
         divDiscounts.appendChild(row);
     }
     lblDiscount.textContent = euro(discountAmount());
+    // Abzug gut sichtbar direkt über der Summe
+    const abz = discountAmount();
+    rowAbzug.classList.toggle("hidden", abz <= 0);
+    const parts = [];
+    if (global_discount > 0) parts.push(`Rabatt ${Math.round(global_discount * 100)} %`);
+    if (Object.keys(discounts).length) parts.push("Gratis");
+    lblAbzugLabel.textContent = "Abzug" + (parts.length ? " (" + parts.join(" + ") + ")" : "");
+    lblAbzug.textContent = "−" + euro(abz);
 
     // Update total input — keep override if set, otherwise use calculated
     const calcTotal = total();
@@ -1669,12 +1693,8 @@ function renderCart(){
     // Summe hat sich geändert -> Rückgeld muss neu gerechnet werden
     updateChange();
 
-    lblReciptText.value = buildReceiptText();
-
-    btnSavePDF.disabled = false;
     btnSaveOrder.disabled = false;
     btnPrintPDF.disabled = false;
-    btnWhatsapp.disabled = false;
     btnDiscountZ.disabled = false;
     btnDiscountF.disabled = false;
     btnFreeItem.disabled = false;
@@ -1691,8 +1711,6 @@ function renderCart(){
         btnDiscountZ.classList.remove("toggleOn");
         btnDiscountF.classList.remove("toggleOn");
     }
-    
-    lblReciptText.value = buildReceiptText();
     renderCartBar();
 }
 
