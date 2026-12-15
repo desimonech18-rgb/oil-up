@@ -514,7 +514,7 @@ function printOrderIOS(order) {
     toast("PDF geöffnet – zum Drucken auf Teilen → Drucken tippen");
   };
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title: "Lieferschein" }).catch(err => {
+    navigator.share({ files: [file] }).catch(err => {
       if (err && err.name === "AbortError") return; // selbst abgebrochen
       fallback();
     });
@@ -541,7 +541,7 @@ btnPrintPDF.onclick = () => {
   const order = saveOrder({ quiet: true });
   if (!order) return;
   printOrder(order);
-  finishSale(order, "gespeichert und gedruckt");
+  finishSale(order, IS_IOS ? "gespeichert – zum Drucken im Menü auf „Drucken“ tippen" : "gespeichert und gedruckt");
 };
 
 btnSaveOrder.onclick = () => {
