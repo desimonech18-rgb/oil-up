@@ -42,6 +42,10 @@
   --olive-deep: #56663a;
   --terra: #c8673d;
   --terra-hover: #d77548;
+  --green: #5e7a2c;
+  --green-hover: #6b8a33;
+  --green-dark: #3d5222;
+  --green-dark-hover: #485f29;
   --gold: #d6b16a;
   --danger: #e07b66;
   --ok: #9bad62;
@@ -118,8 +122,8 @@ body::after {
   border: 1px solid rgba(214, 177, 106, 0.3);
   background:
     linear-gradient(90deg, rgba(20, 26, 16, 0.9) 0%, rgba(20, 26, 16, 0.62) 42%, rgba(20, 26, 16, 0.12) 75%, rgba(20, 26, 16, 0.35) 100%),
-    url("img/kueste.jpg") 30% 55% / cover no-repeat,
-    #1b2a33;
+    url("img/kueste-warm.jpg") 30% 55% / cover no-repeat,
+    #2a2f22;
   box-shadow: var(--shadow);
 }
 
@@ -1087,21 +1091,22 @@ body.cart-is-empty .cart-empty { display: block; }
 }
 
 .btn-main {
-  background: var(--terra);
+  background: var(--green);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(200, 103, 61, 0.28);
+  border: 1px solid var(--olive);
+  box-shadow: 0 6px 16px rgba(60, 82, 30, 0.4);
 }
 
-.btn-main:hover:not(:disabled) { background: var(--terra-hover); }
+.btn-main:hover:not(:disabled) { background: var(--green-hover); }
 .btn-main svg { width: 22px; height: 22px; }
 
 .btn-second {
-  background: var(--card-2);
-  color: var(--text);
-  border: 1px solid var(--line-strong);
+  background: var(--green-dark);
+  color: #fff;
+  border: 1px solid var(--olive);
 }
 
-.btn-second:hover:not(:disabled) { background: var(--card-hover); }
+.btn-second:hover:not(:disabled) { background: var(--green-dark-hover); }
 
 /* ── Leiste unten (Handy) ────────────────────────────────────────── */
 .cart-bar { display: none; }
@@ -1216,7 +1221,7 @@ body.cart-is-empty .cart-empty { display: block; }
   margin: 1rem 0 0.6rem;
   min-height: 52px;
   border-radius: 14px;
-  background: var(--terra);
+  background: var(--green);
   color: #fff;
   font-weight: 700;
   display: flex;
@@ -1239,8 +1244,8 @@ body.cart-is-empty .cart-empty { display: block; }
   padding: 0 0.6rem;
 }
 
-.btn-primary { background: var(--terra); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--terra-hover); }
+.btn-primary { background: var(--green); color: #fff; border: 1px solid var(--olive); }
+.btn-primary:hover:not(:disabled) { background: var(--green-hover); }
 .btn-secondary { background: var(--card-2); border: 1px solid var(--line-strong); color: var(--text); }
 .btn-secondary:hover:not(:disabled) { background: var(--card-hover); }
 .btn-danger { background: transparent; border: 1px solid rgba(224, 123, 102, 0.45); color: var(--danger); }
@@ -1460,7 +1465,7 @@ body.cart-is-empty .cart-empty { display: block; }
   .cart-bar-go {
     padding: 0.7rem 1rem;
     border-radius: 12px;
-    background: var(--terra);
+    background: var(--green);
     color: #fff;
     font-weight: 700;
     white-space: nowrap;

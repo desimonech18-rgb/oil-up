@@ -1,5 +1,14 @@
 [
   {
+    "id": "OEL-NATUR-5000",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "5 L",
+    "price": 93.0,
+    "category": "oele",
+    "image": "img/products/oel-natur-5l.jpg"
+  },
+  {
     "id": "OEL-NATUR-1000",
     "name": "Bio Olivenöl",
     "variant": null,
@@ -9,13 +18,40 @@
     "image": "img/products/oel-natur.jpg"
   },
   {
-    "id": "OEL-NATUR-5000",
+    "id": "OEL-NATUR-750",
     "name": "Bio Olivenöl",
     "variant": null,
-    "size": "5 L",
-    "price": 93.0,
+    "size": "750 ml",
+    "price": 16.0,
     "category": "oele",
-    "image": "img/products/oel-natur-5l.jpg"
+    "image": "img/products/oel-natur.jpg"
+  },
+  {
+    "id": "OEL-NATUR-500",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "500 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/products/oel-natur.jpg"
+  },
+  {
+    "id": "OEL-NATUR-250",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "250 ml",
+    "price": 8.5,
+    "category": "oele",
+    "image": "img/products/oel-natur.jpg"
+  },
+  {
+    "id": "OEL-NATUR-100",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "100 ml",
+    "price": 5.0,
+    "category": "oele",
+    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "OEL-ZITRONE-750",
@@ -79,42 +115,6 @@
     "price": 5.5,
     "category": "oele",
     "image": "img/products/oel-knoblauch-chili.jpg"
-  },
-  {
-    "id": "OEL-NATUR-750",
-    "name": "Bio Olivenöl",
-    "variant": null,
-    "size": "750 ml",
-    "price": 16.0,
-    "category": "oele",
-    "image": "img/products/oel-natur.jpg"
-  },
-  {
-    "id": "OEL-NATUR-500",
-    "name": "Bio Olivenöl",
-    "variant": null,
-    "size": "500 ml",
-    "price": 12.0,
-    "category": "oele",
-    "image": "img/products/oel-natur.jpg"
-  },
-  {
-    "id": "OEL-NATUR-250",
-    "name": "Bio Olivenöl",
-    "variant": null,
-    "size": "250 ml",
-    "price": 8.5,
-    "category": "oele",
-    "image": "img/products/oel-natur.jpg"
-  },
-  {
-    "id": "OEL-NATUR-100",
-    "name": "Bio Olivenöl",
-    "variant": null,
-    "size": "100 ml",
-    "price": 5.0,
-    "category": "oele",
-    "image": "img/products/oel-natur.jpg"
   },
   {
     "id": "OEL-NOVELLO-500",
@@ -345,20 +345,20 @@
     "image": "img/products/balsamico-gold.jpg"
   },
   {
-    "id": "BALS-SABA-250",
-    "name": "Bio Balsamico",
-    "variant": "Most (Saba)",
-    "size": "250 ml",
-    "price": 12.0,
-    "category": "bals",
-    "image": "img/products/balsamico-saba.jpg"
-  },
-  {
     "id": "BALS-SABA-500",
     "name": "Bio Balsamico",
     "variant": "Most (Saba)",
     "size": "500 ml",
     "price": 18.0,
+    "category": "bals",
+    "image": "img/products/balsamico-saba.jpg"
+  },
+  {
+    "id": "BALS-SABA-250",
+    "name": "Bio Balsamico",
+    "variant": "Most (Saba)",
+    "size": "250 ml",
+    "price": 12.0,
     "category": "bals",
     "image": "img/products/balsamico-saba.jpg"
   },
@@ -485,6 +485,16 @@
     "photo": "scene"
   },
   {
+    "id": "NEKTAR-BERGAMOTTO-750",
+    "name": "Nektar",
+    "variant": "Bergamotto",
+    "size": "750 ml",
+    "price": 10.0,
+    "category": "feinkost",
+    "image": "img/products/nektar-bergamotto-750.jpg",
+    "photo": "scene"
+  },
+  {
     "id": "ORANGENMARMELADE",
     "name": "Orangenmarmelade",
     "variant": null,
@@ -503,16 +513,6 @@
     "gift": true,
     "category": "feinkost",
     "image": "img/products/orangenmarmelade.jpg",
-    "photo": "scene"
-  },
-  {
-    "id": "NEKTAR-BERGAMOTTO-750",
-    "name": "Nektar",
-    "variant": "Bergamotto",
-    "size": "750 ml",
-    "price": 10.0,
-    "category": "feinkost",
-    "image": "img/products/nektar-bergamotto-750.jpg",
     "photo": "scene"
   },
   {
