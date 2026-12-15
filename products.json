@@ -123,8 +123,7 @@
     "size": "500 ml",
     "price": 17.0,
     "category": "oele",
-    "image": "img/frei/oel-novello-500.png",
-    "photo": "scene"
+    "image": "img/frei/oel-novello-500.png"
   },
   {
     "id": "ORCIO-NOVELLO-250",
@@ -133,8 +132,7 @@
     "size": "250 ml",
     "price": 22.0,
     "category": "oele",
-    "image": "img/frei/oel-orcio-novello.png",
-    "photo": "scene"
+    "image": "img/frei/oel-orcio-novello.png"
   },
   {
     "id": "OEL-VIEDELLOLIO-750",
@@ -143,8 +141,7 @@
     "size": "750 ml",
     "price": 30.0,
     "category": "oele",
-    "image": "img/frei/oel-vie-dell-olio.png",
-    "photo": "scene"
+    "image": "img/frei/oel-vie-dell-olio.png"
   },
   {
     "id": "OEL-MANDARINE-250",
@@ -480,8 +477,7 @@
     "size": "3 L",
     "price": 27.0,
     "category": "feinkost",
-    "image": "img/frei/nektar-bergamotto-3l.png",
-    "photo": "scene"
+    "image": "img/frei/nektar-bergamotto-3l.png"
   },
   {
     "id": "NEKTAR-BERGAMOTTO-750",
@@ -490,8 +486,7 @@
     "size": "750 ml",
     "price": 10.0,
     "category": "feinkost",
-    "image": "img/frei/nektar-bergamotto-750.png",
-    "photo": "scene"
+    "image": "img/frei/nektar-bergamotto-750.png"
   },
   {
     "id": "ORANGENMARMELADE",
@@ -519,8 +514,7 @@
     "size": "750 ml",
     "price": 13.0,
     "category": "feinkost",
-    "image": "img/frei/nektar-granatapfel-750.png",
-    "photo": "scene"
+    "image": "img/frei/nektar-granatapfel-750.png"
   },
   {
     "id": "KRAEUTERSALZ",
@@ -538,8 +532,7 @@
     "size": "3 L",
     "price": 35.0,
     "category": "feinkost",
-    "image": "img/frei/nektar-berga100-3l.png",
-    "photo": "scene"
+    "image": "img/frei/nektar-berga100-3l.png"
   },
   {
     "id": "KISTE-OEL-1L-12",
