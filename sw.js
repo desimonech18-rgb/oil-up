@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v4";
+const CACHE = "lieferschein-v5";
 const CORE = [
   "./",
   "index.html",
@@ -75,13 +75,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Seite, Programm, Preisliste: zuerst Internet (neueste Version).
-  // Antwortet das Netz nicht innerhalb von 4 Sekunden (schlechter Empfang),
+  // Antwortet das Netz nicht innerhalb von 2,5 Sekunden (schlechter Empfang),
   // wird die gespeicherte Version gezeigt – das Laden läuft im Hintergrund weiter.
   event.respondWith((async () => {
     const network = refresh(req);
     event.waitUntil(network.then(() => {}, () => {}));
     const fallback = () => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match("index.html"));
-    const timeout = new Promise(resolve => setTimeout(resolve, 4000, "timeout"));
+    const timeout = new Promise(resolve => setTimeout(resolve, 2500, "timeout"));
     try {
       const first = await Promise.race([network, timeout]);
       if (first !== "timeout") return first;

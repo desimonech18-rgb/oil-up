@@ -125,10 +125,41 @@ function pdfProductTitle(l) {
  * Lieferschein als PDF (A4): Kopf mit Logo, Tabelle der Produkte,
  * Abzüge, Summe, Dank. Mehrseitig mit wiederholtem Tabellenkopf.
  */
-function buildPDFDoc(order) {
-  const o = order || snapshotOrder();
+/**
+ * Die eingebauten PDF-Schriften kennen nur westeuropäische Zeichen.
+ * Andere Buchstaben werden zum nächsten passenden gemacht (Č -> C, ł -> l),
+ * statt unleserlich zu erscheinen. Umlaute, ß, é, š, ž, € bleiben.
+ */
+const PDF_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+const PDF_MAP = { "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ı": "i", "ħ": "h", "Ħ": "H", "ŧ": "t", "ŋ": "n", "ſ": "s",
+  "А":"A","Б":"B","В":"V","Г":"G","Д":"D","Е":"E","Ё":"E","Ж":"Zh","З":"Z","И":"I","Й":"J","К":"K","Л":"L","М":"M","Н":"N","О":"O","П":"P","Р":"R","С":"S","Т":"T","У":"U","Ф":"F","Х":"H","Ц":"C","Ч":"Ch","Ш":"Sh","Щ":"Shch","Ъ":"","Ы":"Y","Ь":"","Э":"E","Ю":"Ju","Я":"Ja","Ђ":"Dj","Ј":"J","Љ":"Lj","Њ":"Nj","Ћ":"C","Џ":"Dz" };
+function pdfSafe(text) {
+  let out = "";
+  for (const ch of String(text ?? "")) {
+    if (ch.charCodeAt(0) <= 0xff || PDF_EXTRA.includes(ch)) { out += ch; continue; }
+    const low = ch.toLowerCase() !== ch;
+    const m = PDF_MAP[ch] ?? (PDF_MAP[ch.toUpperCase()] !== undefined ? PDF_MAP[ch.toUpperCase()].toLowerCase() : undefined);
+    if (m !== undefined) { out += m; continue; }
+    const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    out += [...base].every(c => c.charCodeAt(0) <= 0xff) && base ? base : "?";
+  }
+  return out;
+}
+
+/** jsPDF-Dokument, das jeden Text automatisch mit pdfSafe druckbar macht */
+function newPdfDoc() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const fix = t => Array.isArray(t) ? t.map(pdfSafe) : pdfSafe(t);
+  const text = doc.text.bind(doc), split = doc.splitTextToSize.bind(doc);
+  doc.text = (t, ...rest) => text(fix(t), ...rest);
+  doc.splitTextToSize = (t, ...rest) => split(pdfSafe(t), ...rest);
+  return doc;
+}
+
+function buildPDFDoc(order) {
+  const o = order || snapshotOrder();
+  const doc = newPdfDoc();
 
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -250,6 +281,11 @@ function buildPDFDoc(order) {
     rows.push([`Rabatt ${Math.round(o.globalDiscount * 100)} %`, "- " + euro(rebate)]);
   }
 
+  if (o.isOverridden) {
+    const diff = round2(Number(o.total) - (Number(o.subtotal) - (Number(o.discountAmount) || 0)));
+    if (diff !== 0) rows.push([diff < 0 ? "Nachlass (vereinbarter Preis)" : "Aufschlag (vereinbarter Preis)", (diff < 0 ? "- " : "+ ") + euro(Math.abs(diff))]);
+  }
+
   const needed = 20 + rows.length * 17 + 44 + (o.given ? 34 : 0) + (o.isOverridden ? 14 : 0);
   if (y + needed > H - footerSpace) { doc.addPage(); y = 56; }
   y += 22;
@@ -272,10 +308,6 @@ function buildPDFDoc(order) {
   font("helvetica", "bold", 15); color(TEXT);
   doc.text(euro(o.total), colSum, y + 17, { align: "right" });
   y += 40;
-  if (o.isOverridden) {
-    font("helvetica", "italic", 8.5); color(GREY);
-    doc.text("Summe vereinbart", colSum, y, { align: "right" }); y += 14;
-  }
   if (o.given) {
     font("helvetica", "normal", 9.5); color(GREY);
     doc.text("Bar gegeben", labelX, y); doc.text(euro(o.given), colSum, y, { align: "right" }); y += 14;
@@ -413,8 +445,11 @@ function buildPrintSheet(o) {
   if (o.globalDiscount > 0) {
     row(`Rabatt ${Math.round(o.globalDiscount * 100)} %`, "- " + euro(round2((Number(o.discountAmount) || 0) - free)));
   }
+  if (o.isOverridden) {
+    const diff = round2(Number(o.total) - (Number(o.subtotal) - (Number(o.discountAmount) || 0)));
+    if (diff !== 0) row(diff < 0 ? "Nachlass (vereinbarter Preis)" : "Aufschlag (vereinbarter Preis)", (diff < 0 ? "- " : "+ ") + euro(Math.abs(diff)));
+  }
   row("Summe", euro(o.total), "ps-total");
-  if (o.isOverridden) sums.append(el("div", "ps-note", "Summe vereinbart"));
   if (o.given) {
     row("Bar gegeben", euro(o.given), "ps-small");
     row("Rückgeld", euro(o.change), "ps-small");
@@ -459,7 +494,7 @@ btnSaveOrder.onclick = () => {
 function csvCell(value) {
   let s = String(value ?? "");
   // Text, der mit = + - @ beginnt, würde Excel als Formel ausführen -> mit ' entschärfen
-  if (typeof value === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d[\d.,]*$/.test(s)) s = "'" + s;
   return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -545,6 +580,36 @@ function backupOrders() {
   toast(`Sicherung mit ${orders.length} Lieferscheinen gespeichert`);
 }
 
+/** Prüft einen Beleg aus einer Sicherungsdatei; unbrauchbare werden verworfen. */
+function cleanOrder(o) {
+  const money = v => Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) < 1e7;
+  const str = v => (typeof v === "string" ? v : "").slice(0, 500);
+  if (!o || typeof o !== "object" || typeof o.key !== "string" || !o.key) return null;
+  if (!Number.isFinite(o.ts) || o.ts < 946684800000 || o.ts > Date.now() + 86400000 * 366) return null;
+  const line = l => (l && typeof l === "object" && typeof l.name === "string" && money(l.price) &&
+    Number.isInteger(l.qty) && l.qty > 0 && l.qty < 100000) ? {
+      id: str(l.id), name: str(l.name), variant: l.variant ? str(l.variant) : null, size: l.size ? str(l.size) : null,
+      price: Number(l.price), qty: l.qty, gift: !!l.gift,
+      contents: Array.isArray(l.contents) ? l.contents.filter(c => typeof c === "string").map(str) : null
+    } : null;
+  if (!Array.isArray(o.lines) || !o.lines.length) return null;
+  const lines = o.lines.map(line);
+  const dlines = Array.isArray(o.discountLines) ? o.discountLines.map(line) : [];
+  if (lines.includes(null) || dlines.includes(null)) return null;
+  if (![o.subtotal, o.total].every(money) || !money(o.discountAmount ?? 0) || !money(o.given ?? 0)) return null;
+  if (typeof o.no !== "string" && typeof o.no !== "number") return null;
+  const c = o.customer && typeof o.customer === "object" ? o.customer : {};
+  return {
+    key: o.key.slice(0, 100), no: String(o.no).slice(0, 20), ts: o.ts, day: dayKey(o.ts),
+    customer: { name: str(c.name), number: str(c.number), address: str(c.address), info: str(c.info) },
+    globalDiscount: [0, 0.1, 0.15].includes(o.globalDiscount) ? o.globalDiscount : 0,
+    lines, discountLines: dlines,
+    items: lines.reduce((n, l) => n + l.qty, 0),
+    subtotal: Number(o.subtotal), discountAmount: Number(o.discountAmount) || 0, total: Number(o.total),
+    isOverridden: !!o.isOverridden, given: Number(o.given) || 0, change: Number.isFinite(Number(o.change)) ? Number(o.change) : 0
+  };
+}
+
 /** Liest eine Sicherung ein. Vorhandene Lieferscheine bleiben, fehlende kommen dazu. */
 function restoreOrders(text) {
   let data;
@@ -553,7 +618,7 @@ function restoreOrders(text) {
     toast("Das ist keine Sicherungsdatei dieser App", "error");
     return;
   }
-  const valid = data.orders.filter(o => o && typeof o.key === "string" && Number.isFinite(o.ts) && Array.isArray(o.lines));
+  const valid = data.orders.map(cleanOrder).filter(Boolean);
   const orders = readOrders();
   const have = new Set(orders.map(o => o.key));
   const add = valid.filter(o => !have.has(o.key));
@@ -568,7 +633,7 @@ function restoreOrders(text) {
   }
   const seq = parseInt(data.seq, 10);
   const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
-  if (!isNaN(seq) && seq > last && seq < 1e8) storeSet(STORE.seq, String(seq));
+  if (!isNaN(seq) && seq > last && seq < 1e12) storeSet(STORE.seq, String(seq));
   if (data.closedDays && typeof data.closedDays === "object" && !Array.isArray(data.closedDays)) {
     const days = readClosedDays();
     Object.keys(data.closedDays).forEach(d => { if (/^\d{4}-\d\d-\d\d$/.test(d)) days[d] = days[d] || data.closedDays[d]; });
@@ -722,6 +787,10 @@ lblTotal.addEventListener('blur', function () {
         raw = NaN;
     }
     if (!isNaN(raw)) raw = round2(raw);
+    if (!isNaN(raw) && raw !== calc && (raw === 0 || raw > calc) &&
+        !confirm(`Summe von Hand: ${euro(raw)}\nBerechnet wären: ${euro(calc)}\n\nStimmt das?`)) {
+        raw = NaN;
+    }
 
     if (!isNaN(raw) && raw !== calc) {
         this.dataset.override = raw;
@@ -763,7 +832,10 @@ btnClearOverride.addEventListener('click', function () {
     saveSale();
 });
 
-givenInput.addEventListener('input', updateChange);
+givenInput.addEventListener('input', () => {
+    if (givenInput.value.includes('-')) givenInput.value = givenInput.value.replace(/-/g, '');
+    updateChange();
+});
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -901,7 +973,7 @@ function nextReceiptNumber() {
     let last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
     readOrders().forEach(o => {
         const n = parseInt(o.no, 10);
-        if (!isNaN(n) && n > last && n < 1e8) last = n;
+        if (!isNaN(n) && n > last && n < 1e12) last = n;
     });
     return String(last + 1).padStart(8, "0");
 }
@@ -917,7 +989,7 @@ function commitReceiptNumber() {
     const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
     // Nie zurückzählen: eine von Hand eingetippte kleinere Nummer
     // darf die Zählung nicht zurücksetzen (sonst doppelte Nummern)
-    if (!isNaN(n) && n > last && n < 1e8) storeSet(STORE.seq, String(n));
+    if (!isNaN(n) && n > last && n < 1e12) storeSet(STORE.seq, String(n));
 }
 
 
@@ -959,29 +1031,26 @@ function saveOrder(opts = {}) {
         return null;
     }
 
+    if (!recipt.value.trim()) ensureReceiptNumber();
+
+    // Bar gegeben kleiner als die Summe? Kurz nachfragen (Tippfehler abfangen)
+    const givenNow = parseMoney(givenInput.value);
+    if (givenNow > 0 && givenNow + 0.001 < getEffectiveTotal() &&
+        !confirm(`Bar gegeben (${euro(givenNow)}) ist weniger als die Summe (${euro(getEffectiveTotal())}).\n\nTrotzdem speichern?`)) {
+        return null;
+    }
+
     let order = snapshotOrder();
     const orders = readOrders();
-    let idx = orders.findIndex(o => o.no === order.no && o.day === order.day && order.no !== "—");
-
-    // Gleiche Nummer gehört zu einem ANDEREN Verkauf -> nicht still überschreiben
-    const nameOf = o => ((o && o.customer && o.customer.name) || "").trim().toLowerCase();
-    const otherSale = idx >= 0 && (
-        orders[idx].key !== savedKey ||
-        (nameOf(orders[idx]) && nameOf(order) && nameOf(orders[idx]) !== nameOf(order))
-    );
-    if (otherSale) {
-        const old = orders[idx];
-        const who = old.customer && old.customer.name ? ` (${old.customer.name}, ${euro(Number(old.total) || 0)})` : ` (${euro(Number(old.total) || 0)})`;
-        const overwrite = confirm(
-            `Lieferschein Nr. ${order.no}${who} gibt es heute schon.\n\n` +
-            `OK = den alten Lieferschein ersetzen\n` +
-            `Abbrechen = diesen mit neuer Nummer speichern`
-        );
-        if (!overwrite) {
-            recipt.value = nextReceiptNumber();
-            order = snapshotOrder();
-            idx = -1;
-        }
+    // Eine Nummer gehört immer nur zu EINEM Lieferschein (egal an welchem Tag):
+    // ist sie schon vergeben, bekommt dieser automatisch die nächste freie.
+    let idx = -1;
+    if (orders.some(o => String(o.no) === order.no)) {
+        const taken = order.no;
+        recipt.value = nextReceiptNumber();
+        order = snapshotOrder();
+        toast(`Nr. ${taken} war schon vergeben – gespeichert als Nr. ${order.no}`, "warn");
+        opts.quiet = true;
     }
 
     let replaced = false;
@@ -2055,7 +2124,7 @@ function updateDayReportButton(orders) {
 function buildDayReportDoc(day, orders) {
     const list = orders.filter(o => o.day === day).sort((a, b) => a.ts - b.ts);
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const doc = newPdfDoc();
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     const L = 48, R = W - 48;
     let y = 64;
@@ -2101,7 +2170,7 @@ function buildDayReportDoc(day, orders) {
         per[k].sum += l.qty * (Number(l.price) || 0);
         if (l.gift) per[k].gift = true;
     }));
-    row([["Verkaufte Produkte", L]], { bold: true, size: 12, gap: 18 });
+    row([["Verkaufte Produkte (Listenpreis, vor Rabatt/Gratis)", L]], { bold: true, size: 12, gap: 18 });
     row([["Produkt", L], ["Stück", R - 90, "right"], ["Betrag", R, "right"]], { bold: true });
     rule();
     Object.keys(per).sort((a, b) => per[b].qty - per[a].qty || a.localeCompare(b)).forEach(k => {

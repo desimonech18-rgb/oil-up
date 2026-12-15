@@ -812,9 +812,7 @@ body.cart-is-empty .cart-empty { display: block; }
 .itemTitle {
   font-weight: 600;
   font-size: 0.98rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;   /* ganzer Name sichtbar (z. B. „Geschenkspackung A“) */
 }
 
 .itemSub {
@@ -1540,8 +1538,8 @@ body.cart-is-empty .cart-empty { display: block; }
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -1557,7 +1555,7 @@ body.cart-is-empty .cart-empty { display: block; }
   z-index: 2;
 }
 
-.product-btn.has-info .product-side { margin-right: 22px; }
+.product-btn.has-info .product-side { margin-right: 30px; }
 
 .product-info-pop {
   display: none;
@@ -1603,17 +1601,17 @@ body.cart-is-empty .cart-empty { display: block; }
   background: var(--cat, var(--terra));
 }
 
-.product-btn.show-info { z-index: 30; }
+.product-btn.show-info { z-index: 15; }   /* unter der festen Kategorieleiste (20) */
 .product-btn.show-info .product-info-pop { display: flex; }
 
 @media (hover: hover) {
-  .product-btn.has-info:hover { z-index: 30; }
+  .product-btn.has-info:hover { z-index: 15; }
   .product-btn.has-info:hover .product-info-pop { display: flex; }
 }
 
 @media (max-width: 899px), (max-height: 519px) {
   .product-btn.has-info .product-side { margin-right: 0; }
-  .product-info-btn { top: 6px; right: auto; left: 6px; width: 30px; height: 30px; }
+  .product-info-btn { top: 4px; right: auto; left: 4px; width: 40px; height: 40px; font-size: 1.1rem; }
 }
 
 @media (max-width: 899px) {
@@ -1675,3 +1673,5 @@ body.cart-is-empty .cart-empty { display: block; }
 @media (min-width: 900px) {
   .cart-actions .btn-main, .cart-actions .btn-second { font-size: 0.98rem; gap: 0.35rem; padding: 0 0.5rem; }
 }
+
+.totals .abzug-row.hidden + .summary-row { border-top: 0; }
