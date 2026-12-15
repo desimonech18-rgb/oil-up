@@ -491,7 +491,40 @@ function buildPrintSheet(o) {
   printSheet.appendChild(frame);
 }
 
+/* iPhone/iPad (auch iPad mit „Desktop-Ansicht“): Safari druckt bei
+   window.print() IMMER eine eigene Kopf-/Fußzeile mit der Internet-Adresse
+   der App und dem Datum – das lässt sich per CSS nicht abschalten.
+   Darum gibt es dort statt des Druckfensters das fertige PDF über das
+   Teilen-Menü (Drucken, In Dateien sichern, …). Im PDF steht keine Adresse. */
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+function printOrderIOS(order) {
+  const fileName = pdfFileName(order);
+  let file = null;
+  try {
+    const blob = buildPDFDoc(order).output("blob");
+    file = new File([blob], fileName, { type: "application/pdf" });
+  } catch {
+    toast("PDF konnte nicht erstellt werden – im Archiv erneut versuchen", "error");
+    return;
+  }
+  const fallback = () => {
+    downloadPDF({ output: () => file }, fileName);
+    toast("PDF geöffnet – zum Drucken auf Teilen → Drucken tippen");
+  };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: "Lieferschein" }).catch(err => {
+      if (err && err.name === "AbortError") return; // selbst abgebrochen
+      fallback();
+    });
+  } else {
+    fallback();
+  }
+}
+
 function printOrder(order) {
+  if (IS_IOS) { printOrderIOS(order); return; }
   buildPrintSheet(order);
   try { window.print(); } catch { toast("Drucken nicht möglich – im Archiv als PDF speichern", "error"); }
 }
