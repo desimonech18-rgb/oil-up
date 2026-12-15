@@ -59,6 +59,7 @@ const recipt = document.getElementById("reciptid");
 const info = document.getElementById("info");
 
 // Absender (wie im Prospekt) – steht unten auf jedem Lieferschein
+const NOT_INVOICE_LINE = "Dies ist ein Lieferschein und keine Rechnung.";
 const SENDER_LINE = "Tschinowitscher Weg 12 · 9500 Villach · Tel. +43 650 428 23 79 · office@colline-d-ulivi.com · www.colline-d-ulivi.com";
 
 /** Neuer, leerer Lieferschein (gespeicherte Lieferscheine bleiben im Archiv) */
@@ -308,15 +309,16 @@ function buildPDFDoc(order) {
   doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]); doc.setLineWidth(1.2);
   doc.line(labelX - 10, y - 4, R, y - 4);
   font("times", "bold", 15); color(OLIVE);
-  doc.text("Summe", labelX, y + 17);
+  doc.text("Warenwert", labelX, y + 17);
   font("helvetica", "bold", 15); color(TEXT);
   doc.text(euro(o.total), colSum, y + 17, { align: "right" });
   y += 40;
-  if (o.given) {
-    font("helvetica", "normal", 9.5); color(GREY);
-    doc.text("Bar gegeben", labelX, y); doc.text(euro(o.given), colSum, y, { align: "right" }); y += 14;
-    doc.text(o.change < 0 ? "Noch offen" : "Rückgeld", labelX, y); doc.text(euro(Math.abs(o.change)), colSum, y, { align: "right" }); y += 14;
-  }
+  // Bar gegeben / Rückgeld bewusst NICHT auf dem Lieferschein: bezahlt wird
+  // über die Registrierkasse, der Lieferschein ist kein Zahlungsbeleg.
+  if (y + 14 > H - footerSpace) { doc.addPage(); y = 56; }
+  font("helvetica", "bold", 9.5); color(TEXT);
+  doc.text(NOT_INVOICE_LINE, R, y, { align: "right" });
+  y += 16;
 
   // ── Hinweis ──
   if (c.info) {
@@ -452,12 +454,9 @@ function buildPrintSheet(o) {
     const diff = round2(Number(o.total) - (Number(o.subtotal) - (Number(o.discountAmount) || 0)));
     if (diff !== 0) row(diff < 0 ? "Nachlass (vereinbarter Preis)" : "Aufschlag (vereinbarter Preis)", (diff < 0 ? "- " : "+ ") + euro(Math.abs(diff)));
   }
-  row("Summe", euro(o.total), "ps-total");
-  if (o.given) {
-    row("Bar gegeben", euro(o.given), "ps-small");
-    row(o.change < 0 ? "Noch offen" : "Rückgeld", euro(Math.abs(o.change)), "ps-small");
-  }
+  row("Warenwert", euro(o.total), "ps-total");
   printSheet.append(sums);
+  printSheet.append(el("div", "ps-notice", NOT_INVOICE_LINE));
 
   if (c.info) {
     const n = el("div", "ps-info");
