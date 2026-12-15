@@ -16,6 +16,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <link rel="preload" href="fonts/lora-600.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
+  <script>try{if(localStorage.getItem("colline.theme.v1")==="hell"){document.documentElement.classList.add("theme-sun");var m=document.querySelector("meta[name=theme-color]");if(m)m.content="#f4efe2"}}catch(e){}</script>
   <!-- jsPDF liegt im Projekt, damit PDF auch ohne Internet funktioniert -->
   <script src="vendor/jspdf.umd.min.js"></script>
 </head>
@@ -58,9 +59,11 @@
         Die Belege liegen im Speicher dieses Browsers. Sie verschwinden, wenn du
         die Browserdaten löschst, einen anderen Browser oder ein anderes Gerät
         verwendest oder im privaten Modus surfst. Schließen des Browsers oder
-        Ausschalten des Geräts löscht nichts. <strong>iPhone:</strong> die App über
-        „Teilen → Zum Home-Bildschirm“ benutzen – sonst kann Safari die Daten
-        nach 7 Tagen ohne Benutzung löschen. Sichere regelmäßig mit
+        Ausschalten des Geräts löscht nichts. <strong>Tipp für alle Geräte</strong>
+        (Handy, iPad, PC – Chrome, Safari usw.): die App zum Startbildschirm
+        hinzufügen (Teilen- bzw. Menü-Symbol → „Zum Home-Bildschirm“ oder
+        „App installieren“). Vor allem auf iPhone/iPad kann der Browser die Daten
+        sonst nach einiger Zeit ohne Benutzung löschen. Sichere regelmäßig mit
         „Sicherung speichern“ – die App erinnert alle paar Tage daran.
       </div>
 
@@ -124,6 +127,18 @@
           Alle löschen
         </button>
       </div>
+
+      <div class="menu-settings">
+        <button id="btnTheme" class="btn-secondary btn-theme" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <span id="btnThemeLabel">Sonnenmodus (hell)</span>
+        </button>
+        <div class="menu-setting-row">
+          <span>Gerätebuchstabe in der Nummer: <strong id="deviceLetter">noch keiner</strong></span>
+          <button id="btnDeviceLetter" class="btn-link" type="button">ändern</button>
+        </div>
+        <p class="menu-meta">Preisliste Stand: <span id="priceDate"></span></p>
+      </div>
     </div>
 
     <div id="menuDetailView" class="side-menu-body hidden">
@@ -159,6 +174,8 @@
         </div>
         <nav id="catTabs" class="cat-tiles" aria-label="Kategorien"></nav>
       </div>
+
+      <div id="favRow" class="fav-row hidden" aria-label="Häufig verkaufte Produkte"></div>
 
       <p id="noResults" class="no-results hidden">Nichts gefunden – anders schreiben oder Suche löschen.</p>
 
@@ -257,7 +274,7 @@
 
           <div class="field-grid">
             <div class="field"><label for="customernumber">Telefon</label><input id="customernumber" type="tel" placeholder="+43 …" /></div>
-            <div class="field"><label for="reciptid">Lieferschein-Nr.</label><input id="reciptid" type="text" inputmode="numeric" autocomplete="off" placeholder="kommt beim Speichern" /></div>
+            <div class="field"><label for="reciptid">Lieferschein-Nr.</label><input id="reciptid" type="text" autocapitalize="characters" autocomplete="off" placeholder="kommt beim Speichern" /></div>
             <div class="field field--wide"><label for="customeraddress">Adresse</label><input id="customeraddress" type="text" placeholder="Straße, PLZ Ort" /></div>
             <div class="field field--wide"><label for="info">Notiz</label><textarea id="info" placeholder="Zusätzliche Infos für den Lieferschein"></textarea></div>
           </div>
@@ -266,6 +283,7 @@
 
       <div class="cart-actions">
         <button id="btnPrintPDF" class="btn-main" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Drucken &amp; speichern</span></button>
+        <button id="btnShareOrder" class="btn-second btn-share" type="button" disabled title="PDF an den Kunden senden (WhatsApp, Mail …)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg><span>Senden</span></button>
         <button id="btnSaveOrder" class="btn-second" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Nur speichern</span></button>
       </div>
     </section>

@@ -574,6 +574,49 @@ btnSaveOrder.onclick = () => {
   finishSale(order, "gespeichert");
 };
 
+/** PDF über das Teilen-Menü des Geräts verschicken (WhatsApp, Mail, …).
+    Läuft direkt über das Gerät – nichts wird in eine Cloud geladen. */
+function shareOrder(order) {
+  const fileName = pdfFileName(order);
+  let doc, file = null;
+  try {
+    doc = buildPDFDoc(order);
+    if (typeof File === "function") file = new File([doc.output("blob")], fileName, { type: "application/pdf" });
+  } catch {
+    toast("PDF konnte nicht erstellt werden", "error");
+    return;
+  }
+  const fallback = () => {
+    downloadPDF(doc, fileName);
+    toast("Senden geht in diesem Browser nicht – PDF wurde gespeichert, bitte selbst anhängen", "warn");
+  };
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    const share = () => navigator.share({ files: [file], title: `Lieferschein ${order.no}` });
+    share().catch(err => {
+      if (err && err.name === "AbortError") return;   // selbst abgebrochen
+      if (err && err.name === "NotAllowedError") {
+        // Nach einer Rückfrage erlaubt der Browser das Teilen erst nach einem neuen Tippen
+        toast("Zum Senden bitte noch einmal tippen (geht auch später im Archiv)", "ok", {
+          label: "Jetzt senden", ms: 30000,
+          fn: () => share().catch(e => { if (!e || e.name !== "AbortError") fallback(); })
+        });
+        return;
+      }
+      fallback();
+    });
+  } else {
+    fallback();
+  }
+}
+
+const btnShareOrder = document.getElementById("btnShareOrder");
+btnShareOrder.onclick = () => {
+  const order = saveOrder({ quiet: true });
+  if (!order) return;
+  shareOrder(order);
+  finishSale(order, "gespeichert");
+};
+
 /* ── Export und Massenlöschung ── */
 function csvCell(value) {
   let s = String(value ?? "");
@@ -983,9 +1026,11 @@ btnClearOverride.addEventListener('click', function () {
 });
 
 recipt.addEventListener('input', () => {
-    const clean = recipt.value.replace(/[^\d-]/g, '').slice(0, 20);
+    const clean = recipt.value.replace(/[^\dA-Za-z-]/g, '').slice(0, 20);
     if (clean !== recipt.value) recipt.value = clean;
 });
+// Großbuchstaben erst beim Verlassen (sonst springt der Cursor ans Ende)
+recipt.addEventListener('change', () => { recipt.value = recipt.value.toUpperCase(); });
 
 givenInput.addEventListener('input', () => {
     if (givenInput.value.includes('-')) givenInput.value = givenInput.value.replace(/-/g, '');
@@ -1005,7 +1050,10 @@ const STORE = {
     orders: "colline.orders.v1",
     closedDays: "colline.closedDays.v1",   // Tage, für die ein Tagesabschluss erstellt wurde
     lastBackup: "colline.lastBackup.v1",   // Zeitpunkt der letzten Sicherung
-    daySeq: "colline.daySeq.v1"            // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
+    daySeq: "colline.daySeq.v1",           // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
+    device: "colline.device.v1",           // Gerätebuchstabe A–Z für die Nummer
+    favs: "colline.favs.v1",               // mit Stern markierte Produkte (oben bei „Häufig“)
+    theme: "colline.theme.v1"              // "hell" = Sonnenmodus
 };
 
 function storeGet(key) {
@@ -1053,7 +1101,7 @@ function toast(message, type = "ok", action = null) {
     for (let i = 0; i <= shown.length - 3; i++) shown[i].remove();
     toastHost.appendChild(el);
 
-    setTimeout(close, action ? 7000 : type === "ok" ? 2200 : 5000);
+    setTimeout(close, action ? (action.ms || 7000) : type === "ok" ? 2200 : 5000);
     return close;
 }
 
@@ -1156,9 +1204,9 @@ function restoreSale() {
    Vergeben wird sie erst beim Speichern (dann stimmt die Uhrzeit). Eine von Hand
    eingetippte Nummer bleibt, sofern sie noch frei ist. */
 
-/** Vergleichbare Form: nur Ziffern, ohne führende Nullen („5“ = „00000005“) */
+/** Vergleichbare Form: Ziffern und Gerätebuchstabe, ohne führende Nullen („5“ = „00000005“) */
 function noKey(v) {
-    return String(v ?? "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    return String(v ?? "").toUpperCase().replace(/[^\dA-Z]/g, "").replace(/^0+(?=[\dA-Z])/, "");
 }
 
 /** Gleiche Nummer? */
@@ -1167,15 +1215,54 @@ function sameNo(a, b) {
     return x && y ? x === y : String(a) === String(b);
 }
 
-/** Von Hand eingetippte Nummer säubern: nur Ziffern und Bindestriche */
+/** Von Hand eingetippte Nummer säubern: Ziffern, Bindestriche, Gerätebuchstabe */
 function normalizeNo(v) {
-    const t = String(v || "").replace(/[^\d-]/g, "").replace(/^-+|-+$/g, "").slice(0, 20);
+    const t = String(v || "").toUpperCase().replace(/[^\dA-Z-]/g, "").replace(/^-+|-+$/g, "").slice(0, 20);
     if (!/\d/.test(t)) return "";
     // reine Ziffern wie früher auf 8 Stellen auffüllen
     return /^\d+$/.test(t) ? t.padStart(8, "0") : t;
 }
 
 const pad2 = x => String(x).padStart(2, "0");
+
+/* Gerätebuchstabe: Jedes Gerät hat seinen eigenen Buchstaben (A–Z) in der
+   Nummer, z. B. 151226-1415-A01. So können zwei Geräte am selben Tag nie
+   dieselbe Nummer vergeben. Wird beim ersten Speichern einmal abgefragt. */
+function deviceLetter() {
+    const v = String(storeGet(STORE.device) || "").toUpperCase();
+    return /^[A-Z]$/.test(v) ? v : "";
+}
+
+function askDeviceLetter(current) {
+    const suggest = current || "ABCDEFGHJKLMNPRSTUVWXYZ"[Math.floor(Math.random() * 23)];
+    const answer = prompt(
+        "Buchstabe für dieses Gerät (A bis Z)\n\n" +
+        "Er kommt in jede Lieferschein-Nummer, z. B. 151226-1415-" + suggest + "01. " +
+        "So gibt es nie doppelte Nummern, auch wenn mehrere Geräte verkaufen.\n\n" +
+        "Auf jedem Gerät einen ANDEREN Buchstaben wählen (z. B. A = erstes Handy, B = iPad).",
+        suggest
+    );
+    if (answer === null) return current || suggest;
+    const letter = String(answer).trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 1);
+    return letter || current || suggest;
+}
+
+/** Buchstabe dieses Geräts; fragt beim allerersten Mal nach */
+function ensureDeviceLetter() {
+    let l = deviceLetter();
+    if (!l) {
+        l = askDeviceLetter("");
+        storeSet(STORE.device, l);
+        renderDeviceLetter();
+        toast(`Dieses Gerät hat den Buchstaben ${l} – im Menü änderbar`, "warn");
+    }
+    return l;
+}
+
+function renderDeviceLetter() {
+    const el = document.getElementById("deviceLetter");
+    if (el) el.textContent = deviceLetter() || "noch keiner";
+}
 
 /** Präfix aus Datum und Uhrzeit: TTMMJJ-HHMM */
 function noPrefix(ts) {
@@ -1190,10 +1277,12 @@ function nextDayCounter(ts) {
     let last = 0;
     const stored = String(storeGet(STORE.daySeq) || "").split(":");
     if (stored[0] === day) last = parseInt(stored[1], 10) || 0;
-    const re = new RegExp("^" + date + "-\\d{4}-(\\d+)$");
+    // Zählt pro Gerät: Nummern mit diesem Buchstaben (und alte ohne Buchstaben)
+    const letter = deviceLetter();
+    const re = new RegExp("^" + date + "-\\d{4}-([A-Z]?)(\\d+)$");
     readOrders().forEach(o => {
         const m = re.exec(String(o.no || ""));
-        if (m) last = Math.max(last, parseInt(m[1], 10) || 0);
+        if (m && (!m[1] || m[1] === letter)) last = Math.max(last, parseInt(m[2], 10) || 0);
     });
     return last + 1;
 }
@@ -1203,7 +1292,8 @@ function nextReceiptNumber(ts = Date.now()) {
     const orders = readOrders();
     let n = nextDayCounter(ts);
     let no;
-    do { no = `${noPrefix(ts)}-${pad2(n++)}`; } while (orders.some(o => sameNo(o.no, no)));
+    const letter = deviceLetter();
+    do { no = `${noPrefix(ts)}-${letter}${pad2(n++)}`; } while (orders.some(o => sameNo(o.no, no)));
     return no;
 }
 
@@ -1212,12 +1302,13 @@ function ensureReceiptNumber() { /* absichtlich leer */ }
 
 /** Merkt sich den Tageszähler, damit nach Löschen keine Nummer doppelt vergeben wird. */
 function commitReceiptNumber(no, ts) {
-    const m = /^\d{6}-\d{4}-(\d+)$/.exec(String(no || ""));
+    const m = /^\d{6}-\d{4}-([A-Z]?)(\d+)$/.exec(String(no || ""));
     if (!m || noPrefix(ts).slice(0, 6) !== String(no).slice(0, 6)) return;
+    if (m[1] && m[1] !== deviceLetter()) return;   // Nummer eines anderen Geräts
     const day = dayKey(ts);
     const stored = String(storeGet(STORE.daySeq) || "").split(":");
     const cur = stored[0] === day ? parseInt(stored[1], 10) || 0 : 0;
-    const n = parseInt(m[1], 10);
+    const n = parseInt(m[2], 10);
     if (n > cur) storeSet(STORE.daySeq, `${day}:${n}`);
 }
 
@@ -1263,12 +1354,23 @@ function writeOrders(orders) {
 
 /** Speichert den aktuellen Verkauf. Gleiche Lieferscheinnummer am selben Tag wird ersetzt. */
 function saveOrder(opts = {}) {
+    // Menge wird gerade eingetippt? Erst übernehmen, dann speichern
+    if (document.activeElement && document.activeElement.classList.contains("qty-input")) document.activeElement.blur();
     if (Object.keys(cart).length === 0) {
         toast("Warenkorb ist leer", "warn");
         return null;
     }
 
     recipt.value = normalizeNo(recipt.value);
+
+    // Vertippt? Sehr hohe Stückzahl kurz bestätigen lassen
+    const big = Object.values(cart).filter(e => e.qty >= BIG_QTY);
+    if (big.length && !confirm(
+        "Stimmt die Menge?\n\n" +
+        big.map(e => `${e.qty} × ${pdfProductTitle({ name: e.product.name, variant: e.product.variant })} ${prettySize(e.product.size)}`.trim()).join("\n") +
+        "\n\nOK = so speichern, Abbrechen = zurück zum Ändern")) {
+        return null;
+    }
 
     // Bar gegeben kleiner als die Summe? Kurz nachfragen (Tippfehler abfangen)
     const givenNow = parseMoney(givenInput.value);
@@ -1284,13 +1386,14 @@ function saveOrder(opts = {}) {
     const original = idx >= 0 ? orders[idx] : null;
 
     // Nummer erst jetzt vergeben: Datum und Uhrzeit des Speicherns
-    if (!recipt.value) recipt.value = nextReceiptNumber(original ? original.ts : Date.now());
+    if (!recipt.value) { ensureDeviceLetter(); recipt.value = nextReceiptNumber(original ? original.ts : Date.now()); }
 
     let order = snapshotOrder();
     // Eine Nummer gehört immer nur zu EINEM Lieferschein (egal an welchem Tag):
     // ist sie schon vergeben, bekommt dieser automatisch die nächste freie.
     if (orders.some((o, i) => i !== idx && sameNo(o.no, order.no))) {
         const taken = order.no;
+        ensureDeviceLetter();
         recipt.value = nextReceiptNumber(original ? original.ts : Date.now());
         order = snapshotOrder();
         toast(`Nr. ${taken} war schon vergeben – gespeichert als Nr. ${order.no}`, "warn");
@@ -1427,6 +1530,7 @@ function renderOrders() {
     btnBackup.disabled = orders.length === 0;
     updateDayReportButton(orders);
     btnClearOrders.disabled = orders.length === 0;
+    if (typeof renderFavs === "function") renderFavs(orders);
 
     orderList.innerHTML = "";
 
@@ -1445,12 +1549,21 @@ function renderOrders() {
     Object.keys(byDay).sort().reverse().forEach(day => {
         const heading = document.createElement("div");
         heading.className = "order-day";
-        heading.textContent =
+        const dayName = document.createElement("span");
+        dayName.textContent =
             day === today
                 ? "Heute"
                 : new Date(byDay[day][0].ts).toLocaleDateString("de-AT", {
                       weekday: "short", day: "2-digit", month: "2-digit", year: "numeric"
                   });
+        const dayBtn = document.createElement("button");
+        dayBtn.type = "button";
+        dayBtn.className = "order-day-report";
+        dayBtn.textContent = isDayClosed(day) ? "Tagesbericht ✓" : "Tagesbericht";
+        dayBtn.title = `Tagesbericht ${dayLabel(day)} als PDF`;
+        dayBtn.setAttribute("aria-label", `Tagesbericht ${dayLabel(day)} als PDF`);
+        dayBtn.onclick = () => { createDayReport(day); renderOrders(); };
+        heading.append(dayName, dayBtn);
         orderList.appendChild(heading);
 
         byDay[day].sort((a, b) => b.ts - a.ts).forEach(o => {
@@ -1576,6 +1689,9 @@ function renderOrderDetail(order) {
     const printBtn = el("button", "btn-primary", "Drucken");
     printBtn.onclick = () => printOrder(order);
 
+    const shareBtn = el("button", "btn-primary", "Senden");
+    shareBtn.onclick = () => shareOrder(order);
+
     const editBtn = el("button", "btn-primary btn-edit", "Bearbeiten");
     editBtn.onclick = () => loadOrderForEdit(order);
 
@@ -1587,6 +1703,7 @@ function renderOrderDetail(order) {
     actions.appendChild(editBtn);
     actions.appendChild(pdfBtn);
     actions.appendChild(printBtn);
+    actions.appendChild(shareBtn);
     actions.appendChild(delBtn);
     orderDetail.appendChild(actions);
 }
@@ -1966,6 +2083,7 @@ function renderCart(){
         lblTotal.classList.remove('total-editable--active');
         btnSaveOrder.disabled = true;
         btnPrintPDF.disabled = true;
+        btnShareOrder.disabled = true;
         btnDiscountZ.disabled = true;
         btnDiscountF.disabled = true;
         btnFreeItem.disabled = true;
@@ -2005,9 +2123,13 @@ function renderCart(){
         minus.setAttribute("aria-label", "Weniger");
         minus.onclick = () => chCartQty(id, -1);
 
-        const qtyEl = document.createElement("div");
-        qtyEl.className = "qty";
+        const qtyEl = document.createElement("button");
+        qtyEl.type = "button";
+        qtyEl.className = "qty qty--edit";
         qtyEl.textContent = String(qty);
+        qtyEl.title = "Antippen, um die Menge einzugeben";
+        qtyEl.setAttribute("aria-label", `Menge ${qty} – antippen zum Eingeben`);
+        qtyEl.onclick = () => editQty(id, qtyEl);
 
         const plus = document.createElement("button");
         plus.className = "qtyBtn";
@@ -2111,6 +2233,7 @@ function renderCart(){
 
     btnSaveOrder.disabled = false;
     btnPrintPDF.disabled = false;
+    btnShareOrder.disabled = false;
     btnDiscountZ.disabled = false;
     btnDiscountF.disabled = false;
     btnFreeItem.disabled = false;
@@ -2261,6 +2384,7 @@ function renderProductBadges() {
     badge.classList.toggle("hidden", qty === 0);
     btn.classList.toggle("in-cart", qty > 0);
   }
+  if (typeof updateFavBadges === "function") updateFavBadges();
 }
 
 /** Inhalt in ml aus "250 ml", "1 L", "5 L" (sonst null) */
@@ -2556,7 +2680,10 @@ function createDayReport(day) {
     if (!orders.some(o => o.day === day)) { toast("Keine Lieferscheine an diesem Tag", "warn"); return; }
     downloadPDF(buildDayReportDoc(day, orders), `Colline_Tagesabschluss_${day}.pdf`);
     markDayClosed(day);
-    toast(`Tagesabschluss ${dayLabel(day)} erstellt`);
+    // Gleich danach sichern (Datei bleibt auf dem Gerät). Ein Knopf, weil
+    // iPhone/iPad das Teilen-Menü nur direkt nach einem Tippen öffnen.
+    toast(`Tagesabschluss ${dayLabel(day)} erstellt. Jetzt auch sichern?`, "ok",
+        { label: "Jetzt sichern", fn: backupOrders, ms: 120000 });
 }
 
 document.getElementById("btnDayReport").onclick = () => {
@@ -2587,7 +2714,7 @@ function startupChecks() {
     const WEEK = 5 * 24 * 3600 * 1000;
     if (Date.now() - Math.max(lastBackup, oldest) > WEEK) {
         const since = lastBackup ? `Die letzte Sicherung ist ${Math.floor((Date.now() - lastBackup) / 86400000)} Tage her.` : "Es wurde noch nie gesichert.";
-        if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt eine Sicherungsdatei speichern?\n\nTipp: Die Datei aufheben (z. B. in iCloud/Google Drive oder per Mail an dich). Mit „Sicherung laden“ kommt alles wieder zurück.`)) {
+        if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt eine Sicherungsdatei speichern?\n\nTipp: Die Datei gut aufheben (z. B. auf dem Computer oder einem USB-Stick). Mit „Sicherung laden“ kommt alles wieder zurück.`)) {
             if (IS_IOS) {
                 // iPhone: Teilen geht nur direkt nach einem Tippen – darum Menü öffnen
                 openMenu();
@@ -2745,7 +2872,13 @@ function openProductInfo(product, info) {
     document.addEventListener("keydown", (e) => {
       if (!infoModal || infoModal.classList.contains("hidden")) return;
       if (e.key === "Escape") closeProductInfo();
-      else if (e.key === "Tab") { e.preventDefault(); infoModal.querySelector(".info-close").focus(); }
+      else if (e.key === "Tab") {
+        // Fokus bleibt im Fenster: zwischen Schließen und Stern wechseln
+        e.preventDefault();
+        const f = [...infoModal.querySelectorAll("button")];
+        const i = f.indexOf(document.activeElement);
+        f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+      }
     });
     document.body.appendChild(infoModal);
   }
@@ -2768,7 +2901,18 @@ function openProductInfo(product, info) {
   const kurz = document.createElement("p");
   kurz.className = "info-kurz";
   kurz.textContent = info.kurz;
-  ht.append(h, sub, kurz);
+  const star = document.createElement("button");
+  star.type = "button";
+  star.className = "info-star";
+  const paintStar = () => {
+    const on = isFav(product.id);
+    star.classList.toggle("is-on", on);
+    star.setAttribute("aria-pressed", on ? "true" : "false");
+    star.textContent = on ? "★ Oben bei „Häufig“ – entfernen" : "☆ Oben bei „Häufig“ anzeigen";
+  };
+  star.onclick = () => { toggleFav(product.id); paintStar(); };
+  paintStar();
+  ht.append(h, sub, kurz, star);
   head.appendChild(ht);
   body.appendChild(head);
   info.abschnitte.forEach(([titel, text]) => {
@@ -2794,3 +2938,180 @@ function closeProductInfo(fromHistory) {
   if (infoReturnFocus && document.contains(infoReturnFocus)) infoReturnFocus.focus({ preventScroll: true });
   infoReturnFocus = null;
 }
+
+
+/* ══════════════════════════════════════════════════════════════════
+   Menge eintippen, „Häufig“-Reihe, Sonnenmodus, Einstellungen im Menü
+   (var statt let/const: wird schon während des Ladens aufgerufen)
+   ══════════════════════════════════════════════════════════════════ */
+
+/** Ab dieser Stückzahl fragt die App beim Speichern nach („Stimmt das?“) */
+var BIG_QTY = 50;
+/** Stand der Preisliste (products.json) – bei Preisänderungen mit anpassen */
+var PRICE_LIST_DATE = "15.12.2026";
+
+/** Menge im Lieferschein antippen -> Zahl direkt eingeben */
+function editQty(id, el) {
+    if (!cart[id]) return;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.pattern = "[0-9]*";
+    input.autocomplete = "off";
+    input.className = "qty qty-input";
+    input.value = String(cart[id].qty);
+    input.setAttribute("aria-label", "Menge eingeben");
+    el.replaceWith(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (save) => {
+        if (done) return;
+        done = true;
+        if (save && cart[id]) {
+            const n = parseInt(input.value.replace(/\D/g, ""), 10);
+            if (Number.isFinite(n) && n !== cart[id].qty) {
+                if (n <= 0) {
+                    const p = cart[id].product;
+                    if (confirm(`${pdfProductTitle({ name: p.name, variant: p.variant })} ${prettySize(p.size)} ganz aus dem Lieferschein nehmen?`.replace(/\s+ganz/, " ganz"))) {
+                        chCartQty(id, -cart[id].qty);
+                        return;
+                    }
+                } else {
+                    chCartQty(id, Math.min(n, 9999) - cart[id].qty);
+                    return;
+                }
+            }
+        }
+        renderCart();
+    };
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); finish(true); }
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
+    });
+    input.addEventListener("blur", () => finish(true));
+}
+
+/* ── „Häufig“: Produkte mit Stern zuerst, dann die meistverkauften ── */
+var FAV_MAX = 8;
+var favChips = {};
+
+function readFavs() {
+    try {
+        const v = JSON.parse(storeGet(STORE.favs) || "[]");
+        return Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
+    } catch { return []; }
+}
+
+function isFav(id) { return readFavs().includes(id); }
+
+function toggleFav(id) {
+    const f = readFavs();
+    const i = f.indexOf(id);
+    if (i >= 0) f.splice(i, 1); else f.push(id);
+    storeSet(STORE.favs, JSON.stringify(f));
+    renderFavs();
+    toast(i >= 0 ? "Stern entfernt" : "Oben bei „Häufig“ hinzugefügt");
+}
+
+function favLabel(p) {
+    if (p.category === "gift") return pdfProductTitle({ name: p.name }).replace(/^Geschenkspackung/, "Packung");
+    const main = p.gift ? p.name : (p.variant || p.name.replace(/^Bio[- ]/, ""));
+    return [main, prettySize(p.size)].filter(Boolean).join(" ");
+}
+
+function renderFavs(orders) {
+    const row = document.getElementById("favRow");
+    if (!row || !Object.keys(productsById).length) return;
+    const favs = readFavs().filter(id => productsById[id]);
+    const count = {};
+    (orders || readOrders()).forEach(o => (o.lines || []).forEach(l => {
+        const p = l && productsById[l.id];
+        if (p && !p.gift) count[l.id] = (count[l.id] || 0) + (Number(l.qty) || 0);
+    }));
+    const top = Object.keys(count).filter(id => !favs.includes(id)).sort((a, b) => count[b] - count[a]);
+    const list = favs.concat(top).slice(0, Math.max(FAV_MAX, favs.length));
+
+    row.textContent = "";
+    favChips = {};
+    row.classList.toggle("hidden", list.length === 0);
+    if (!list.length) return;
+    const label = document.createElement("span");
+    label.className = "fav-label";
+    label.textContent = "Häufig";
+    label.title = "Stern setzen: beim Produkt auf „i“ tippen";
+    const wrap = document.createElement("div");
+    wrap.className = "fav-chips";
+    list.forEach(id => {
+        const p = productsById[id];
+        const star = favs.includes(id);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "fav-chip" + (star ? " is-star" : "");
+        if (p.image) {
+            const img = document.createElement("img");
+            img.src = p.image; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+            img.onerror = () => img.remove();
+            b.appendChild(img);
+        }
+        const t = document.createElement("span");
+        t.className = "fav-name";
+        t.textContent = (star ? "★ " : "") + favLabel(p);
+        const badge = document.createElement("span");
+        badge.className = "fav-qty hidden";
+        b.append(t, badge);
+        b.title = `${pdfProductTitle({ name: p.name, variant: p.category === "gift" ? null : p.variant })} ${prettySize(p.size) || ""} – ${p.gift ? "Geschenk" : euro(p.price)}`.replace(/\s+–/, " –");
+        b.onclick = () => {
+            const pb = productButtons[id];
+            if (pb) pb.btn.onclick(); else { addToCart(id); addHistory.push(id); }
+            b.classList.remove("flash");
+            void b.offsetWidth;
+            b.classList.add("flash");
+        };
+        favChips[id] = { b, badge };
+        wrap.appendChild(b);
+    });
+    row.append(label, wrap);
+    updateFavBadges();
+}
+
+function updateFavBadges() {
+    for (const id in favChips) {
+        const q = cart[id] ? cart[id].qty : 0;
+        favChips[id].badge.textContent = q;
+        favChips[id].badge.classList.toggle("hidden", q === 0);
+        favChips[id].b.classList.toggle("in-cart", q > 0);
+    }
+}
+
+/* ── Sonnenmodus: helle Ansicht mit starkem Kontrast (für draußen) ── */
+function applyTheme(sun) {
+    document.documentElement.classList.toggle("theme-sun", sun);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = sun ? "#f4efe2" : "#1e2219";
+    const b = document.getElementById("btnTheme");
+    if (b) b.setAttribute("aria-pressed", sun ? "true" : "false");
+    const l = document.getElementById("btnThemeLabel");
+    if (l) l.textContent = sun ? "Dunkle Ansicht" : "Sonnenmodus (hell)";
+}
+applyTheme(storeGet(STORE.theme) === "hell");
+document.getElementById("btnTheme").onclick = () => {
+    const sun = !document.documentElement.classList.contains("theme-sun");
+    storeSet(STORE.theme, sun ? "hell" : "dunkel");
+    applyTheme(sun);
+};
+
+/* ── Gerätebuchstabe ändern, Stand der Preisliste ── */
+document.getElementById("btnDeviceLetter").onclick = () => {
+    const cur = deviceLetter();
+    if (cur && !confirm(
+        `Dieses Gerät hat den Buchstaben ${cur}.\n\n` +
+        "Nur ändern, wenn ein anderes Gerät denselben Buchstaben hat. " +
+        "Schon gespeicherte Nummern bleiben, wie sie sind.\n\nÄndern?")) return;
+    const l = askDeviceLetter(cur);
+    storeSet(STORE.device, l);
+    renderDeviceLetter();
+    toast(`Gerätebuchstabe: ${l}`);
+};
+renderDeviceLetter();
+document.getElementById("priceDate").textContent = PRICE_LIST_DATE;
