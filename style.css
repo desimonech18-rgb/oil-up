@@ -1424,7 +1424,7 @@ body.cart-is-empty .cart-empty { display: block; }
   .cart-head .cart-close { display: inline-flex; }
   .cart-head { padding: 0.6rem 0.75rem; }
   .cart-head-actions .btn-ghost span { display: none; }
-  .cart-head-actions .btn-ghost { width: 44px; padding: 0; height: 44px; }
+  .cart-head-actions .btn-ghost { width: 44px; padding: 0; height: 44px; flex-shrink: 0; }
   .cart-head-actions .btn-ghost--danger { margin-left: 10px; }   /* Abstand: Leeren nicht aus Versehen statt „Letztes weg“ */
   .cart-body { padding: 0.5rem 0.9rem 1rem; }
   .cart-actions { padding-left: 0.75rem; padding-right: 0.75rem; grid-template-columns: 1.4fr 1fr; }

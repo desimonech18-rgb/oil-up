@@ -84,17 +84,21 @@ function resetSale() {
     renderCart();
 }
 
+let closeUndoToast = null;
 // Papierkorb: leert sofort, aber mit „Rückgängig“ (ein Fehltipp am Markt kostet sonst alles)
 btnClearCart.onclick = () => {
     saveSale();
     const snapshot = storeGet(STORE.sale);
     resetSale();
     if (!snapshot) return;
-    toast("Lieferschein geleert", "warn", {
+    closeUndoToast = toast("Lieferschein geleert", "warn", {
         label: "Rückgängig",
         fn: () => {
+            closeUndoToast = null;
             cart = {};
             discounts = {};
+            // sonst hält renderCart die Summe von Hand für „veraltet“ und verwirft sie
+            delete lblTotal.dataset.calc;
             storeSet(STORE.sale, snapshot);
             restoreSale();
             ensureReceiptNumber();
@@ -650,6 +654,8 @@ function backupOrders() {
     version: 1,
     created: new Date().toISOString(),
     seq: storeGet(STORE.seq) || "0",
+    // falls das Archiv einmal beschädigt war: die geretteten Rohdaten mitsichern
+    beschaedigt: storeGet(STORE.orders + ".beschaedigt") || undefined,
     closedDays: readClosedDays(),
     orders
   };
@@ -657,7 +663,7 @@ function backupOrders() {
   const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
   const done = () => {
     storeSet(STORE.lastBackup, String(Date.now()));
-    toast(`Sicherung mit ${orders.length} Lieferscheinen gespeichert`);
+    toast(`Sicherung mit ${orders.length} ${orders.length === 1 ? "Lieferschein" : "Lieferscheinen"} gespeichert`);
   };
   // iPhone/iPad: über das Teilen-Menü („In Dateien sichern“, Mail, Drive …) –
   // ein normaler Download landet dort oft nicht zuverlässig in „Dateien“.
@@ -1043,6 +1049,7 @@ function toast(message, type = "ok", action = null) {
     toastHost.appendChild(el);
 
     setTimeout(close, action ? 7000 : type === "ok" ? 2200 : 5000);
+    return close;
 }
 
 /* ── Laufenden Verkauf sichern / wiederherstellen ── */
@@ -1221,6 +1228,7 @@ function stampFrom(ts) {
     return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} – ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+let rescueWarned = false;
 function readOrders() {
     const raw = storeGet(STORE.orders);
     if (!raw) return [];
@@ -1231,7 +1239,8 @@ function readOrders() {
     // Beschädigtes Archiv: Rohdaten vor dem nächsten Speichern in Sicherheit
     // bringen, damit sie nicht überschrieben werden (Rettung über die Sicherung)
     const rescueKey = STORE.orders + ".beschaedigt";
-    if (storeGet(rescueKey) !== raw) {
+    if (storeGet(rescueKey) !== raw && !rescueWarned) {
+        rescueWarned = true;
         storeSet(rescueKey, raw);
         toast("Archiv war beschädigt – alte Daten wurden extra aufgehoben. Bitte Sicherung machen.", "error");
     }
@@ -1655,6 +1664,8 @@ function chDiscountQty(productId, changeValue){
 
 
 function addToCart(productId, qty = 1) {
+  // Neuer Verkauf begonnen: „Rückgängig“ vom Leeren gilt nicht mehr
+  if (closeUndoToast) { closeUndoToast(); closeUndoToast = null; }
   const product = productsById[productId];
   if (!product) {
     return;
@@ -2411,7 +2422,7 @@ function buildDayReportDoc(day, orders) {
     list.forEach(o => {
         const name = (o.customer && o.customer.name) || "–";
         const short = doc.splitTextToSize(name, R - 90 - 40 - (L + 132))[0];
-        row([[time(o.ts), L], [o.no, L + 42], [short, L + 132], [o.items, R - 90, "right"], [euro(Number(o.total) || 0), R, "right"]]);
+        row([[time(o.ts), L], [doc.splitTextToSize(String(o.no), 86)[0], L + 42], [short, L + 132], [o.items, R - 90, "right"], [euro(Number(o.total) || 0), R, "right"]]);
     });
     y += 14;
 
@@ -2477,7 +2488,13 @@ function startupChecks() {
     if (Date.now() - Math.max(lastBackup, oldest) > WEEK) {
         const since = lastBackup ? `Die letzte Sicherung ist ${Math.floor((Date.now() - lastBackup) / 86400000)} Tage her.` : "Es wurde noch nie gesichert.";
         if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt eine Sicherungsdatei speichern?\n\nTipp: Die Datei aufheben (z. B. in iCloud/Google Drive oder per Mail an dich). Mit „Sicherung laden“ kommt alles wieder zurück.`)) {
-            backupOrders();
+            if (IS_IOS) {
+                // iPhone: Teilen geht nur direkt nach einem Tippen – darum Menü öffnen
+                openMenu();
+                toast("Bitte unten auf „Sicherung speichern“ tippen", "warn");
+            } else {
+                backupOrders();
+            }
         } else {
             // In einer Woche wieder erinnern
             storeSet(STORE.lastBackup, String(Date.now()));
