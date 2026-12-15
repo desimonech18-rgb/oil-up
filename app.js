@@ -596,7 +596,7 @@ function shareOrder(order) {
       if (err && err.name === "AbortError") return;   // selbst abgebrochen
       if (err && err.name === "NotAllowedError") {
         // Nach einer Rückfrage erlaubt der Browser das Teilen erst nach einem neuen Tippen
-        toast(`Lieferschein ${order.no} gespeichert`, "ok", {
+        toast("Zum Senden bitte noch einmal tippen (geht auch später im Archiv)", "ok", {
           label: "Jetzt senden", ms: 30000,
           fn: () => share().catch(e => { if (!e || e.name !== "AbortError") fallback(); })
         });
