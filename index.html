@@ -196,8 +196,8 @@
         <button id="btnCloseCart" class="btn-icon cart-close" type="button" aria-label="Zurück zu den Produkten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
         <h2>Lieferschein <span id="cartCount" class="cart-badge is-empty">0</span></h2>
         <div class="cart-head-actions">
-          <button id="btnUndoLast" class="btn-ghost" type="button" title="Zuletzt eingegebenes Produkt entfernen" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Letztes weg</span></button>
-          <button id="btnClearCart" class="btn-ghost btn-ghost--danger" type="button" title="Alles entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Leeren</span></button>
+          <button id="btnUndoLast" class="btn-ghost" type="button" title="Zuletzt eingegebenes Produkt entfernen" aria-label="Letztes Produkt entfernen" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Letztes weg</span></button>
+          <button id="btnClearCart" class="btn-ghost btn-ghost--danger" type="button" title="Alles entfernen" aria-label="Lieferschein leeren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Leeren</span></button>
         </div>
       </div>
 
@@ -214,7 +214,7 @@
             <span class="summary-label">Summe <span class="total-hint">antippen zum Ändern</span></span>
             <div class="total-input-wrap">
               <input id="lblTotal" class="summary-value total-editable" value="0,00 €" readonly inputmode="decimal" />
-              <button id="btnClearOverride" class="btn-clear-override hidden" type="button" title="Berechnete Summe wiederherstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+              <button id="btnClearOverride" class="btn-clear-override hidden" type="button" title="Berechnete Summe wiederherstellen" aria-label="Berechnete Summe wiederherstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
             </div>
           </div>
           <div class="summary-row cash-row">
@@ -253,7 +253,7 @@
 
           <div class="field-grid">
             <div class="field"><label for="customernumber">Telefon</label><input id="customernumber" type="tel" placeholder="+43 …" /></div>
-            <div class="field"><label for="reciptid">Lieferschein-Nr.</label><input id="reciptid" type="tel" placeholder="00000000" /></div>
+            <div class="field"><label for="reciptid">Lieferschein-Nr.</label><input id="reciptid" type="text" inputmode="numeric" autocomplete="off" placeholder="kommt beim Speichern" /></div>
             <div class="field field--wide"><label for="customeraddress">Adresse</label><input id="customeraddress" type="text" placeholder="Straße, PLZ Ort" /></div>
             <div class="field field--wide"><label for="info">Notiz</label><textarea id="info" placeholder="Zusätzliche Infos für den Lieferschein"></textarea></div>
           </div>

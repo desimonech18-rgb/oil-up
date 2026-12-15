@@ -84,7 +84,25 @@ function resetSale() {
     renderCart();
 }
 
-btnClearCart.onclick = resetSale;
+// Papierkorb: leert sofort, aber mit „Rückgängig“ (ein Fehltipp am Markt kostet sonst alles)
+btnClearCart.onclick = () => {
+    saveSale();
+    const snapshot = storeGet(STORE.sale);
+    resetSale();
+    if (!snapshot) return;
+    toast("Lieferschein geleert", "warn", {
+        label: "Rückgängig",
+        fn: () => {
+            cart = {};
+            discounts = {};
+            storeSet(STORE.sale, snapshot);
+            restoreSale();
+            ensureReceiptNumber();
+            renderCart();
+            toast("Wiederhergestellt");
+        }
+    });
+};
 
 btnDiscountZ.onclick = () => {
   global_discount = global_discount === 0.1 ? 0 : 0.1;
@@ -350,7 +368,7 @@ function buildPDFDoc(order) {
 function pdfFileName(order) {
   const ts = order ? order.ts : Date.now();
   const no = order ? order.no : (recipt.value.trim() || "ohne-nr");
-  return `Colline_Lieferschein_${no}_${new Date(ts).toISOString().slice(0, 10)}.pdf`;
+  return `Colline_Lieferschein_${no}_${dayKey(ts)}.pdf`;
 }
 
 /** Download anstoßen. Auf iOS öffnet Safari das PDF statt es direkt zu speichern. */
@@ -455,16 +473,17 @@ function buildPrintSheet(o) {
     if (diff !== 0) row(diff < 0 ? "Nachlass (vereinbarter Preis)" : "Aufschlag (vereinbarter Preis)", (diff < 0 ? "- " : "+ ") + euro(Math.abs(diff)));
   }
   row("Warenwert", euro(o.total), "ps-total");
-  printSheet.append(sums);
-  printSheet.append(el("div", "ps-notice", NOT_INVOICE_LINE));
-
+  // Summen, Hinweis, Dank und Absender bleiben zusammen – nie allein auf einer neuen Seite
+  const end = el("div", "ps-end");
+  end.append(sums, el("div", "ps-notice", NOT_INVOICE_LINE));
   if (c.info) {
     const n = el("div", "ps-info");
     n.append(el("div", "ps-label", "HINWEIS"), el("div", null, c.info));
-    printSheet.append(n);
+    end.append(n);
   }
-  printSheet.append(el("div", "ps-foot", "Grazie mille – vielen Dank für Ihren Einkauf!"));
-  printSheet.append(el("div", "ps-sender", SENDER_LINE));
+  end.append(el("div", "ps-foot", "Grazie mille – vielen Dank für Ihren Einkauf!"));
+  end.append(el("div", "ps-sender", SENDER_LINE));
+  printSheet.append(end);
 
   // Rahmen-Tabelle: Seitenränder oben/unten als wiederholter Kopf/Fuß.
   // So kann @page oben/unten 0 Rand haben – der Browser druckt dann KEINE
@@ -593,7 +612,7 @@ function exportOrdersCSV() {
 
   const a = document.createElement("a");
   a.href = url;
-  a.download = `Colline_Belege_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `Colline_Belege_${dayKey(Date.now())}.csv`;
   a.style.display = "none";
   document.body.appendChild(a);
   a.click();
@@ -634,10 +653,29 @@ function backupOrders() {
     closedDays: readClosedDays(),
     orders
   };
-  downloadBlob(new Blob([JSON.stringify(data)], { type: "application/json" }),
-    `Colline_Sicherung_${new Date().toISOString().slice(0, 10)}.json`);
-  storeSet(STORE.lastBackup, String(Date.now()));
-  toast(`Sicherung mit ${orders.length} Lieferscheinen gespeichert`);
+  const fileName = `Colline_Sicherung_${dayKey(Date.now())}.json`;
+  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+  const done = () => {
+    storeSet(STORE.lastBackup, String(Date.now()));
+    toast(`Sicherung mit ${orders.length} Lieferscheinen gespeichert`);
+  };
+  // iPhone/iPad: über das Teilen-Menü („In Dateien sichern“, Mail, Drive …) –
+  // ein normaler Download landet dort oft nicht zuverlässig in „Dateien“.
+  if (IS_IOS && typeof File === "function") {
+    const file = new File([blob], fileName, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] })
+        .then(done)
+        .catch(err => {
+          if (err && err.name === "AbortError") { toast("Sicherung abgebrochen – nicht gespeichert", "warn"); return; }
+          downloadBlob(blob, fileName);
+          toast("Sicherung geöffnet – bitte über Teilen → „In Dateien sichern“ ablegen", "warn");
+        });
+      return;
+    }
+  }
+  downloadBlob(blob, fileName);
+  done();
 }
 
 /** Prüft einen Beleg aus einer Sicherungsdatei; unbrauchbare werden verworfen. */
@@ -796,6 +834,7 @@ function formatEuro(value) {
  */
 function parseAmount(text) {
     let t = String(text ?? "").replace(/[€\s\u00a0\u202f']/g, "");
+    t = t.replace(/[.,][-–]+$/, "");     // „50,-“ / „50.–“ = 50 Euro
     if (!t) return NaN;
     const lastComma = t.lastIndexOf(","), lastDot = t.lastIndexOf(".");
     if (lastComma >= 0 && lastDot >= 0) {
@@ -848,6 +887,8 @@ function updateChange() {
 // Klick macht das Summenfeld editierbar
 lblTotal.addEventListener('click', function () {
     if (!this.readOnly) return;
+    // Stand vor dem Bearbeiten merken (für Abbrechen/Escape)
+    this.dataset.prevOverride = this.dataset.override ?? "";
     this.readOnly = false;
     this.classList.add('total-editable--active');
     const v = getTotalFromInput();
@@ -866,9 +907,17 @@ lblTotal.addEventListener('blur', function () {
         raw = NaN;
     }
     if (!isNaN(raw)) raw = round2(raw);
-    if (!isNaN(raw) && raw !== calc && (raw === 0 || raw > calc) &&
+    // Nachfragen bei 0, mehr als berechnet oder mehr als 20 % weniger (Tippfehler „13“ statt „131“)
+    let cancelled = false;
+    if (!isNaN(raw) && raw !== calc && (raw === 0 || raw > calc || raw < calc * 0.8) &&
         !confirm(`Summe von Hand: ${euro(raw)}\nBerechnet wären: ${euro(calc)}\n\nStimmt das?`)) {
-        raw = NaN;
+        cancelled = true;
+    }
+    const prev = this.dataset.prevOverride;
+    delete this.dataset.prevOverride;
+    if (cancelled) {
+        // Abgebrochen: vorherigen Stand behalten (auch eine frühere Summe von Hand)
+        raw = prev !== undefined && prev !== "" ? parseFloat(prev) : NaN;
     }
 
     if (!isNaN(raw) && raw !== calc) {
@@ -889,6 +938,20 @@ lblTotal.addEventListener('blur', function () {
 lblTotal.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
     if (e.key === 'Escape') {
+        // Nur die Eingabe verwerfen: eine vorher gesetzte Summe von Hand bleibt
+        const prev = this.dataset.prevOverride;
+        delete this.dataset.prevOverride;
+        if (prev) {
+            this.dataset.override = prev;
+            this.readOnly = true;
+            this.classList.remove('total-editable--active');
+            this.value = formatEuro(parseFloat(prev));
+            btnClearOverride.classList.remove('hidden');
+            updateChange();
+            renderCartBar();
+            saveSale();
+            return;
+        }
         delete this.dataset.override;
         this.readOnly = true;
         this.classList.remove('total-editable--active');
@@ -912,7 +975,7 @@ btnClearOverride.addEventListener('click', function () {
 });
 
 recipt.addEventListener('input', () => {
-    const clean = recipt.value.replace(/\D/g, '').slice(0, 12);
+    const clean = recipt.value.replace(/[^\d-]/g, '').slice(0, 20);
     if (clean !== recipt.value) recipt.value = clean;
 });
 
@@ -933,7 +996,8 @@ const STORE = {
     seq: "colline.receiptSeq.v1",
     orders: "colline.orders.v1",
     closedDays: "colline.closedDays.v1",   // Tage, für die ein Tagesabschluss erstellt wurde
-    lastBackup: "colline.lastBackup.v1"    // Zeitpunkt der letzten Sicherung
+    lastBackup: "colline.lastBackup.v1",   // Zeitpunkt der letzten Sicherung
+    daySeq: "colline.daySeq.v1"            // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
 };
 
 function storeGet(key) {
@@ -950,18 +1014,35 @@ function storeRemove(key) {
 
 
 /* ── Toast-Meldungen ── */
-function toast(message, type = "ok") {
+/**
+ * Kurze Meldung unten. Warnungen/Fehler bleiben länger stehen und lassen sich
+ * antippen zum Schließen. Optional mit Knopf (z. B. „Rückgängig“).
+ */
+function toast(message, type = "ok", action = null) {
     if (!toastHost) return;
 
     const el = document.createElement("div");
-    el.className = `toast toast--${type}`;
-    el.textContent = message;
-    toastHost.appendChild(el);
-
-    setTimeout(() => {
+    el.className = `toast toast--${type}` + (action || type !== "ok" ? " toast--tap" : "");
+    el.appendChild(document.createTextNode(message));
+    let closed = false;
+    const close = () => {
+        if (closed) return;
+        closed = true;
         el.classList.add("toast--out");
         setTimeout(() => el.remove(), 300);
-    }, 2200);
+    };
+    if (action) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "toast-action";
+        b.textContent = action.label;
+        b.onclick = (e) => { e.stopPropagation(); close(); action.fn(); };
+        el.appendChild(b);
+    }
+    if (type !== "ok" || action) el.addEventListener("click", close);
+    toastHost.appendChild(el);
+
+    setTimeout(close, action ? 7000 : type === "ok" ? 2200 : 5000);
 }
 
 /* ── Laufenden Verkauf sichern / wiederherstellen ── */
@@ -1036,7 +1117,8 @@ function restoreSale() {
         customername.value = c.name || "";
         customernumber.value = c.number || "";
         customeraddress.value = c.address || "";
-        recipt.value = c.recipt || "";
+        // Alte, vorab vergebene Nummern (00000012) verwerfen – die neue kommt beim Speichern
+        recipt.value = /^0{2,}\d{1,6}$/.test(c.recipt || "") ? "" : (c.recipt || "");
         info.value = c.info || "";
 
         if (data.override !== null && data.override !== undefined) {
@@ -1052,40 +1134,74 @@ function restoreSale() {
 
 
 /* ── Lieferscheinnummer ── */
-/** Nächste freie Nummer: höher als die gemerkte UND höher als jede gespeicherte. */
-/** "5" und "00000005" sind dieselbe Nummer */
+/* Aufbau: TTMMJJ-HHMM-NN, z. B. 151226-1415-03
+   = Datum · Uhrzeit beim Speichern · laufende Nummer des Tages auf diesem Gerät.
+   Vergeben wird sie erst beim Speichern (dann stimmt die Uhrzeit). Eine von Hand
+   eingetippte Nummer bleibt, sofern sie noch frei ist. */
+
+/** Vergleichbare Form: nur Ziffern, ohne führende Nullen („5“ = „00000005“) */
+function noKey(v) {
+    return String(v ?? "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+}
+
+/** Gleiche Nummer? */
 function sameNo(a, b) {
-    const x = parseInt(a, 10), y = parseInt(b, 10);
-    return !isNaN(x) && !isNaN(y) ? x === y : String(a) === String(b);
+    const x = noKey(a), y = noKey(b);
+    return x && y ? x === y : String(a) === String(b);
 }
 
-/** Nummer einheitlich schreiben: nur Ziffern, mindestens 8 Stellen */
+/** Von Hand eingetippte Nummer säubern: nur Ziffern und Bindestriche */
 function normalizeNo(v) {
-    const d = String(v || "").replace(/\D/g, "");
-    return d ? d.padStart(8, "0") : "";
+    const t = String(v || "").replace(/[^\d-]/g, "").replace(/^-+|-+$/g, "").slice(0, 20);
+    if (!/\d/.test(t)) return "";
+    // reine Ziffern wie früher auf 8 Stellen auffüllen
+    return /^\d+$/.test(t) ? t.padStart(8, "0") : t;
 }
 
-function nextReceiptNumber() {
-    let last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
+const pad2 = x => String(x).padStart(2, "0");
+
+/** Präfix aus Datum und Uhrzeit: TTMMJJ-HHMM */
+function noPrefix(ts) {
+    const d = new Date(ts);
+    return `${pad2(d.getDate())}${pad2(d.getMonth() + 1)}${pad2(d.getFullYear() % 100)}-${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+}
+
+/** Laufende Nummer des Tages: höher als jede heute schon vergebene (auch gelöschte) */
+function nextDayCounter(ts) {
+    const day = dayKey(ts);
+    const date = noPrefix(ts).slice(0, 6);
+    let last = 0;
+    const stored = String(storeGet(STORE.daySeq) || "").split(":");
+    if (stored[0] === day) last = parseInt(stored[1], 10) || 0;
+    const re = new RegExp("^" + date + "-\\d{4}-(\\d+)$");
     readOrders().forEach(o => {
-        const n = parseInt(o.no, 10);
-        if (!isNaN(n) && n > last && n < 1e12) last = n;
+        const m = re.exec(String(o.no || ""));
+        if (m) last = Math.max(last, parseInt(m[1], 10) || 0);
     });
-    return String(last + 1).padStart(8, "0");
+    return last + 1;
 }
 
-/** Füllt die Nummer nur, wenn das Feld leer ist – manuelle Eingaben bleiben. */
-function ensureReceiptNumber() {
-    if (!recipt.value.trim()) recipt.value = nextReceiptNumber();
+/** Nächste freie Nummer für den Zeitpunkt ts */
+function nextReceiptNumber(ts = Date.now()) {
+    const orders = readOrders();
+    let n = nextDayCounter(ts);
+    let no;
+    do { no = `${noPrefix(ts)}-${pad2(n++)}`; } while (orders.some(o => sameNo(o.no, no)));
+    return no;
 }
 
-/** Merkt sich die verwendete Nummer, damit die nächste darauf aufbaut. */
-function commitReceiptNumber() {
-    const n = parseInt(recipt.value, 10);
-    const last = parseInt(storeGet(STORE.seq) || "0", 10) || 0;
-    // Nie zurückzählen: eine von Hand eingetippte kleinere Nummer
-    // darf die Zählung nicht zurücksetzen (sonst doppelte Nummern)
-    if (!isNaN(n) && n > last && n < 1e12) storeSet(STORE.seq, String(n));
+/** Früher wurde die Nummer schon vorab ins Feld geschrieben – jetzt erst beim Speichern. */
+function ensureReceiptNumber() { /* absichtlich leer */ }
+
+/** Merkt sich den Tageszähler, damit nach Löschen keine Nummer doppelt vergeben wird. */
+function commitReceiptNumber(no, ts) {
+    const m = /^\d{6}-\d{4}-(\d+)$/.exec(String(no || ""));
+    if (!m || noPrefix(ts).slice(0, 6) !== String(no).slice(0, 6)) return;
+    const day = dayKey(ts);
+    const stored = String(storeGet(STORE.daySeq) || "").split(":");
+    const cur = stored[0] === day ? parseInt(stored[1], 10) || 0 : 0;
+    const n = parseInt(m[1], 10);
+    if (n > cur) storeSet(STORE.daySeq, `${day}:${n}`);
 }
 
 
@@ -1110,10 +1226,16 @@ function readOrders() {
     if (!raw) return [];
     try {
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
+        if (Array.isArray(parsed)) return parsed;
+    } catch { /* unten: beschädigt */ }
+    // Beschädigtes Archiv: Rohdaten vor dem nächsten Speichern in Sicherheit
+    // bringen, damit sie nicht überschrieben werden (Rettung über die Sicherung)
+    const rescueKey = STORE.orders + ".beschaedigt";
+    if (storeGet(rescueKey) !== raw) {
+        storeSet(rescueKey, raw);
+        toast("Archiv war beschädigt – alte Daten wurden extra aufgehoben. Bitte Sicherung machen.", "error");
     }
+    return [];
 }
 
 function writeOrders(orders) {
@@ -1128,7 +1250,6 @@ function saveOrder(opts = {}) {
     }
 
     recipt.value = normalizeNo(recipt.value);
-    if (!recipt.value) ensureReceiptNumber();
 
     // Bar gegeben kleiner als die Summe? Kurz nachfragen (Tippfehler abfangen)
     const givenNow = parseMoney(givenInput.value);
@@ -1137,6 +1258,9 @@ function saveOrder(opts = {}) {
         return null;
     }
 
+    // Nummer erst jetzt vergeben: Datum und Uhrzeit des Speicherns
+    if (!recipt.value) recipt.value = nextReceiptNumber(Date.now());
+
     let order = snapshotOrder();
     const orders = readOrders();
     // Eine Nummer gehört immer nur zu EINEM Lieferschein (egal an welchem Tag):
@@ -1144,7 +1268,7 @@ function saveOrder(opts = {}) {
     let idx = -1;
     if (orders.some(o => sameNo(o.no, order.no))) {
         const taken = order.no;
-        recipt.value = nextReceiptNumber();
+        recipt.value = nextReceiptNumber(Date.now());
         order = snapshotOrder();
         toast(`Nr. ${taken} war schon vergeben – gespeichert als Nr. ${order.no}`, "warn");
         opts.quiet = true;
@@ -1164,7 +1288,7 @@ function saveOrder(opts = {}) {
         return null;
     }
 
-    commitReceiptNumber();
+    commitReceiptNumber(order.no, order.ts);
     savedKey = order.key;
     saveSale();
     renderOrders();
@@ -1175,7 +1299,7 @@ function saveOrder(opts = {}) {
 
 function deleteOrder(key) {
     const orders = readOrders().filter(o => o.key !== key);
-    writeOrders(orders);
+    if (!writeOrders(orders)) { toast("Löschen hat nicht geklappt – Speicher voll?", "error"); return; }
     renderOrders();
     showOrderList();
     toast("Beleg gelöscht", "warn");
@@ -1196,7 +1320,19 @@ function showStorageNotice() {
    Seitenmenü
    ══════════════════════════════════════════════════════════════════ */
 
+/* Verlaufseinträge für Fenster, damit die Zurück-Taste sie schließt */
+let skipPop = 0;
+function pushLayer(name) {
+    history.pushState({ layer: name }, "");
+}
+function popLayer(name) {
+    // Selbst geschlossen: den eigenen Verlaufseintrag wieder entfernen
+    if (history.state && history.state.layer === name) { skipPop++; history.back(); }
+}
+
 function openMenu() {
+    sideMenu.inert = false;
+    pushLayer("menu");
     renderOrders();
     showOrderList();
     sideMenu.classList.add("open");
@@ -1206,7 +1342,10 @@ function openMenu() {
     document.body.style.overflow = "hidden";
 }
 
-function closeMenu() {
+function closeMenu(fromHistory) {
+    if (!sideMenu.classList.contains("open")) return;
+    sideMenu.inert = true;   // geschlossen: per Tab nicht erreichbar
+    if (!fromHistory) popLayer("menu");
     sideMenu.classList.remove("open");
     menuOverlay.classList.add("hidden");
     sideMenu.setAttribute("aria-hidden", "true");
@@ -1229,8 +1368,9 @@ function showOrderDetail(order) {
 }
 
 btnMenu.onclick = () => (sideMenu.classList.contains("open") ? closeMenu() : openMenu());
-btnCloseMenu.onclick = closeMenu;
-menuOverlay.onclick = closeMenu;
+btnCloseMenu.onclick = () => closeMenu();
+menuOverlay.onclick = () => closeMenu();
+sideMenu.inert = true;
 btnBackToList.onclick = showOrderList;
 
 document.addEventListener("keydown", e => {
@@ -1297,7 +1437,7 @@ function renderOrders() {
             const meta = document.createElement("div");
             meta.className = "order-row-meta";
             const time = new Date(o.ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
-            meta.textContent = [time, `${o.items} Produkte`, o.customer && o.customer.name]
+            meta.textContent = [time, `${o.items} ${o.items === 1 ? "Produkt" : "Produkte"}`, o.customer && o.customer.name]
                 .filter(Boolean).join(" · ");
 
             left.appendChild(no);
@@ -1895,13 +2035,12 @@ function listProductsByCategory(product) {
   // Durchsuchbarer Text: Name, Variante, Größe und Artikelnummer
   const haystack = [product.name, product.variant, product.size, product.id]
     .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
+    .join(" ");
 
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "product-btn" + (product.gift ? " product-btn--gift" : "");
-  btn.dataset.search = haystack;
+  btn.dataset.search = searchNorm(haystack);
   btn.onclick = () => {
     addToCart(product.id);
     addHistory.push(product.id);
@@ -2062,8 +2201,16 @@ document.getElementById("cartBarGo").onclick = () => openCart();
 
 
 /* ── Produktsuche ── */
+/** Suche ohne Umlaut-Probleme: „olivenol“, „olivenoel“ und „olivenöl“ finden dasselbe */
+function searchNorm(text) {
+  return String(text || "").toLowerCase()
+    .replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u");
+}
+
 function filterProducts() {
-  const query = productSearch.value.trim().toLowerCase();
+  const query = searchNorm(productSearch.value.trim());
   const terms = query.split(/\s+/).filter(Boolean);
   let visibleTotal = 0;
 
@@ -2149,7 +2296,7 @@ getProducts()
     renderOrders();
 
     if (restored) {
-      toast(`Warenkorb wiederhergestellt (${cartItemCount()} Produkte)`);
+      toast(`Warenkorb wiederhergestellt (${cartItemCount()} ${cartItemCount() === 1 ? "Produkt" : "Produkte"})`);
     }
   })
   .catch(err => {
@@ -2175,16 +2322,31 @@ function readClosedDays() {
     } catch { return {}; }
 }
 
+/** Fingerabdruck der Lieferscheine eines Tages (welche + Summe), damit ein
+    gelöschter und ein neuer Beleg nicht als „unverändert“ durchgehen. */
+function daySignature(day) {
+    const list = readOrders().filter(o => o.day === day)
+        .map(o => `${o.key}:${o.total}`).sort().join("|");
+    let h = 5381;
+    for (let i = 0; i < list.length; i++) h = ((h * 33) ^ list.charCodeAt(i)) >>> 0;
+    return "s" + h.toString(36);
+}
+
 function markDayClosed(day) {
     const days = readClosedDays();
-    days[day] = readOrders().filter(o => o.day === day).length;
+    days[day] = daySignature(day);
     storeSet(STORE.closedDays, JSON.stringify(days));
 }
 
-/** Abgeschlossen = Abschluss erstellt und seitdem kein neuer Lieferschein dazugekommen */
+/** Abgeschlossen = Abschluss erstellt und seitdem nichts verändert */
 function isDayClosed(day) {
     const closedAt = readClosedDays()[day];
-    return closedAt !== undefined && closedAt >= readOrders().filter(o => o.day === day).length;
+    if (closedAt === undefined) return false;
+    if (typeof closedAt === "number") {
+        // alte Form (nur Anzahl): ab jetzt auf Fingerabdruck umstellen
+        return closedAt >= readOrders().filter(o => o.day === day).length;
+    }
+    return closedAt === daySignature(day);
 }
 
 function dayLabel(day) {
@@ -2244,12 +2406,12 @@ function buildDayReportDoc(day, orders) {
     row([["Summe des Tages", L], [euro(sum("total")), R, "right"]], { bold: true, size: 12, gap: 28 });
 
     row([["Lieferscheine", L]], { bold: true, size: 12, gap: 18 });
-    row([["Zeit", L], ["Nr.", L + 50], ["Kunde", L + 120], ["Stück", R - 90, "right"], ["Summe", R, "right"]], { bold: true });
+    row([["Zeit", L], ["Nr.", L + 42], ["Kunde", L + 132], ["Stück", R - 90, "right"], ["Summe", R, "right"]], { bold: true });
     rule();
     list.forEach(o => {
         const name = (o.customer && o.customer.name) || "–";
-        const short = doc.splitTextToSize(name, R - 90 - 50 - (L + 120))[0];
-        row([[time(o.ts), L], [o.no, L + 50], [short, L + 120], [o.items, R - 90, "right"], [euro(Number(o.total) || 0), R, "right"]]);
+        const short = doc.splitTextToSize(name, R - 90 - 40 - (L + 132))[0];
+        row([[time(o.ts), L], [o.no, L + 42], [short, L + 132], [o.items, R - 90, "right"], [euro(Number(o.total) || 0), R, "right"]]);
     });
     y += 14;
 
@@ -2310,7 +2472,8 @@ function startupChecks() {
 
     const lastBackup = Number(storeGet(STORE.lastBackup)) || 0;
     const oldest = Math.min(...orders.map(o => o.ts));
-    const WEEK = 7 * 24 * 3600 * 1000;
+    // Alle 5 Tage erinnern (Safari löscht Daten unbenutzter Seiten nach ca. 7 Tagen)
+    const WEEK = 5 * 24 * 3600 * 1000;
     if (Date.now() - Math.max(lastBackup, oldest) > WEEK) {
         const since = lastBackup ? `Die letzte Sicherung ist ${Math.floor((Date.now() - lastBackup) / 86400000)} Tage her.` : "Es wurde noch nie gesichert.";
         if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt eine Sicherungsdatei speichern?\n\nTipp: Die Datei aufheben (z. B. in iCloud/Google Drive oder per Mail an dich). Mit „Sicherung laden“ kommt alles wieder zurück.`)) {
@@ -2429,19 +2592,25 @@ function openCart() {
     document.body.classList.add("cart-open");
     cartPanel.setAttribute("aria-modal", "true");
     cartPanel.querySelector(".cart-body").scrollTop = 0;
-    history.pushState({ cart: true }, "");
+    pushLayer("cart");
 }
 
 function closeCart(fromHistory) {
     if (!document.body.classList.contains("cart-open")) return;
     document.body.classList.remove("cart-open");
     cartPanel.removeAttribute("aria-modal");
-    if (!fromHistory && history.state && history.state.cart) history.back();
+    if (!fromHistory) popLayer("cart");
 }
 
 document.getElementById("btnCloseCart").onclick = () => closeCart();
-// Zurück-Taste (Android/Browser) schließt das Blatt statt die Seite zu verlassen
-window.addEventListener("popstate", () => closeCart(true));
+// Zurück-Taste (Android/Browser) schließt das oberste Fenster (Info, Menü,
+// Lieferschein-Blatt) statt die Seite zu verlassen
+window.addEventListener("popstate", () => {
+    if (skipPop > 0) { skipPop--; return; }
+    if (infoModal && !infoModal.classList.contains("hidden")) closeProductInfo(true);
+    else if (sideMenu.classList.contains("open")) closeMenu(true);
+    else closeCart(true);
+});
 sheetQuery.addEventListener("change", () => { if (!sheetQuery.matches) closeCart(); });
 
 // ── Info-Fenster zu einem Produkt ──
@@ -2495,13 +2664,15 @@ function openProductInfo(product, info) {
     body.appendChild(sec);
   });
   infoReturnFocus = document.activeElement;
+  if (infoModal.classList.contains("hidden")) pushLayer("info");
   infoModal.classList.remove("hidden");
   body.scrollTop = 0;
   infoModal.querySelector(".info-close").focus();
 }
-function closeProductInfo() {
+function closeProductInfo(fromHistory) {
   if (!infoModal || infoModal.classList.contains("hidden")) return;
   infoModal.classList.add("hidden");
+  if (fromHistory !== true) popLayer("info");
   if (infoReturnFocus && document.contains(infoReturnFocus)) infoReturnFocus.focus({ preventScroll: true });
   infoReturnFocus = null;
 }
