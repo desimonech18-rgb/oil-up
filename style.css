@@ -43,7 +43,7 @@
   --terra: #c8673d;
   --terra-hover: #d77548;
   --green: #5e7a2c;
-  --green-hover: #6b8a33;
+  --green-hover: #536d27;
   --green-dark: #3d5222;
   --green-dark-hover: #485f29;
   --gold: #d6b16a;
@@ -1669,9 +1669,8 @@ body.cart-is-empty .cart-empty { display: block; }
   .ps-small { font-size: 9pt; color: #767266; }
   .ps-note { text-align: right; font-size: 8.5pt; font-style: italic; color: #767266; padding: 2pt 6pt; }
   .ps-info { margin-top: 18pt; break-inside: avoid; white-space: pre-line; }
-  .ps-foot { break-after: avoid; page-break-after: avoid; }
   .ps-sender { margin-top: 8pt; break-before: avoid; page-break-before: avoid; text-align: center; font-size: 8.5pt; color: #767266; }
-  .ps-foot { margin: 36pt auto 0; width: 60%; text-align: center; font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 12pt; color: #3a4820; border-top: 0.6pt solid #c4a05c; padding-top: 8pt; }
+  .ps-foot { break-after: avoid; page-break-after: avoid; margin: 36pt auto 0; width: 60%; text-align: center; font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 12pt; color: #3a4820; border-top: 0.6pt solid #c4a05c; padding-top: 8pt; }
 }
 
 /* Abzug direkt über der Summe */
