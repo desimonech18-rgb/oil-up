@@ -591,8 +591,17 @@ function shareOrder(order) {
     toast("Senden geht in diesem Browser nicht – PDF wurde gespeichert, bitte selbst anhängen", "warn");
   };
   if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title: `Lieferschein ${order.no}` }).catch(err => {
+    const share = () => navigator.share({ files: [file], title: `Lieferschein ${order.no}` });
+    share().catch(err => {
       if (err && err.name === "AbortError") return;   // selbst abgebrochen
+      if (err && err.name === "NotAllowedError") {
+        // Nach einer Rückfrage erlaubt der Browser das Teilen erst nach einem neuen Tippen
+        toast(`Lieferschein ${order.no} gespeichert`, "ok", {
+          label: "Jetzt senden", ms: 30000,
+          fn: () => share().catch(e => { if (!e || e.name !== "AbortError") fallback(); })
+        });
+        return;
+      }
       fallback();
     });
   } else {
@@ -1017,9 +1026,11 @@ btnClearOverride.addEventListener('click', function () {
 });
 
 recipt.addEventListener('input', () => {
-    const clean = recipt.value.toUpperCase().replace(/[^\dA-Z-]/g, '').slice(0, 20);
+    const clean = recipt.value.replace(/[^\dA-Za-z-]/g, '').slice(0, 20);
     if (clean !== recipt.value) recipt.value = clean;
 });
+// Großbuchstaben erst beim Verlassen (sonst springt der Cursor ans Ende)
+recipt.addEventListener('change', () => { recipt.value = recipt.value.toUpperCase(); });
 
 givenInput.addEventListener('input', () => {
     if (givenInput.value.includes('-')) givenInput.value = givenInput.value.replace(/-/g, '');
@@ -1243,6 +1254,7 @@ function ensureDeviceLetter() {
         l = askDeviceLetter("");
         storeSet(STORE.device, l);
         renderDeviceLetter();
+        toast(`Dieses Gerät hat den Buchstaben ${l} – im Menü änderbar`, "warn");
     }
     return l;
 }
@@ -1342,6 +1354,8 @@ function writeOrders(orders) {
 
 /** Speichert den aktuellen Verkauf. Gleiche Lieferscheinnummer am selben Tag wird ersetzt. */
 function saveOrder(opts = {}) {
+    // Menge wird gerade eingetippt? Erst übernehmen, dann speichern
+    if (document.activeElement && document.activeElement.classList.contains("qty-input")) document.activeElement.blur();
     if (Object.keys(cart).length === 0) {
         toast("Warenkorb ist leer", "warn");
         return null;
@@ -2669,7 +2683,7 @@ function createDayReport(day) {
     // Gleich danach sichern (Datei bleibt auf dem Gerät). Ein Knopf, weil
     // iPhone/iPad das Teilen-Menü nur direkt nach einem Tippen öffnen.
     toast(`Tagesabschluss ${dayLabel(day)} erstellt. Jetzt auch sichern?`, "ok",
-        { label: "Jetzt sichern", fn: backupOrders, ms: 15000 });
+        { label: "Jetzt sichern", fn: backupOrders, ms: 120000 });
 }
 
 document.getElementById("btnDayReport").onclick = () => {
@@ -2858,7 +2872,13 @@ function openProductInfo(product, info) {
     document.addEventListener("keydown", (e) => {
       if (!infoModal || infoModal.classList.contains("hidden")) return;
       if (e.key === "Escape") closeProductInfo();
-      else if (e.key === "Tab") { e.preventDefault(); infoModal.querySelector(".info-close").focus(); }
+      else if (e.key === "Tab") {
+        // Fokus bleibt im Fenster: zwischen Schließen und Stern wechseln
+        e.preventDefault();
+        const f = [...infoModal.querySelectorAll("button")];
+        const i = f.indexOf(document.activeElement);
+        f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+      }
     });
     document.body.appendChild(infoModal);
   }

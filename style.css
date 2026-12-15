@@ -2041,3 +2041,8 @@ html.theme-sun .cart-actions { background: rgba(244, 239, 226, 0.96); }
 html.theme-sun .cart-bar { background: #2f3624; }        /* Leiste unten bleibt dunkel und gut sichtbar */
 html.theme-sun .cart-bar-total { color: #e2bf78; }
 html.theme-sun .product-info-btn { color: var(--text); }
+/* Handy quer: drei Knöpfe in einer Reihe, damit mehr Platz für die Produkte bleibt */
+@media (max-height: 519px) {
+  .cart-actions { grid-template-columns: 1.4fr 1fr 1fr; }
+  .cart-actions .btn-main { grid-column: auto; }
+}
