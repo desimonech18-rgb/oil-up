@@ -292,7 +292,7 @@ function buildPDFDoc(order) {
 
   font("helvetica", "normal", 10);
   const rowLines = rows.map(([label]) => doc.splitTextToSize(label, 175));
-  const needed = 20 + rowLines.reduce((n, l) => n + 17 + (l.length - 1) * 12, 0) + 44 + (o.given ? 34 : 0) + (o.isOverridden ? 14 : 0);
+  const needed = 20 + rowLines.reduce((n, l) => n + 17 + (l.length - 1) * 12, 0) + 44 + 16 + (o.isOverridden ? 14 : 0);
   if (y + needed > H - footerSpace) { doc.addPage(); y = 56; }
   y += 22;
   const labelX = R - 250;
