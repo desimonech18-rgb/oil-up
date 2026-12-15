@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v7";
+const CACHE = "lieferschein-v9";
 const CORE = [
   "./",
   "index.html",
@@ -15,6 +15,7 @@ const CORE = [
   "img/logo-baum.png",
   "img/logo-voll-hell.png",
   "img/kueste.jpg",
+  "img/kueste-warm.jpg",
   "img/ernte.jpg",
   "img/karte.png",
   "img/kat-oele.jpg",
