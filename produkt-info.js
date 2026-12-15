@@ -204,7 +204,7 @@ const PRODUCT_INFO_GROUPS = {
     abschnitte: [
       ["Wofür", "Als besondere Flasche am besten roh: zu Brot, Salat, Carpaccio, über fertige Gerichte. Sehr schönes Geschenk."],
       ["Erhitzen", "Kann erhitzt werden – als Spezialität ist es aber schade darum."],
-      ["Gut zu wissen", "Der Anhänger (italienisch) spricht von der „Feier des alten Geschmacks des Mittelmeers“. Sorte und Herkunft: bitte ergänzen."],
+      ["Gut zu wissen", "Der Anhänger (italienisch) spricht von der „Feier des alten Geschmacks des Mittelmeers“. Sorte und Herkunft: noch nicht bekannt."],
       ["Allergene", INFO_OEL_ALLERGENE],
       ["Lagerung", INFO_OEL_LAGER]
     ]
@@ -347,7 +347,7 @@ const PRODUCT_INFO_GROUPS = {
     kurz: "Orangen-Marmelade aus Kalabrien (ob Bio: bitte am Etikett prüfen).",
     abschnitte: [
       ["Wofür", "Zum Frühstück, zu Käse (z. B. Pecorino), als Kuchenfüllung, für Glasuren zu Ente oder Schwein (allgemein)."],
-      ["Zutaten", "Auf dem Etikett-Foto nicht zu sehen – bitte ergänzen."],
+      ["Zutaten", "Siehe Etikett am Glas."],
       ["Lagerung", "Ungeöffnet kühl und dunkel. Nach dem Öffnen im Kühlschrank aufbewahren und mit sauberem Löffel entnehmen (allgemein)."]
     ]
   },
