@@ -58,6 +58,9 @@ const customeraddress = document.getElementById("customeraddress");
 const recipt = document.getElementById("reciptid");
 const info = document.getElementById("info");
 
+// Absender (wie im Prospekt) – steht unten auf jedem Lieferschein
+const SENDER_LINE = "Tschinowitscher Weg 12 · 9500 Villach · Tel. +43 650 428 23 79 · office@colline-d-ulivi.com · www.colline-d-ulivi.com";
+
 /** Neuer, leerer Lieferschein (gespeicherte Lieferscheine bleiben im Archiv) */
 function resetSale() {
     cart = {};
@@ -223,7 +226,7 @@ function buildPDFDoc(order) {
     doc.text("BETRAG", colSum, y + 14.5, { align: "right" });
     y += 22;
   };
-  const footerSpace = 86;
+  const footerSpace = 92;
   const newPage = () => { doc.addPage(); y = 56; tableHead(); };
   tableHead();
 
@@ -334,10 +337,9 @@ function buildPDFDoc(order) {
     doc.line(W / 2 - 60, H - 58, W / 2 + 60, H - 58);
     font("times", "italic", 12); color(OLIVE);
     doc.text("Grazie mille – vielen Dank für Ihren Einkauf!", W / 2, H - 40, { align: "center" });
-    if (pages > 1) {
-      font("helvetica", "normal", 8.5); color(GREY);
-      doc.text(`Seite ${i} von ${pages}`, R, H - 24, { align: "right" });
-    }
+    font("helvetica", "normal", 8.5); color(GREY);
+    doc.text(SENDER_LINE, W / 2, H - 24, { align: "center" });
+    if (pages > 1) doc.text(`Seite ${i} von ${pages}`, R, H - 12, { align: "right" });
   }
 
   return doc;
@@ -463,6 +465,7 @@ function buildPrintSheet(o) {
     printSheet.append(n);
   }
   printSheet.append(el("div", "ps-foot", "Grazie mille – vielen Dank für Ihren Einkauf!"));
+  printSheet.append(el("div", "ps-sender", SENDER_LINE));
 }
 
 function printOrder(order) {
