@@ -40,7 +40,8 @@ ZONE = ZoneInfo(os.environ.get("ZEITZONE", "Europe/Vienna"))
 BRIEFING = os.environ.get("BRIEFING_UHRZEIT", "").strip()
 MODELL = "claude-opus-5-5"
 EINSTELLUNGEN = speicher.DATEN / "einstellungen.json"
-BUDGET = float(os.environ.get("MONATSBUDGET_EURO", "30") or 0)  # 0 = keine Bremse
+# 0 = keine Bremse; "30,5" mit Komma geht auch
+BUDGET = float((os.environ.get("MONATSBUDGET_EURO", "30").strip() or "0").replace(",", "."))
 
 # Preise Claude Opus 5.5 in USD pro 1 Mio. Tokens (Stand Nov. 2026). Gerechnet wird 1 USD = 1 EUR,
 # also eher zu hoch geschätzt. Die echte Abrechnung steht in der Anthropic-Console.
@@ -113,6 +114,8 @@ async def vergessen(stichwort: str) -> str:
     Args:
         stichwort: Wort oder Teilsatz, der in den zu löschenden Zeilen vorkommt.
     """
+    if len(stichwort.strip()) < 3:
+        return "Fehler: Stichwort zu kurz (mindestens 3 Zeichen), sonst wird zu viel gelöscht."
     anzahl = speicher.gedaechtnis_vergessen(stichwort)
     return f"{anzahl} Zeile(n) gelöscht"
 
@@ -198,6 +201,7 @@ async def frag_claude(
         ]
     messages = speicher.verlauf() + [{"role": "user", "content": inhalt}]
     gedaechtnis = speicher.gedaechtnis_lesen() or "(noch nichts)"
+    antwort, kosten = None, 0.0
     try:
         runner = client.beta.messages.tool_runner(
             model=MODELL,
@@ -210,7 +214,6 @@ async def frag_claude(
             tools=WERKZEUGE,
             messages=messages,
         )
-        antwort, kosten = None, 0.0
         async for nachricht_ in runner:  # jede Runde einzeln, damit alle Kosten gezählt werden
             antwort = nachricht_
             kosten += kosten_von(nachricht_.usage)
@@ -223,9 +226,10 @@ async def frag_claude(
         return f"Fehler bei Claude ({e.status_code}). Steht im Log."
     except anthropic.APIConnectionError:
         return "Keine Verbindung zu Claude. Ist der PC online?"
-
-    vorher = speicher.kosten_monat()
-    jetzt_kosten = speicher.kosten_dazu(kosten)
+    finally:
+        # Auch bei einem Fehler mitten in der Werkzeug-Schleife die schon angefallenen Kosten zählen.
+        vorher = speicher.kosten_monat()
+        jetzt_kosten = speicher.kosten_dazu(kosten)
     warnung = ""
     if BUDGET > 0 and vorher < BUDGET <= jetzt_kosten:
         warnung = f"\n\n(Monatsbudget von {BUDGET:.0f} € erreicht. Ab jetzt nur noch Erinnerungen bis zum Monatsersten.)"
@@ -250,9 +254,24 @@ def fuer_sprache(text: str) -> str:
     return text[:2500]  # sehr lange Texte nicht vorlesen
 
 
+def stuecke(text: str, grenze: int = 4000) -> list[str]:
+    """Teilt Text für Telegram (max. 4096 Zeichen, gezählt in UTF-16-Einheiten wie bei Emojis)."""
+    teile, aktuell, laenge = [], [], 0
+    for zeichen in text:
+        breite = 2 if ord(zeichen) > 0xFFFF else 1
+        if laenge + breite > grenze:
+            teile.append("".join(aktuell))
+            aktuell, laenge = [], 0
+        aktuell.append(zeichen)
+        laenge += breite
+    if aktuell:
+        teile.append("".join(aktuell))
+    return teile
+
+
 async def sende(chat_id: int, bot, text: str, mit_stimme: bool) -> None:
-    for i in range(0, len(text), 4000):
-        await bot.send_message(chat_id, text[i : i + 4000])
+    for teil in stuecke(text):
+        await bot.send_message(chat_id, teil)
     if mit_stimme:
         ogg = await asyncio.to_thread(stimme.sprich, fuer_sprache(text))
         if ogg:
@@ -314,11 +333,12 @@ async def cmd_neu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def cmd_gedaechtnis(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(speicher.gedaechtnis_lesen() or "Ich hab mir noch nichts gemerkt.")
+    text = speicher.gedaechtnis_lesen() or "Ich hab mir noch nichts gemerkt."
+    await sende(update.effective_chat.id, context.bot, text, mit_stimme=False)
 
 
 async def cmd_erinnerungen(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(erinnerungen_text())
+    await sende(update.effective_chat.id, context.bot, erinnerungen_text(), mit_stimme=False)
 
 
 async def nachricht(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -331,7 +351,7 @@ async def sprachnachricht(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not gehoer.verfuegbar():
         await update.message.reply_text(
             "Sprachnachrichten verstehe ich noch nicht – dafür fehlt 'faster-whisper' "
-            "(siehe ANLEITUNG.md, Schritt 7). Bitte schreib mir solange."
+            "(steht in requirements.txt; start.bat einmal neu starten). Bitte schreib mir solange."
         )
         return
     await context.bot.send_chat_action(update.effective_chat.id, "record_voice")
@@ -350,6 +370,7 @@ async def pruefe_erinnerungen(context: ContextTypes.DEFAULT_TYPE) -> None:
     for e in speicher.faellige_erinnerungen(datetime.now(ZONE)):
         kopf = "⚠️ WICHTIG: " if e["wichtig"] else "⏰ Erinnerung: "
         await sende(int(CHAT_ID), context.bot, kopf + e["text"], mit_stimme=True)
+        speicher.erinnerung_loeschen(e["id"])  # erst nach erfolgreichem Senden
 
 
 async def morgenbericht(context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -404,10 +425,12 @@ def main() -> None:
     if not TOKEN:
         raise SystemExit("TELEGRAM_TOKEN fehlt in der .env – siehe ANLEITUNG.md")
     app = Application.builder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", cmd_start))
+    # Bearbeitete Nachrichten ignorieren: dort ist update.message None.
+    neu_gesendet = filters.UpdateType.MESSAGE
+    app.add_handler(CommandHandler("start", cmd_start, filters=neu_gesendet))
 
     if CHAT_ID:
-        nur_ich = filters.Chat(chat_id=int(CHAT_ID))
+        nur_ich = filters.Chat(chat_id=int(CHAT_ID)) & neu_gesendet
         app.add_handler(CommandHandler("stimme", cmd_stimme, filters=nur_ich))
         app.add_handler(CommandHandler("neu", cmd_neu, filters=nur_ich))
         app.add_handler(CommandHandler("schlau", cmd_schlau, filters=nur_ich))
@@ -421,7 +444,10 @@ def main() -> None:
         app.add_handler(MessageHandler(nur_ich & ~filters.COMMAND, unbekannt))
         app.job_queue.run_repeating(pruefe_erinnerungen, interval=30, first=5)
         if BRIEFING:
-            h, m = (int(x) for x in BRIEFING.split(":"))
+            try:
+                h, m = (int(x) for x in BRIEFING.replace(".", ":").split(":"))
+            except ValueError:
+                raise SystemExit(f"BRIEFING_UHRZEIT '{BRIEFING}' ist ungültig, Format HH:MM (z. B. 05:30).") from None
             app.job_queue.run_daily(morgenbericht, time(h, m, tzinfo=ZONE))
         log.info("Bot läuft. Nur Chat %s darf schreiben.", CHAT_ID)
     else:

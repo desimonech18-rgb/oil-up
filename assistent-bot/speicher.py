@@ -1,8 +1,10 @@
 """Gedächtnis, Erinnerungen und Gesprächsverlauf – alles als Dateien im Ordner daten/."""
 import json
+import os
 import uuid
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 DATEN = Path(__file__).parent / "daten"
 DATEN.mkdir(exist_ok=True)
@@ -37,6 +39,9 @@ def gedaechtnis_merken(eintrag: str) -> None:
 
 
 def gedaechtnis_vergessen(stichwort: str) -> int:
+    stichwort = stichwort.strip()
+    if len(stichwort) < 3:  # "" oder "e" würde sonst das ganze Gedächtnis löschen
+        return 0
     zeilen = gedaechtnis_lesen().splitlines(keepends=True)
     bleibt = [z for z in zeilen if stichwort.lower() not in z.lower()]
     GEDAECHTNIS.write_text("".join(bleibt), encoding="utf-8")
@@ -64,12 +69,9 @@ def erinnerung_loeschen(eid: str) -> bool:
 
 
 def faellige_erinnerungen(jetzt: datetime) -> list[dict]:
-    """Gibt fällige zurück und entfernt sie aus der Liste."""
-    liste = erinnerungen()
-    faellig = [e for e in liste if datetime.fromisoformat(e["zeit"]) <= jetzt]
-    if faellig:
-        _schreib_json(ERINNERUNGEN, [e for e in liste if e not in faellig])
-    return faellig
+    """Gibt fällige zurück. Entfernen erst nach dem Zustellen (erinnerung_loeschen),
+    damit bei einem Sendefehler nichts verloren geht."""
+    return [e for e in erinnerungen() if datetime.fromisoformat(e["zeit"]) <= jetzt]
 
 
 # --- Verlauf ------------------------------------------------------------
@@ -93,13 +95,18 @@ def verlauf_loeschen() -> None:
 KOSTEN = DATEN / "kosten.json"
 
 
+def _monat() -> str:
+    # Gleiche Zeitzone wie der Bot, damit der Monatswechsel zur Ortszeit passiert.
+    return datetime.now(ZoneInfo(os.environ.get("ZEITZONE", "Europe/Vienna"))).strftime("%Y-%m")
+
+
 def kosten_monat() -> float:
     """Geschätzte Kosten dieses Monats in Euro (wird am Monatsersten 0)."""
     d = _lies_json(KOSTEN, {})
-    return d.get("euro", 0.0) if d.get("monat") == datetime.now().strftime("%Y-%m") else 0.0
+    return d.get("euro", 0.0) if d.get("monat") == _monat() else 0.0
 
 
 def kosten_dazu(euro: float) -> float:
     neu = kosten_monat() + euro
-    _schreib_json(KOSTEN, {"monat": datetime.now().strftime("%Y-%m"), "euro": round(neu, 4)})
+    _schreib_json(KOSTEN, {"monat": _monat(), "euro": round(neu, 4)})
     return neu
