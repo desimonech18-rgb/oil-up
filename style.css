@@ -769,7 +769,7 @@ body.searching .cat.hidden-by-search { display: none; }
 .btn-ghost svg { width: 17px; height: 17px; }
 .btn-ghost:hover:not(:disabled) { background: var(--card); color: var(--text); }
 #btnClearCart span { display: none; }
-#btnClearCart { width: 40px; padding: 0; }
+#btnClearCart { width: 44px; padding: 0; }
 .btn-ghost--danger { color: var(--danger); border-color: rgba(224, 123, 102, 0.4); }
 .btn-ghost--danger:hover:not(:disabled) { color: #f29a87; }
 

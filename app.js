@@ -763,7 +763,7 @@ function restoreOrders(text) {
   const maxNo = readOrders().reduce((m, o) => Math.max(m, parseInt(o.no, 10) || 0), 0);
   if (maxNo > (parseInt(storeGet(STORE.seq) || "0", 10) || 0) && maxNo < 1e12) storeSet(STORE.seq, String(maxNo));
   renderOrders();
-  toast(clash.length ? `${add.length} eingelesen – ${clash.length} Nummern doppelt` : `${add.length} Lieferscheine eingelesen`, clash.length ? "warn" : "ok");
+  toast(clash.length ? `${add.length} eingelesen – ${clash.length} Nummern doppelt` : `${add.length} ${add.length === 1 ? "Lieferschein" : "Lieferscheine"} eingelesen`, clash.length ? "warn" : "ok");
 }
 
 const btnBackup = document.getElementById("btnBackup");
