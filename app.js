@@ -338,8 +338,8 @@ function buildPDFDoc(order) {
     font("times", "italic", 12); color(OLIVE);
     doc.text("Grazie mille – vielen Dank für Ihren Einkauf!", W / 2, H - 40, { align: "center" });
     font("helvetica", "normal", 8.5); color(GREY);
-    doc.text(SENDER_LINE, W / 2, H - 24, { align: "center" });
-    if (pages > 1) doc.text(`Seite ${i} von ${pages}`, R, H - 12, { align: "right" });
+    doc.text(SENDER_LINE, W / 2, H - 26, { align: "center" });
+    if (pages > 1) doc.text(`Seite ${i} von ${pages}`, R, H - 14, { align: "right" });
   }
 
   return doc;
