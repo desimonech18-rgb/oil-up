@@ -372,7 +372,7 @@ function drawLieferschein(doc, o, mark) {
     doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]); doc.setLineWidth(0.6);
     doc.line(W / 2 - 60, H - 58, W / 2 + 60, H - 58);
     font("times", "italic", 12); color(OLIVE);
-    doc.text("Mille grazie per la Sua visita – danke für Ihren Besuch!", W / 2, H - 40, { align: "center" });
+    doc.text("Grazie mille – danke für Ihren Besuch!", W / 2, H - 40, { align: "center" });
     font("helvetica", "normal", 8.5); color(GREY);
     doc.text(SENDER_LINE, W / 2, H - 26, { align: "center" });
     if (pages > 1) doc.text(`Seite ${i} von ${pages}`, R, H - 14, { align: "right" });
@@ -496,7 +496,7 @@ function buildPrintSheet(o) {
     n.append(el("div", "ps-label", "HINWEIS"), el("div", null, c.info));
     end.append(n);
   }
-  end.append(el("div", "ps-foot", "Mille grazie per la Sua visita – danke für Ihren Besuch!"));
+  end.append(el("div", "ps-foot", "Grazie mille – danke für Ihren Besuch!"));
   end.append(el("div", "ps-sender", SENDER_LINE));
   printSheet.append(end);
 
