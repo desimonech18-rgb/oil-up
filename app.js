@@ -361,7 +361,7 @@ function buildPDFDoc(order) {
     doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]); doc.setLineWidth(0.6);
     doc.line(W / 2 - 60, H - 58, W / 2 + 60, H - 58);
     font("times", "italic", 12); color(OLIVE);
-    doc.text("Grazie mille – vielen Dank für Ihren Einkauf!", W / 2, H - 40, { align: "center" });
+    doc.text("Mille grazie per la Sua visita – danke für Ihren Besuch!", W / 2, H - 40, { align: "center" });
     font("helvetica", "normal", 8.5); color(GREY);
     doc.text(SENDER_LINE, W / 2, H - 26, { align: "center" });
     if (pages > 1) doc.text(`Seite ${i} von ${pages}`, R, H - 14, { align: "right" });
@@ -486,7 +486,7 @@ function buildPrintSheet(o) {
     n.append(el("div", "ps-label", "HINWEIS"), el("div", null, c.info));
     end.append(n);
   }
-  end.append(el("div", "ps-foot", "Grazie mille – vielen Dank für Ihren Einkauf!"));
+  end.append(el("div", "ps-foot", "Mille grazie per la Sua visita – danke für Ihren Besuch!"));
   end.append(el("div", "ps-sender", SENDER_LINE));
   printSheet.append(end);
 
@@ -632,7 +632,7 @@ function exportOrdersCSV() {
   // Semikolon und Komma-Dezimaltrenner: so öffnet Excel auf deutschen Systemen sauber
   const rows = [[
     "Datum", "Zeit", "Lieferscheinnummer", "Kunde", "Telefon", "Adresse", "Notiz", "Produkte",
-    "Zwischensumme", "Abzug", "Summe", "Bar gegeben", "Rückgeld", "Positionen", "Gratis"
+    "Zwischensumme", "Abzug", "Warenwert", "Positionen", "Gratis"
   ]];
 
   const num = v => (Number(v) || 0).toFixed(2).replace(".", ",");
@@ -649,7 +649,7 @@ function exportOrdersCSV() {
       d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }),
       String(o.no ?? ""), c.name || "", c.number || "", c.address || "", c.info || "", o.items,
       num(o.subtotal), num(o.discountAmount), num(o.total),
-      num(o.given), num(o.change), positions, free
+      positions, free
     ]);
   });
 
@@ -660,7 +660,7 @@ function exportOrdersCSV() {
 
   const a = document.createElement("a");
   a.href = url;
-  a.download = `Colline_Belege_${dayKey(Date.now())}.csv`;
+  a.download = `Colline_Lieferscheine_${dayKey(Date.now())}.csv`;
   a.style.display = "none";
   document.body.appendChild(a);
   a.click();
@@ -827,13 +827,13 @@ btnClearOrders.onclick = () => {
   const orders = readOrders();
   if (orders.length === 0) return;
   if (!confirm(
-    `${orders.length} gespeicherte Belege endgültig löschen?\n\n` +
+    `${orders.length} gespeicherte Lieferscheine endgültig löschen?\n\n` +
     `Das lässt sich nicht rückgängig machen. Speichere vorher eine Sicherung, wenn du die Daten behalten willst.`
   )) return;
   storeRemove(STORE.orders);
   renderOrders();
   showOrderList();
-  toast("Alle Belege gelöscht", "warn");
+  toast("Alle Lieferscheine gelöscht", "warn");
 };
 
 /**
@@ -1372,12 +1372,6 @@ function saveOrder(opts = {}) {
         return null;
     }
 
-    // Bar gegeben kleiner als die Summe? Kurz nachfragen (Tippfehler abfangen)
-    const givenNow = parseMoney(givenInput.value);
-    if (givenNow > 0 && givenNow + 0.001 < getEffectiveTotal() &&
-        !confirm(`Bar gegeben (${euro(givenNow)}) ist weniger als die Summe (${euro(getEffectiveTotal())}).\n\nTrotzdem speichern?`)) {
-        return null;
-    }
 
     const orders = readOrders();
     // Bearbeitung eines gespeicherten Lieferscheins: dieser wird ersetzt
@@ -1434,7 +1428,7 @@ function deleteOrder(key) {
     renderOrders();
     renderEditBanner();
     showOrderList();
-    toast("Beleg gelöscht", "warn");
+    toast("Lieferschein gelöscht", "warn");
 }
 
 /** Einmaliger, deutlicher Hinweis nach dem ersten Speichern einer Sitzung. */
@@ -1488,14 +1482,14 @@ function closeMenu(fromHistory) {
 function showOrderList() {
     menuListView.classList.remove("hidden");
     menuDetailView.classList.add("hidden");
-    menuTitle.textContent = "Gespeicherte Belege";
+    menuTitle.textContent = "Gespeicherte Lieferscheine";
 }
 
 function showOrderDetail(order) {
     renderOrderDetail(order);
     menuListView.classList.add("hidden");
     menuDetailView.classList.remove("hidden");
-    menuTitle.textContent = `Beleg ${order.no}`;
+    menuTitle.textContent = `Lieferschein ${order.no}`;
     menuDetailView.scrollTop = 0;
 }
 
@@ -1559,9 +1553,9 @@ function renderOrders() {
         const dayBtn = document.createElement("button");
         dayBtn.type = "button";
         dayBtn.className = "order-day-report";
-        dayBtn.textContent = isDayClosed(day) ? "Tagesbericht ✓" : "Tagesbericht";
-        dayBtn.title = `Tagesbericht ${dayLabel(day)} als PDF`;
-        dayBtn.setAttribute("aria-label", `Tagesbericht ${dayLabel(day)} als PDF`);
+        dayBtn.textContent = isDayClosed(day) ? "Tagesübersicht ✓" : "Tagesübersicht";
+        dayBtn.title = `Tagesübersicht ${dayLabel(day)} als PDF`;
+        dayBtn.setAttribute("aria-label", `Tagesübersicht ${dayLabel(day)} als PDF`);
         dayBtn.onclick = () => { createDayReport(day); renderOrders(); };
         heading.append(dayName, dayBtn);
         orderList.appendChild(heading);
@@ -1609,7 +1603,7 @@ function renderOrderDetail(order) {
 
     // Kopf
     const head = el("div", "detail-head");
-    head.appendChild(el("div", "detail-no", `Beleg ${order.no}`));
+    head.appendChild(el("div", "detail-no", `Lieferschein ${order.no}`));
     head.appendChild(el("div", "detail-when", stampFrom(order.ts)));
     const c = order.customer || {};
     const who = [c.name, c.number, c.address].filter(Boolean).join(" · ");
@@ -1664,10 +1658,6 @@ function renderOrderDetail(order) {
     totals.appendChild(totalRow("Zwischensumme", euro(order.subtotal)));
     if (order.discountAmount > 0) totals.appendChild(totalRow("Abzug", "−" + euro(order.discountAmount)));
     totals.appendChild(totalRow("Summe", euro(order.total), "detail-total-row--sum"));
-    if (order.given) {
-        totals.appendChild(totalRow("Bar gegeben", euro(order.given)));
-        totals.appendChild(totalRow(order.change < 0 ? "Noch offen" : "Rückgeld", euro(Math.abs(order.change))));
-    }
     orderDetail.appendChild(totals);
 
     if (order.isOverridden) {
@@ -1695,9 +1685,9 @@ function renderOrderDetail(order) {
     const editBtn = el("button", "btn-primary btn-edit", "Bearbeiten");
     editBtn.onclick = () => loadOrderForEdit(order);
 
-    const delBtn = el("button", "btn-danger", "Beleg löschen");
+    const delBtn = el("button", "btn-danger", "Lieferschein löschen");
     delBtn.onclick = () => {
-        if (confirm(`Beleg ${order.no} endgültig löschen?`)) deleteOrder(order.key);
+        if (confirm(`Lieferschein ${order.no} endgültig löschen?`)) deleteOrder(order.key);
     };
 
     actions.appendChild(editBtn);
@@ -1744,7 +1734,7 @@ function loadOrderForEdit(order) {
         customeraddress.value = c.address || "";
         info.value = c.info || "";
         recipt.value = order.no && order.no !== "—" ? order.no : "";
-        givenInput.value = Number(order.given) ? String(order.given).replace(".", ",") : "";
+        givenInput.value = "";
         editKey = order.key;
         delete lblTotal.dataset.calc;
         if (order.isOverridden) {
@@ -1978,7 +1968,6 @@ function getEffectiveTotal() {
 function snapshotOrder() {
     const now = Date.now();
     const effectiveTotal = getEffectiveTotal();
-    const given = parseMoney(givenInput.value);
 
     const pack = (entry, priceOverride) => ({
         id: entry.product.id,
@@ -2009,9 +1998,9 @@ function snapshotOrder() {
         subtotal: subtotal(),
         discountAmount: discountAmount(),
         total: effectiveTotal,
-        isOverridden: !isNaN(parseFloat(lblTotal.dataset.override)),
-        given,
-        change: given ? Number((given - effectiveTotal).toFixed(2)) : 0
+        isOverridden: !isNaN(parseFloat(lblTotal.dataset.override))
+        // „Bar gegeben“/Rückgeld ist nur ein Rechner und wird bewusst NICHT
+        // gespeichert: Bezahlt und aufgezeichnet wird über die Registrierkasse.
     };
 }
 
@@ -2602,9 +2591,9 @@ function updateDayReportButton(orders) {
     const day = reportDay(orders);
     btn.disabled = !day;
     document.getElementById("btnDayReportLabel").textContent =
-        !day ? "Tagesabschluss als PDF"
-        : day === dayKey(Date.now()) ? "Tagesabschluss heute als PDF"
-        : `Tagesabschluss ${dayLabel(day)} als PDF`;
+        !day ? "Tagesübersicht als PDF"
+        : day === dayKey(Date.now()) ? "Tagesübersicht heute als PDF"
+        : `Tagesübersicht ${dayLabel(day)} als PDF`;
 }
 
 /** PDF mit allen Lieferscheinen eines Tages, Summen und Stückzahlen je Produkt */
@@ -2626,7 +2615,8 @@ function buildDayReportDoc(day, orders) {
     const rule = () => { need(10); doc.setDrawColor(180); doc.line(L, y - 9, R, y - 9); y += 4; };
     const time = ts => new Date(ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
 
-    row([["Colline degli Ulivi – Tagesabschluss", L]], { bold: true, size: 16, gap: 22 });
+    row([["Colline degli Ulivi – Tagesübersicht Lieferscheine", L]], { bold: true, size: 16, gap: 22 });
+    row([["Interne Übersicht – keine Kassenaufzeichnung, keine Rechnung.", L]], { size: 9, gap: 16 });
     row([[`Datum: ${dayLabel(day)}`, L], [`Erstellt: ${nowStamp()}`, R, "right"]], { gap: 26 });
 
     const sum = (k) => list.reduce((s, o) => s + (Number(o[k]) || 0), 0);
@@ -2670,7 +2660,7 @@ function buildDayReportDoc(day, orders) {
     doc.setFont("helvetica", "normal"); doc.setFontSize(9);
     for (let i = 1; i <= pages; i++) {
         doc.setPage(i);
-        doc.text(`Tagesabschluss ${dayLabel(day)} – Seite ${i} von ${pages}`, R, H - 24, { align: "right" });
+        doc.text(`Tagesübersicht ${dayLabel(day)} – Seite ${i} von ${pages}`, R, H - 24, { align: "right" });
     }
     return doc;
 }
@@ -2678,11 +2668,11 @@ function buildDayReportDoc(day, orders) {
 function createDayReport(day) {
     const orders = readOrders();
     if (!orders.some(o => o.day === day)) { toast("Keine Lieferscheine an diesem Tag", "warn"); return; }
-    downloadPDF(buildDayReportDoc(day, orders), `Colline_Tagesabschluss_${day}.pdf`);
+    downloadPDF(buildDayReportDoc(day, orders), `Colline_Tagesuebersicht_${day}.pdf`);
     markDayClosed(day);
     // Gleich danach sichern (Datei bleibt auf dem Gerät). Ein Knopf, weil
     // iPhone/iPad das Teilen-Menü nur direkt nach einem Tippen öffnen.
-    toast(`Tagesabschluss ${dayLabel(day)} erstellt. Jetzt auch sichern?`, "ok",
+    toast(`Tagesübersicht ${dayLabel(day)} erstellt. Jetzt auch sichern?`, "ok",
         { label: "Jetzt sichern", fn: backupOrders, ms: 120000 });
 }
 
@@ -2700,7 +2690,7 @@ function startupChecks() {
 
     if (open.length) {
         const last = open[open.length - 1];
-        if (confirm(`Für den ${dayLabel(last)} gibt es noch keinen Tagesabschluss.\n\nJetzt als PDF erstellen?`)) {
+        if (confirm(`Für den ${dayLabel(last)} gibt es noch keine Tagesübersicht.\n\nJetzt als PDF erstellen?`)) {
             createDayReport(last);
         }
         // Ältere offene Tage nicht jedes Mal wieder fragen
