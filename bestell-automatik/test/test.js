@@ -216,7 +216,7 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
   ok(/^Geändert/.test(r) && s.byFormId("R40").customer.phone === "0664 2", "Geänderte Kundendaten im Formular werden übernommen");
   // Reihenfolge über Zähler: Stand 2 kommt nach Stand 3 an → ignoriert
   await verarbeite(formMail("f42", "R40", [{ q: "Name", a: "Tom" }, { q: "Olivenöl 1 L – Menge", a: "5" }], TOKEN, 1, 3), ctx);
-  r = await verarbeite(formMail("f43", "R40", [{ q: "Name", a: "Tom" }, { q: "Olivenöl 1 L – Menge", a: "2" }], TOKEN, 999999, 2), ctx);
+  r = await verarbeite(formMail("f43", "R40", [{ q: "Name", a: "Tom" }, { q: "Olivenöl 1 L – Menge", a: "2" }], TOKEN, 1, 2), ctx);
   ok(/^Älterer/.test(r) && s.byFormId("R40").items[0].qty === 5, "Formular-Zähler: verspätete ältere Fassung überschreibt nicht");
 
   console.log(`\n${pass} PASS, ${fail} FAIL  (Testordner: ${dir})`);

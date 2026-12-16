@@ -18,8 +18,12 @@ async function main() {
   stdin.on("data", (chunk) => {
     for (const ch of chunk) {
       if (ch === "\u0003") { if (stdin.isTTY) stdin.setRawMode(false); process.exit(1); }
-      if (esc) { if (/[A-Za-z~]/.test(ch)) esc = false; continue; } // Pfeiltasten u. Ä. ignorieren
-      if (ch === "\u001b") { esc = true; continue; }
+      if (esc) { // Pfeil-/Funktionstasten (ESC [ … / ESC O x) ignorieren
+        if (esc === 1) { esc = ch === "[" ? 2 : ch === "O" ? 3 : false; continue; }
+        if (esc === 3 || /[A-Za-z~]/.test(ch)) esc = false;
+        continue;
+      }
+      if (ch === "\u001b") { esc = 1; continue; }
       if (ch === "\n" && puffer === "" && fertigeZeilen.lastWasCR) { fertigeZeilen.lastWasCR = false; continue; }
       if (ch === "\r" || ch === "\n") {
         fertigeZeilen.lastWasCR = ch === "\r";
@@ -29,11 +33,11 @@ async function main() {
         if (warten) { const w = warten; warten = null; w(z); } else fertigeZeilen.push(z);
         continue;
       }
-      if (ch < " ") continue; // andere Steuerzeichen (z. B. Strg+V ohne Einfügen) ignorieren
       if (ch === "\b" || ch === "\u007f") {
         if (puffer) { puffer = puffer.slice(0, -1); process.stdout.write("\b \b"); }
         continue;
       }
+      if (ch < " ") continue; // andere Steuerzeichen (z. B. Strg+V ohne Einfügen) ignorieren
       puffer += ch;
       if (stdin.isTTY) process.stdout.write(verdeckt ? "*" : ch);
     }
@@ -61,6 +65,9 @@ async function main() {
   const jahr = Number(await frage("Bestellungen für Jahr", String(alt.jahr || 2027)));
   const ordner = await frage("Ordner", alt.ordner || standardOrdner(jahr));
   const seit = await frage("Mails ab Datum (JJJJ-MM-TT)", alt.seit || new Date().toISOString().slice(0, 10));
+  console.log("\nOptional (für Fortgeschrittene): Name des eigenen Mailservers, wie er vorne im Mailkopf");
+  console.log("'Authentication-Results' steht (z. B. mx.world4you.com). Leer lassen, wenn unbekannt.");
+  const authservId = await frage("Mailserver-Name für Absender-Prüfung", alt.authservId || "");
   const eigene = await frage("Eigene Adressen, von denen ihr Kundenmails WEITERLEITET (mit Komma, sonst leer)", (alt.eigeneAdressen || []).join(", "));
   if (stdin.isTTY) stdin.setRawMode(false);
   stdin.pause();
@@ -68,7 +75,7 @@ async function main() {
   const cfg = {
     imap: { host, port, secure: port !== 143, user, pass: pass === "(unverändert)" ? alt.imap.pass : pass },
     anthropicKey: key === "(unverändert)" ? alt.anthropicKey : key,
-    jahr, ordner, seit,
+    jahr, ordner, seit, authservId,
     token: alt.token || crypto.randomBytes(12).toString("base64url"),
     // Mails von diesen Adressen werden nicht als Kundenbestellung behandelt
     eigeneAdressen: eigene.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.includes("@")),

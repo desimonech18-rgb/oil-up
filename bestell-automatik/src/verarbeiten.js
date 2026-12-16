@@ -62,7 +62,10 @@ async function verarbeite(mail, ctx) {
     const items = cleanItems(f.items);
     let res;
     const sameCustomer = existing && JSON.stringify(cleanCustomer(f.customer)) === JSON.stringify(existing.customer);
-    const aelter = existing && (f.stand && existing.formStand ? f.stand <= existing.formStand : (f.ts && existing.formTs && f.ts <= existing.formTs));
+    // Älter nur, wenn nichts dagegen spricht: Zähler kleiner UND Zeitstempel nicht neuer
+    // (setzt jemand das Skript neu auf, beginnt der Zähler wieder bei 1 – dann entscheidet die Zeit)
+    const tsAelter = !(f.ts && existing && existing.formTs) || f.ts <= existing.formTs;
+    const aelter = existing && (f.stand && existing.formStand ? f.stand <= existing.formStand && tsAelter : (f.ts && existing.formTs && f.ts <= existing.formTs));
     if (aelter) {
       res = `Älterer Formular-Stand ignoriert (${existing.no})`;
     } else if (!existing) {

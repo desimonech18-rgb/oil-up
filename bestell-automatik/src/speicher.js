@@ -78,11 +78,10 @@ class Speicher {
       const j = q[i];
       const paths = jobPaths(this, j);
       if (paths.some((p) => blocked.has(p))) { paths.forEach((p) => blocked.add(p)); keep.push(j); continue; }
+      let ok = false;
       try {
         this.runJob(j);
-        // erledigt: Rest der Warteschlange sofort sichern (kein doppeltes Ausführen nach Absturz)
-        this.data.queue = keep.concat(q.slice(i + 1));
-        this.save();
+        ok = true;
       } catch (err) {
         if (LOCKED.has(err.code)) {
           paths.forEach((p) => blocked.add(p));
@@ -92,11 +91,18 @@ class Speicher {
           j.fails = (j.fails || 0) + 1;
           notes.push(`Datei-Auftrag fehlgeschlagen (${err.code || err.message})`);
           if (j.fails >= 5) { // nicht ewig alles aufhalten: beiseitelegen und melden
-            this.data.failedJobs = (this.data.failedJobs || []).concat({ ...j, doc: undefined, error: String(err.message), at: new Date().toISOString() });
+            this.data.failedJobs = (this.data.failedJobs || []).concat({ ...j, error: String(err.message), at: new Date().toISOString() });
+            if (j.op !== "txt") keep.push({ op: "txt", name: `FEHLER Datei-Auftrag ${new Date().toISOString().slice(0, 10)}.txt`,
+              body: `Ein Datei-Auftrag konnte 5× nicht ausgeführt werden und wurde beiseitegelegt.\r\nArt: ${j.op}\r\nDatei: ${j.file || j.to || j.name || ""}\r\nFehler: ${err.message}\r\n\r\nDie Bestellung selbst ist gespeichert (Übersicht.csv). Ggf. Lieferschein neu erzeugen lassen.` });
             notes.push("Auftrag nach 5 Fehlversuchen beiseitegelegt (siehe _daten/bestellungen.json → failedJobs)");
           } else keep.push(j);
           paths.forEach((p) => blocked.add(p));
         }
+      }
+      if (ok) {
+        // erledigt: Rest der Warteschlange sofort sichern (kein doppeltes Ausführen nach Absturz)
+        this.data.queue = keep.concat(q.slice(i + 1));
+        try { this.save(); } catch { /* wird am Ende erneut gesichert */ }
       }
     }
     this.data.queue = keep;
