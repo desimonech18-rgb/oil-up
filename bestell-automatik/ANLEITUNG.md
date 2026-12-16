@@ -85,7 +85,7 @@ Am einfachsten: auf https://platform.claude.com ein Konto anlegen, unter „API 
   - Werbung und Newsletter gehen **nicht** an Claude.
 - Die Formular-Antworten liegen wie bisher auch in Google Forms bzw. im Antworten-Sheet. Das Skript selbst speichert nichts.
 - Formular-Mails sind mit dem KENNWORT **unterschrieben**. Das Kennwort selbst steht nicht in der Mail. Gefälschte Formular-Mails werden deshalb erkannt und nicht übernommen.
-- Echtheit von Kundenmails: Das Programm liest das Prüfergebnis des Mailservers von office@ (DKIM/DMARC). Fehlt dieses Prüfergebnis beim Anbieter ganz, werden Änderungen trotzdem übernommen. Im Protokoll steht dann „Absender nicht prüfbar“. Ob euer Anbieter diese Prüfung einträgt, weiß ich nicht (**unsicher**). Wer den Namen des eigenen Mailservers kennt, trägt ihn bei der Einrichtung ein. Dann zählt nur dessen Prüfergebnis.
+- Echtheit von Kundenmails: Das Programm liest das Prüfergebnis des Mailservers von office@ (DKIM/DMARC). Fehlt dieses Prüfergebnis beim Anbieter ganz, werden Änderungen trotzdem übernommen. Im Protokoll steht dann „Absender nicht prüfbar“. Ob euer Anbieter diese Prüfung einträgt, weiß ich nicht (**unsicher**). Wer den Namen des eigenen Mailservers kennt, trägt ihn bei der Einrichtung ein. Dann zählt nur dessen Prüfergebnis, und Änderungen ohne bestätigten Absender landen in „Bitte prüfen“.
 - Leitet ihr Kundenmails von einer **privaten Adresse** an office@ weiter, tragt diese Adresse bei der Einrichtung unter „eigene Adressen“ ein. Sonst würde die weitergeleitete Mail als eure eigene Bestellung gelten.
 - Postfach-Passwort und Claude-Schlüssel stehen in `%APPDATA%\Colline-Bestellungen\einstellungen.json`, **unverschlüsselt**. Deshalb:
   - Den PC mit einem Windows-Passwort schützen.

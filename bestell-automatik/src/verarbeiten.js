@@ -26,8 +26,9 @@ function senderVerified(mail, authservId) {
   // Nur der OBERSTE Prüfkopf zählt – den trägt der eigene Mailserver ein.
   // Weitere (auch vom Absender selbst beigelegte) Köpfe werden ignoriert.
   const ar = String((mail.headers || {})["authentication-results"] || "").toLowerCase().trim();
-  if (!ar) return null;
-  if (authservId && !ar.startsWith(String(authservId).toLowerCase())) return null;
+  if (!ar) return authservId ? false : null;
+  // Mailserver-Name eingetragen, aber oberster Kopf stammt nicht von ihm → nicht bestätigt
+  if (authservId && !ar.startsWith(String(authservId).toLowerCase())) return false;
   const domain = String(mail.from || "").split("@")[1] || "";
   if (/\b(dmarc|dkim|spf)=(fail|softfail|permerror)\b/.test(ar) && !/dmarc=pass/.test(ar)) return false;
   const dm = ar.match(/dmarc=pass[^;]*header\.from=([a-z0-9.-]+)/);
