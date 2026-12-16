@@ -1947,14 +1947,6 @@ body.cart-is-empty .cart-empty { display: block; }
 @media (min-width: 900px) and (min-height: 520px) {
   .fav-chips { flex-wrap: wrap; overflow: visible; }
 }
-/* Handy/Tablet: alle Favoriten sichtbar (umbrechen statt seitlich wischen) */
-@media (max-width: 899px) {
-  .fav-row { flex-direction: column; align-items: stretch; gap: 0.2rem; }
-  .fav-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding-bottom: 2px; }
-  .fav-chip { padding-right: 0.6rem; font-size: 0.88rem; line-height: 1.2; white-space: normal; text-align: left; border-radius: 16px; min-width: 0; }
-  .fav-chip .fav-name { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
-  .fav-chip img { width: 30px; height: 30px; }
-}
 .fav-chip {
   position: relative;
   flex-shrink: 0;
@@ -1978,6 +1970,14 @@ body.cart-is-empty .cart-empty { display: block; }
 .fav-chip.in-cart { border-color: var(--olive); box-shadow: 0 0 0 1px var(--olive) inset; }
 .fav-chip img { width: 34px; height: 34px; object-fit: contain; border-radius: 50%; background: var(--paper); }
 .fav-chip.flash { animation: productFlash 0.45s ease; }
+/* Handy/Tablet: alle Favoriten sichtbar (umbrechen statt seitlich wischen) */
+@media (max-width: 899px) {
+  .fav-row { flex-direction: column; align-items: stretch; gap: 0.2rem; }
+  .fav-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding-bottom: 2px; }
+  .fav-chip { padding-right: 0.6rem; font-size: 0.88rem; line-height: 1.2; white-space: normal; text-align: left; border-radius: 16px; min-width: 0; }
+  .fav-chip .fav-name { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+  .fav-chip img { width: 30px; height: 30px; }
+}
 .fav-qty {
   min-width: 22px;
   height: 22px;

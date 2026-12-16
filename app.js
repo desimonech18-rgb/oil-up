@@ -3282,7 +3282,8 @@ function ensureFavDefaults() {
     if (storeGet(STORE.favDefaults) === "1") return;
     const f = readFavs();
     const add = FAV_DEFAULTS.filter(id => !f.includes(id));
-    if (storeSet(STORE.favs, JSON.stringify(add.concat(f)))) storeSet(STORE.favDefaults, "1");
+    // Merker zuerst: so kommt ein entfernter Favorit nie zurück, auch wenn der Speicher voll ist
+    if (storeSet(STORE.favDefaults, "1")) storeSet(STORE.favs, JSON.stringify(add.concat(f)));
 }
 
 function readFavs() {
@@ -3307,7 +3308,7 @@ function favLabel(p) {
     if (p.category === "gift") return pdfProductTitle({ name: p.name }).replace(/^Geschenkspackung/, "Packung");
     let main = p.gift ? p.name : (p.variant || p.name.replace(/^Bio[- ]/, ""));
     // „Weiss 500 ml“ allein ist unklar → „Balsamico Weiss 500 ml“
-    if (!p.gift && p.variant && p.category === "bals" && !/balsamico/i.test(main)) main = "Balsamico " + main;
+    if (!p.gift && p.variant && p.category === "bals" && !/balsam/i.test(main)) main = "Balsamico " + main;
     return [main, prettySize(p.size)].filter(Boolean).join(" ");
 }
 
