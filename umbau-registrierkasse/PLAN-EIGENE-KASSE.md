@@ -134,7 +134,11 @@ Unternehmen, Kassen-ID, fortlaufende Belegnummer, Datum und Uhrzeit, Menge und B
 
 - **Verkauf auch auf Märkten.** Das Handy muss den PC also auch unterwegs erreichen, oder der Ausfall-Modus greift (Frage 3 an die Steuerberatung).
 - **Belegausgabe:** Am Markt standardmäßig **Bondrucker**. Auf Wunsch des Kunden per Antippen **digital** (QR-Code oder Weiterschicken). Zuhause je nach Fall digital.
-- **Alte Kasse:** Signaturart unbekannt. Christopher schaut nach bzw. fragt den Kassenhersteller (Kartentyp ACOS-ID 2.1?).
+- **Alte Kasse:** Laut Christopher steckt dort ein **USB-Stick**. Ob es ein Signatur-Stick (z. B. A-Trust) oder nur ein Sicherungs-Stick ist: **unsicher**, Aufschrift prüfen.
+- **PC-Test:** am PC von Christopher erfolgreich durchgeführt (16.12.2026).
+- **Markt:** Wunsch von Christopher: Verkäufe sollen am Markt auch ohne Internet gehen und sich automatisch auf den PC übertragen, sobald es wieder Verbindung gibt. Ob das bei regelmäßigen Markttagen rechtlich passt, ist **unsicher** (Frage 3 an die Steuerberatung).
+- **Sicherheit:** Schutz für `main` und Zwei-Faktor-Anmeldung richtet Christopher selbst ein. GitHub Pro wird gekauft, danach wird das Projekt privat (sonst ginge die Lieferschein-App offline).
+- **Steuerberatung:** Fragen als fertiger Mail-Text in `MAIL-AN-STEUERBERATUNG.md`.
 - **Eigene Kassen-App** (nicht in die Lieferschein-App eingebaut), aber auf ihr aufgebaut: gleiches Aussehen, klar unterscheidbar. Umgesetzt als Schritt 4, siehe `kasse-server/ANLEITUNG.md`.
 - **Bauen ohne Karte gestartet:** Schritte 0–2 sind im Ordner `kasse-server/` umgesetzt und mit den BMF-Prüfwerkzeugen getestet, siehe `kasse-server/ANLEITUNG.md`.
 
