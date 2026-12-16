@@ -117,33 +117,6 @@
     "image": "img/frei/oel-knoblauch-chili.png"
   },
   {
-    "id": "OEL-NOVELLO-500",
-    "name": "Bio Olivenöl",
-    "variant": "Novello",
-    "size": "500 ml",
-    "price": 17.0,
-    "category": "oele",
-    "image": "img/frei/oel-novello-500.png"
-  },
-  {
-    "id": "ORCIO-NOVELLO-250",
-    "name": "Bio Olivenöl",
-    "variant": "Orcio Novello",
-    "size": "250 ml",
-    "price": 22.0,
-    "category": "oele",
-    "image": "img/frei/oel-orcio-novello.png"
-  },
-  {
-    "id": "OEL-VIEDELLOLIO-750",
-    "name": "Bio Olivenöl",
-    "variant": "Vie dell'olio",
-    "size": "750 ml",
-    "price": 30.0,
-    "category": "oele",
-    "image": "img/frei/oel-vie-dell-olio.png"
-  },
-  {
     "id": "OEL-MANDARINE-250",
     "name": "Bio Olivenöl",
     "variant": "Mandarine",
@@ -286,6 +259,33 @@
     "price": 10.0,
     "category": "oele",
     "image": "img/frei/oel-safran.png"
+  },
+  {
+    "id": "OEL-NOVELLO-500",
+    "name": "Bio Olivenöl",
+    "variant": "Novello",
+    "size": "500 ml",
+    "price": 17.0,
+    "category": "oele",
+    "image": "img/frei/oel-novello-500.png"
+  },
+  {
+    "id": "ORCIO-NOVELLO-250",
+    "name": "Bio Olivenöl",
+    "variant": "Orcio Novello",
+    "size": "250 ml",
+    "price": 22.0,
+    "category": "oele",
+    "image": "img/frei/oel-orcio-novello.png"
+  },
+  {
+    "id": "OEL-VIEDELLOLIO-750",
+    "name": "Bio Olivenöl",
+    "variant": "Vie dell'olio",
+    "size": "750 ml",
+    "price": 30.0,
+    "category": "oele",
+    "image": "img/frei/oel-vie-dell-olio.png"
   },
   {
     "id": "BALS-WEISS-500",

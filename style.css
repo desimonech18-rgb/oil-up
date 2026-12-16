@@ -715,6 +715,7 @@ body.searching .cat.hidden-by-search { display: none; }
 
 .cart-head {
   display: flex;
+  flex-wrap: wrap;          /* zu wenig Platz: Knöpfe rutschen in eine zweite Zeile statt abgeschnitten zu werden */
   align-items: center;
   gap: 0.5rem;
   padding: 0.85rem 1rem 0.75rem;
@@ -751,7 +752,13 @@ body.searching .cat.hidden-by-search { display: none; }
 .cart-badge.is-empty { background: var(--card-2); color: var(--muted); }
 .cart-badge.bump { animation: bump 0.3s ease; }
 
-.cart-head-actions { display: flex; gap: 0.4rem; }
+.cart-head-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+/* „Zurück“: kleine Zahl = wie viele Schritte zurück möglich sind */
+.btn-stepback { position: relative; }
+.stepback-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--accent, #6b8e23); color: #fff; font-size: 0.7rem; line-height: 18px; text-align: center; font-weight: 700; }
+.stepback-count:empty { display: none; }
+.btn-ghost:disabled .stepback-count { display: none; }
 
 .btn-ghost {
   display: inline-flex;

@@ -82,6 +82,7 @@ function resetSale() {
     // gespeicherten Verkauf verwerfen und neue Lieferscheinnummer vergeben
     storeRemove(STORE.sale);
     ensureReceiptNumber();
+    clearSteps();
     renderCart();
 }
 
@@ -90,7 +91,13 @@ let closeUndoToast = null;
 btnClearCart.onclick = () => {
     saveSale();
     const snapshot = storeGet(STORE.sale);
+    // Nur bei einem neuen, noch nicht gespeicherten Lieferschein: sonst entstünde beim
+    // Speichern ein Doppel (Nummer/Bearbeiten-Bezug gehen mit „Leeren“ verloren).
+    // Dort hilft der Knopf „Rückgängig“, der Nummer und Bezug mit zurückholt.
+    const beforeStep = (Object.keys(cart).length && !editKey && !savedKey) ? stepState() : null;
     resetSale();
+    // „Zurück“ holt die Produkte auch nach „Leeren“ wieder
+    if (beforeStep) { stepHistory = [beforeStep]; renderStepBack(); }
     if (!snapshot) return;
     closeUndoToast = toast("Lieferschein geleert", "warn", {
         label: "Rückgängig",
@@ -104,6 +111,7 @@ btnClearCart.onclick = () => {
             restoreSale();
             ensureReceiptNumber();
             renderCart();
+            clearSteps(); // der leere Zwischenstand soll nicht im „Zurück“ landen
             toast("Wiederhergestellt");
         }
     });
@@ -1132,9 +1140,103 @@ function toast(message, type = "ok", action = null) {
     return close;
 }
 
+/* ── „Zurück“: bis zu 5 Schritte im Lieferschein rückgängig machen ──
+   Gemerkt werden nur Produkte, Mengen, Gratis/Rabatt und eine Summe von Hand –
+   nicht Kundendaten (die haben im Textfeld ihr eigenes Rückgängig).
+   Der Verlauf lebt nur im Arbeitsspeicher und gilt nur für den offenen Lieferschein. */
+const STEP_MAX = 5;
+let stepHistory = [];   // ältere Stände (JSON-Text), der neueste zuletzt
+let stepCurrent = null; // aktueller Stand
+let stepApplying = false;
+
+function stepState() {
+    return JSON.stringify({
+        cart: Object.keys(cart).map(id => [id, cart[id].qty, cart[id].product.price]),
+        discounts: Object.keys(discounts).map(id => [id, discounts[id].qty, discounts[id].price]),
+        g: global_discount,
+        o: lblTotal.dataset.override ?? null
+    });
+}
+
+/** Bei jeder Änderung aufgerufen (über saveSale): vorigen Stand merken */
+function noteStep() {
+    if (stepApplying) return;
+    const now = stepState();
+    if (stepCurrent !== null && now !== stepCurrent) {
+        stepHistory.push(stepCurrent);
+        if (stepHistory.length > STEP_MAX) stepHistory.shift();
+    }
+    stepCurrent = now;
+    renderStepBack();
+}
+
+/** Verlauf löschen (neuer Lieferschein, Lieferschein zum Bearbeiten geladen) */
+function clearSteps() {
+    stepHistory = [];
+    stepCurrent = stepState(); // jetziger Stand ist der Ausgangspunkt
+    renderStepBack();
+}
+
+function renderStepBack() {
+    const b = document.getElementById("btnStepBack");
+    if (!b) return;
+    const n = stepHistory.length;
+    b.disabled = n === 0;
+    document.getElementById("stepBackCount").textContent = n ? String(n) : "";
+    b.setAttribute("aria-label", n ? `Einen Schritt zurück, noch ${n} möglich` : "Einen Schritt zurück");
+    b.title = n ? `Einen Schritt zurück (noch ${n} ${n === 1 ? "Schritt" : "Schritte"} möglich)` : "Einen Schritt zurück (bis zu 5 Schritte)";
+}
+
+function stepBack() {
+    if (!stepHistory.length) return;
+    const prev = stepHistory.pop();
+    let data;
+    try { data = JSON.parse(prev); } catch { return; }
+    const before = cartItemCount();
+    stepApplying = true;
+    try {
+        cart = {};
+        discounts = {};
+        (data.cart || []).forEach(([id, qty, price]) => {
+            let product = productsById[id];
+            if (!product || !(qty > 0)) return;
+            if (typeof price === "number" && price !== product.price) product = { ...product, price };
+            cart[id] = { product, qty };
+        });
+        (data.discounts || []).forEach(([id, qty, price]) => {
+            const product = cart[id] ? cart[id].product : productsById[id];
+            const n = Math.min(qty, cart[id] ? cart[id].qty : 0);
+            if (product && n > 0) discounts[id] = { product, qty: n, price: price ?? product.price };
+        });
+        global_discount = data.g || 0;
+        // Summe von Hand genau so wiederherstellen (sonst verwirft renderCart sie als „veraltet“)
+        delete lblTotal.dataset.calc;
+        if (data.o !== null && data.o !== undefined) {
+            lblTotal.dataset.override = data.o;
+            btnClearOverride.classList.remove("hidden");
+        } else {
+            delete lblTotal.dataset.override;
+            btnClearOverride.classList.add("hidden");
+        }
+        const ids = Object.keys(cart);
+        lastAddedProduct = ids.length ? cart[ids[ids.length - 1]].product : null;
+        renderCart();
+    } finally {
+        stepApplying = false;
+    }
+    stepCurrent = stepState();
+    renderStepBack();
+    const after = cartItemCount();
+    const diff = after - before;
+    toast(diff > 0 ? `Zurück: ${diff} ${diff === 1 ? "Produkt" : "Produkte"} wieder da` : diff < 0 ? `Zurück: ${-diff} ${diff === -1 ? "Produkt" : "Produkte"} weniger` : "Einen Schritt zurück");
+}
+
+document.getElementById("btnStepBack").onclick = stepBack;
+
 /* ── Laufenden Verkauf sichern / wiederherstellen ── */
 function saveSale() {
     if (restoring) return;
+    noteStep();
 
     const data = {
         cart: Object.keys(cart).map(id => ({ id, qty: cart[id].qty, price: cart[id].product.price })),
@@ -1443,6 +1545,7 @@ function saveOrder(opts = {}) {
     savedKey = order.key;
     editKey = null;
     saveSale();
+    clearSteps(); // gespeichert: „Zurück“ soll den gespeicherten Lieferschein nicht unbemerkt ändern
     renderOrders();
     if (!opts.quiet) toast(replaced ? `Lieferschein ${order.no} aktualisiert` : `Lieferschein ${order.no} gespeichert`);
     showStorageNotice();
@@ -1773,6 +1876,7 @@ function loadOrderForEdit(order) {
     }
     renderCart();
     saveSale();
+    clearSteps(); // „Zurück“ beginnt beim geladenen Lieferschein
     closeMenu();
     openCart();
     toast(`Lieferschein ${order.no} geladen – ändern und speichern`);
