@@ -141,7 +141,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
           <span id="btnThemeLabel">Sonnenmodus (hell)</span>
         </button>
-        <button id="btnTextSize" class="btn-secondary btn-theme" type="button" aria-pressed="false">
+        <button id="btnTextSize" class="btn-secondary btn-theme" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h8"/><path d="M18 8v6M15 11h6"/></svg>
           <span id="btnTextSizeLabel">Schrift größer (A+)</span>
         </button>
@@ -222,7 +222,7 @@
     <!-- ── Lieferschein (Warenkorb) ── -->
     <section id="cartPanel" class="cart cart-panel" aria-label="Lieferschein">
       <div class="cart-head">
-        <button id="btnCloseCart" class="btn-icon cart-close" type="button" aria-label="Zurück zu den Produkten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span class="btn-cap">Produkte</span></button>
+        <button id="btnCloseCart" class="btn-icon cart-close" type="button" aria-label="Produkte (zurück zur Auswahl)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span class="btn-cap">Produkte</span></button>
         <h2><span class="cart-title">Lieferschein</span> <span id="cartCount" class="cart-badge is-empty">0</span></h2>
         <div class="cart-head-actions">
           <button id="btnStepBack" class="btn-ghost btn-step" type="button" title="Einen Schritt zurück (bis zu 20 Schritte)" aria-label="Einen Schritt zurück" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg><span>Zurück</span><b id="stepBackCount" class="stepback-count" aria-hidden="true"></b></button>

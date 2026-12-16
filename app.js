@@ -1235,6 +1235,8 @@ function renderStepBack() {
     b.setAttribute("aria-label", n ? `Einen Schritt zurück, noch ${n} möglich` : "Einen Schritt zurück");
     b.title = n ? `Einen Schritt zurück (noch ${n} ${n === 1 ? "Schritt" : "Schritte"} möglich)` : `Einen Schritt zurück (bis zu ${STEP_MAX} Schritte)`;
     const fw = document.getElementById("btnStepFwd");
+    // Fokus nicht verlieren, wenn „Vorwärts“ verschwindet
+    if (f === 0 && !fw.hidden && document.activeElement === fw && n) b.focus();
     fw.hidden = f === 0;
     fw.setAttribute("aria-label", f ? `Wieder vorwärts, noch ${f} möglich` : "Wieder vorwärts");
     // untere Leiste am Handy
@@ -1248,6 +1250,14 @@ function renderStepBack() {
 function applyStep(json) {
     let data;
     try { data = JSON.parse(json); } catch { return false; }
+    // Inhalt prüfen (Verlauf kommt aus dem Speicher): nur gültige Zahlen/Zeilen übernehmen
+    const num = v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e7;
+    const rows = a => Array.isArray(a) && a.every(x => Array.isArray(x) && typeof x[0] === "string" &&
+        Number.isInteger(x[1]) && x[1] > 0 && x[1] < 100000 && (x[2] === undefined || x[2] === null || num(x[2])));
+    if (!data || typeof data !== "object" || !rows(data.cart || []) || !rows(data.discounts || []) ||
+        ![0, 0.1, 0.15].includes(data.g || 0) ||
+        !(data.o === null || data.o === undefined || (typeof data.o === "string" && data.o.length < 20) || num(data.o)) ||
+        !(data.c === undefined || (Array.isArray(data.c) && data.c.every(v => typeof v === "string" && v.length < 5000)))) return false;
     stepApplying = true;
     try {
         cart = {};
@@ -3351,7 +3361,6 @@ document.getElementById("btnTheme").onclick = () => {
 function applyTextSize(big) {
     document.documentElement.classList.toggle("text-big", big);
     const b = document.getElementById("btnTextSize");
-    if (b) b.setAttribute("aria-pressed", big ? "true" : "false");
     const l = document.getElementById("btnTextSizeLabel");
     if (l) l.textContent = big ? "Schrift normal (A−)" : "Schrift größer (A+)";
 }

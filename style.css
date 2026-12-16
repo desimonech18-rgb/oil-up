@@ -2113,3 +2113,13 @@ html.theme-sun .product-info-btn { color: var(--text); }
 @media (max-width: 340px) {
   .cart-title { display: none; }
 }
+
+/* Sehr schmale Handys: A+ etwas schwächer, damit nichts seitlich hinausragt;
+   mit „Vorwärts“ in der Leiste die Summe weglassen (steht im Lieferschein) */
+@media (max-width: 374px) {
+  html.text-big { font-size: 106%; }
+  .cart-bar.has-redo .cart-bar-info { display: none; }
+  .menu { grid-template-columns: repeat(auto-fill, minmax(min(165px, 100%), 1fr)); }
+  .menu > .product-btn { min-width: 0; }
+  .product-name, .product-sub { overflow-wrap: anywhere; }
+}
