@@ -2916,7 +2916,7 @@ function sendDayToOffice(dayWanted) {
     const orders = readOrders();
     const day = (typeof dayWanted === "string" && orders.some(o => o.day === dayWanted)) ? dayWanted : reportDay(orders);
     if (!day) { toast("Noch keine Lieferscheine", "warn"); return; }
-    // Noch nicht geschickte frühere Tage gleich mitschicken (höchstens 7 Übersichten)
+    // Noch nicht geschickte frühere Tage (letzte 14 Tage) gleich mitschicken
     const today = dayKey(Date.now());
     const days = [...new Set(orders.map(o => o.day))]
         .filter(d => d === day || (d < today && d >= dayKey(Date.now() - 14 * 86400000) && !isDayClosed(d))).sort().slice(-15);
