@@ -14,7 +14,9 @@ Preise sind Richtwerte aus Preisvergleichen und können sich geändert haben (**
 - **Android:** Mit einer Druck-App wie *RawBT* erscheint der Bondrucker in der Druckauswahl. RawBT ist ein Fremdprogramm (Abo-Modell); es gibt auch eine freie Alternative (open-escpos-print-service).
 - **iPhone:** Der Drucker muss AirPrint können, sonst ist eine eigene Anbindung nötig (**unsicher**, für den konkreten Drucker prüfen).
 
-→ **Deshalb zuerst klären:** Welche Handys verwendet ihr am Markt?
+→ **Entscheidung (16.12.2026):** iPhone und Tablet, Drucker **Epson TM-P20II**.
+
+**Wichtig für iPhone und iPad:** Eine Web-App im iPhone/iPad (Safari) kann **nicht direkt per Bluetooth** auf einen Bondrucker drucken. Deshalb wird der Drucker am Markt per **USB-C-Kabel am Markt-Laptop** angeschlossen. Die Kasse am Laptop druckt den Bon selbst, egal ob am iPhone, Tablet oder Laptop kassiert wird. Der TM-P20II hat in beiden Ausführungen USB-C. Ob der Windows-Treiber am Laptop ohne Probleme läuft: **unsicher**, wird mit dem echten Gerät getestet. **Vor dem Kauf kurz mit mir abstimmen**, welche Ausführung (Bluetooth …101 oder WLAN …111) besser ist.
 
 ## 2. Signatur für den Markt („Signatur mitnehmen“)
 
@@ -28,6 +30,7 @@ Rechtlich sauber und am einfachsten:
 **Einkauf (Richtwerte):**
 - 2 × A-Trust a.sign RK CHIP: je ca. 34,80 € (Selbstaktivierung) oder 43,80 € (inkl. Zertifikat), brutto
 - 2 × Chipkarten-Lesegerät (USB): Preis noch prüfen (**unsicher**)
+- Bestell-Anleitung: siehe `BESTELLUNG-SIGNATURKARTE.md`
 - Laptop für den Markt: einen vorhandenen verwenden oder einen gebrauchten kaufen
 
 ## 3. Alter USB-Stick an der alten Kasse
