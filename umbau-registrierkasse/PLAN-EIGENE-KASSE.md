@@ -130,6 +130,13 @@ Unternehmen, Kassen-ID, fortlaufende Belegnummer, Datum und Uhrzeit, Menge und B
 
 ---
 
+## 5a. Entscheidungen von Christopher (16.12.2026)
+
+- **Verkauf auch auf Märkten.** Das Handy muss den PC also auch unterwegs erreichen, oder der Ausfall-Modus greift (Frage 3 an die Steuerberatung).
+- **Belegausgabe:** Am Markt standardmäßig **Bondrucker**. Auf Wunsch des Kunden per Antippen **digital** (QR-Code oder Weiterschicken). Zuhause je nach Fall digital.
+- **Alte Kasse:** Signaturart unbekannt. Christopher schaut nach bzw. fragt den Kassenhersteller (Kartentyp ACOS-ID 2.1?).
+- **Bauen ohne Karte gestartet:** Schritte 0–2 sind im Ordner `kasse-server/` umgesetzt und mit den BMF-Prüfwerkzeugen getestet, siehe `kasse-server/ANLEITUNG.md`.
+
 ## 6. Bauschritte (erst nach OK, eigener Branch)
 
 Jeder Schritt wird getestet. `main` und die Lieferschein-App bleiben unberührt, bis ein **eigener Prüfer GRÜN** meldet **und** Christopher ausdrücklich OK sagt. Der Ordner `assistent-bot` wird nicht angefasst.
@@ -146,7 +153,7 @@ Jeder Schritt wird getestet. `main` und die Lieferschein-App bleiben unberührt,
 | 7 | Gesamttest mit BMF-Prüfwerkzeugen; **unabhängige Prüfung** | Prüfbericht GRÜN/ROT |
 | 8 | Echtstart: alte Kasse Schlussbeleg → FinanzOnline → neue Kasse registrieren → Startbeleg prüfen | Kasse in Betrieb |
 
-Für Schritt 1 brauche ich Lesezugriff auf den Mustercode des BMF und von A-Trust auf GitHub. Dieser Zugriff ist in dieser Sitzung noch nicht freigeschaltet.
+**Stand 16.12.2026:** Die Schritte 0–2 sind erledigt (Teststand ohne Karte). Alle 8 offiziellen BMF-Testszenarien und das BMF-Prüftool melden GRÜN.
 
 ---
 
