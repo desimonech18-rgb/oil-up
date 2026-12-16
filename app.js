@@ -1260,7 +1260,7 @@ function applyStep(json) {
         Number.isInteger(x[1]) && x[1] > 0 && x[1] < 100000 && (x[2] === undefined || x[2] === null || num(x[2])));
     if (!data || typeof data !== "object" || !rows(data.cart || []) || !rows(data.discounts || []) ||
         ![0, 0.1, 0.15].includes(data.g || 0) ||
-        !(data.o === null || data.o === undefined || (typeof data.o === "string" && /^\d{1,7}([.,]\d{1,2})?$/.test(data.o)) || num(data.o)) ||
+        !(data.o === null || data.o === undefined || (typeof data.o === "string" && /^\d{1,9}([.,]\d{1,2})?$/.test(data.o)) || num(data.o)) ||
         !(data.c === undefined || (Array.isArray(data.c) && data.c.every(v => typeof v === "string" && v.length < 5000)))) return false;
     stepApplying = true;
     try {
@@ -2919,7 +2919,7 @@ function sendDayToOffice(dayWanted) {
     // Noch nicht geschickte frühere Tage gleich mitschicken (höchstens 7 Übersichten)
     const today = dayKey(Date.now());
     const days = [...new Set(orders.map(o => o.day))]
-        .filter(d => d === day || (d < today && !isDayClosed(d))).sort().slice(-7);
+        .filter(d => d === day || (d < today && d >= dayKey(Date.now() - 14 * 86400000) && !isDayClosed(d))).sort().slice(-15);
     if (!days.includes(day)) days.push(day);
     let files;
     try {
@@ -2972,14 +2972,16 @@ function startupChecks() {
 
     if (open.length) {
         const last = open[open.length - 1];
-        // Ältere offene Tage nicht jedes Mal wieder fragen; der letzte bleibt offen,
-        // bis er geschickt (oder als PDF erstellt) ist – stört nicht, ist nur eine Meldung.
-        open.slice(0, -1).forEach(markDayClosed);
+        // Offene Tage bleiben offen, bis sie geschickt (oder als PDF erstellt) sind.
+        // Tage älter als 14 Tage still schließen; jüngere schickt „Tag ans Büro senden“ mit
+        const old = dayKey(Date.now() - 14 * 86400000);
+        open.filter(d => d < old).forEach(markDayClosed);
         // höchstens einmal am Tag erinnern
         if (storeGet(STORE.remind) === today) return;
         storeSet(STORE.remind, today);
         // Knopf in der Meldung = echtes Antippen → Teilen-Menü darf aufgehen
-        toast(`Der ${dayLabel(last)} ist noch nicht ans Büro geschickt.`, "warn",
+        const n = open.filter(d => d >= old).length;
+        toast(n > 1 ? `${n} Tage (zuletzt ${dayLabel(last)}) sind noch nicht ans Büro geschickt.` : `Der ${dayLabel(last)} ist noch nicht ans Büro geschickt.`, "warn",
             { label: "Jetzt senden", fn: () => sendDayToOffice(last), ms: 60000 });
         return;
     }
@@ -3394,20 +3396,24 @@ document.getElementById("btnTextSize").onclick = () => {
 /* ── Bildschirm bleibt an (am Markt): nur solange die App offen ist ── */
 let wakeLock = null;
 let wakeBusy = false;
+let wakeRefused = false;   // Gerät hat abgelehnt: bis zum nächsten Zurückkehren in die App nicht neu fragen
 function wakeWanted() { return storeGet(STORE.wake) === "an"; }
 function wakeLabel() {
     const l = document.getElementById("btnWakeLabel");
-    if (l) l.textContent = `Bildschirm bleibt an: ${wakeWanted() ? "EIN" : "AUS"}`;
+    if (l) l.textContent = `Bildschirm bleibt an: ${wakeWanted() ? (wakeRefused ? "EIN (gerade nicht möglich)" : "EIN") : "AUS"}`;
 }
 /** Sperre an den Wunsch angleichen. Gibt false zurück, wenn das Gerät sie gerade ablehnt. */
 async function applyWake() {
     wakeLabel();
     if (!("wakeLock" in navigator) || wakeBusy) return true;
     wakeBusy = true;
+    const wantAtStart = wakeWanted();
     try {
         if (wakeWanted() && document.visibilityState === "visible" && !wakeLock) {
             let lock = null;
-            try { lock = await navigator.wakeLock.request("screen"); } catch { return false; }
+            try { lock = await navigator.wakeLock.request("screen"); }
+            catch { wakeRefused = true; wakeLabel(); return false; }   // kein automatisches Wiederholen
+            wakeRefused = false;
             if (!wakeWanted() || document.visibilityState !== "visible") {   // inzwischen ausgeschaltet
                 try { await lock.release(); } catch {}
                 return true;
@@ -3422,8 +3428,9 @@ async function applyWake() {
         return true;
     } finally {
         wakeBusy = false;
-        // während der Arbeit umgeschaltet? noch einmal angleichen
-        if ((wakeWanted() && !wakeLock && document.visibilityState === "visible") || (!wakeWanted() && wakeLock)) setTimeout(applyWake, 0);
+        wakeLabel();
+        // nur wenn während der Arbeit umgeschaltet wurde: noch einmal angleichen (höchstens einmal)
+        if (wakeWanted() !== wantAtStart) setTimeout(applyWake, 0);
     }
 }
 if ("wakeLock" in navigator) {
@@ -3433,6 +3440,7 @@ if ("wakeLock" in navigator) {
         const ok = await applyWake();
         if (!ok && wakeWanted()) {
             storeSet(STORE.wake, "aus");
+            wakeRefused = false;
             wakeLabel();
             toast("Auf diesem Gerät gerade nicht möglich", "warn");
             return;
@@ -3440,7 +3448,10 @@ if ("wakeLock" in navigator) {
         toast(wakeWanted() ? "Bildschirm bleibt an, solange die App offen ist" : "Bildschirm geht wieder normal aus");
     };
     // nach dem Zurückkehren in die App neu anfordern (das System gibt die Sperre beim Wechseln frei)
-    document.addEventListener("visibilitychange", applyWake);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") wakeRefused = false;   // beim Zurückkehren einmal neu versuchen
+        applyWake();
+    });
     applyWake();
 }
 
