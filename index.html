@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <!-- Sicherheit: nur Dateien dieser App dürfen laden/ausführen (Schutz gegen eingeschleusten Code) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eAiCHvi1RZHza5v12z82HBPddrJHTxKydVfaX5VtQK0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yulwXVL105AYueqZD5/evXSpA5NwjXOaxjRKipUhym8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Colline degli Ulivi – Lieferschein</title>
@@ -19,7 +19,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <link rel="preload" href="fonts/lora-600.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
-  <script>try{if(localStorage.getItem("colline.theme.v1")==="hell"){document.documentElement.classList.add("theme-sun");var m=document.querySelector("meta[name=theme-color]");if(m)m.content="#f4efe2"}}catch(e){}</script>
+  <script>try{if(localStorage.getItem("colline.theme.v1")==="hell"){document.documentElement.classList.add("theme-sun");var m=document.querySelector("meta[name=theme-color]");if(m)m.content="#f4efe2"}if(localStorage.getItem("colline.textSize.v1")==="gross")document.documentElement.classList.add("text-big")}catch(e){}</script>
   <!-- jsPDF liegt im Projekt, damit PDF auch ohne Internet funktioniert -->
   <script src="vendor/jspdf.umd.min.js"></script>
 </head>
@@ -57,7 +57,8 @@
     </div>
 
     <div id="menuListView" class="side-menu-body">
-      <div class="storage-note">
+      <details class="storage-note">
+        <summary><strong>Wichtig zum Speichern</strong> <span class="storage-more">antippen</span></summary>
         <strong>Nur auf diesem Gerät gespeichert.</strong>
         Die Lieferscheine liegen im Speicher dieses Browsers. Sie verschwinden, wenn du
         die Browserdaten löschst, einen anderen Browser oder ein anderes Gerät
@@ -68,7 +69,8 @@
         „App installieren“). Vor allem auf iPhone/iPad kann der Browser die Daten
         sonst nach einiger Zeit ohne Benutzung löschen. Sichere regelmäßig mit
         „Sicherung speichern“ – die App erinnert alle paar Tage daran.
-      </div>
+        Am einfachsten: abends „Tag ans Büro senden“ – dann liegt alles auch im Büro.
+      </details>
 
       <div class="order-stats">
         <div class="order-stat">
@@ -96,6 +98,11 @@
         </svg>
         <span id="btnDayReportLabel">Tagesübersicht als PDF</span>
       </button>
+      <button id="btnSendOffice" class="btn-secondary btn-send-office" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
+        <span id="btnSendOfficeLabel">Tag ans Büro senden</span>
+      </button>
+      <p class="menu-hint">Schickt Tagesübersicht und Sicherung per Mail an office@ – der Computer im Büro legt beides automatisch ab.</p>
 
       <div class="menu-actions">
         <button id="btnExportOrders" class="btn-secondary" disabled>
@@ -121,7 +128,7 @@
           </svg>
           Sicherung laden
         </button>
-        <input id="restoreFile" type="file" accept=".json,application/json" hidden />
+        <input id="restoreFile" type="file" accept=".json,application/json,.txt,text/plain" hidden />
         <button id="btnClearOrders" class="btn-danger" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/>
@@ -135,6 +142,14 @@
         <button id="btnTheme" class="btn-secondary btn-theme" type="button" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
           <span id="btnThemeLabel">Sonnenmodus (hell)</span>
+        </button>
+        <button id="btnTextSize" class="btn-secondary btn-theme" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h8"/><path d="M18 8v6M15 11h6"/></svg>
+          <span id="btnTextSizeLabel">Schrift größer (A+)</span>
+        </button>
+        <button id="btnWake" class="btn-secondary btn-theme" type="button" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="M12 6v4M10 8h4"/></svg>
+          <span id="btnWakeLabel">Bildschirm bleibt an: AUS</span>
         </button>
         <div class="menu-setting-row">
           <span>Gerätebuchstabe in der Nummer: <strong id="deviceLetter">noch keiner</strong></span>
@@ -213,12 +228,12 @@
     <!-- ── Lieferschein (Warenkorb) ── -->
     <section id="cartPanel" class="cart cart-panel" aria-label="Lieferschein">
       <div class="cart-head">
-        <button id="btnCloseCart" class="btn-icon cart-close" type="button" aria-label="Zurück zu den Produkten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
-        <h2>Lieferschein <span id="cartCount" class="cart-badge is-empty">0</span></h2>
+        <button id="btnCloseCart" class="btn-icon cart-close" type="button" aria-label="Produkte (zurück zur Auswahl)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span class="btn-cap">Produkte</span></button>
+        <h2><span class="cart-title">Lieferschein</span> <span id="cartCount" class="cart-badge is-empty">0</span></h2>
         <div class="cart-head-actions">
-          <button id="btnStepBack" class="btn-ghost btn-stepback" type="button" title="Einen Schritt zurück (bis zu 5 Schritte)" aria-label="Einen Schritt zurück" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg><span>Zurück</span><b id="stepBackCount" class="stepback-count" aria-hidden="true"></b></button>
-          <button id="btnUndoLast" class="btn-ghost" type="button" title="Zuletzt eingegebenes Produkt entfernen" aria-label="Letztes Produkt entfernen" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Letztes weg</span></button>
-          <button id="btnClearCart" class="btn-ghost btn-ghost--danger" type="button" title="Alles entfernen" aria-label="Lieferschein leeren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Leeren</span></button>
+          <button id="btnStepBack" class="btn-ghost btn-step" type="button" title="Einen Schritt zurück (bis zu 20 Schritte)" aria-label="Einen Schritt zurück" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg><span>Zurück</span><b id="stepBackCount" class="stepback-count" aria-hidden="true"></b></button>
+          <button id="btnStepFwd" class="btn-ghost btn-step" type="button" title="Wieder vorwärts (Zurück rückgängig machen)" aria-label="Wieder vorwärts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg><span>Vorwärts</span></button>
+          <button id="btnClearCart" class="btn-ghost btn-ghost--danger" type="button" title="Alles entfernen – mit „Zurück“ wieder holbar" aria-label="Lieferschein leeren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Leeren</span></button>
         </div>
       </div>
 
@@ -239,7 +254,7 @@
             <span class="summary-label">Summe <span class="total-hint">antippen zum Ändern</span></span>
             <div class="total-input-wrap">
               <input id="lblTotal" class="summary-value total-editable" value="0,00 €" readonly inputmode="decimal" />
-              <button id="btnClearOverride" class="btn-clear-override hidden" type="button" title="Berechnete Summe wiederherstellen" aria-label="Berechnete Summe wiederherstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+              <button id="btnClearOverride" class="btn-clear-override hidden" type="button" title="Berechnete Summe wiederherstellen" aria-label="Berechnete Summe wiederherstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="btn-cap">Neu rechnen</span></button>
             </div>
           </div>
           <div class="summary-row cash-row">
@@ -295,7 +310,8 @@
 
   <!-- Handy: Leiste unten, öffnet den Lieferschein -->
   <div id="cartBar" class="cart-bar hidden">
-    <button id="cartUndo" class="cart-bar-undo" type="button" aria-label="Zuletzt eingegebenes Produkt entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Letztes weg</span></button>
+    <button id="cartUndo" class="cart-bar-undo" type="button" aria-label="Einen Schritt zurück" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg><span>Zurück</span></button>
+    <button id="cartRedo" class="cart-bar-undo cart-bar-redo" type="button" aria-label="Wieder vorwärts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg><span>Vorwärts</span></button>
     <button id="cartBarGo" class="cart-bar-main" type="button" aria-label="Lieferschein öffnen">
       <span class="cart-bar-info"><span class="cart-bar-count"><span id="cartBarCount">0</span> <span id="cartBarUnit">Produkte</span></span><span class="cart-bar-total" id="cartBarTotal">0,00 €</span></span>
       <span class="cart-bar-go">Lieferschein</span>

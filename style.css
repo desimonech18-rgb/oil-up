@@ -71,12 +71,13 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html { -webkit-text-size-adjust: 100%; }
+html.text-big { font-size: 112.5%; }   /* A+: alles in rem wird ca. 12 % größer */
 
 html { background: var(--bg); }
 
 body {
   font-family: var(--sans);
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.45;
   color: var(--text);
   background: transparent;
@@ -333,7 +334,7 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--text);
-  font-size: 17px;
+  font-size: 1.0625rem;
   outline: none;
   -webkit-appearance: none;
   appearance: none;
@@ -753,8 +754,27 @@ body.searching .cat.hidden-by-search { display: none; }
 .cart-badge.bump { animation: bump 0.3s ease; }
 
 .cart-head-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+/* Knöpfe im Kopf: Symbol mit festem Wort darunter – man sieht immer, was er macht */
+.cart-head-actions .btn-ghost {
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-width: 54px;
+  height: 48px;
+  padding: 0 0.4rem;
+  font-size: 0.68rem;
+  line-height: 1;
+}
+.cart-head-actions .btn-ghost svg { width: 19px; height: 19px; }
+.btn-ghost[hidden] { display: none !important; }
+.btn-cap { font-size: 10px; font-weight: 600; line-height: 1; }
+/* Wörter unter den Symbolen in festen Pixeln: bleiben bei A+ gleich groß, damit der Kopf in eine Zeile passt */
+.cart-head-actions .btn-ghost { font-size: 11px; }
+.cart-head h2 { min-width: 0; }
+.cart-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cart-badge { flex-shrink: 0; }
 /* „Zurück“: kleine Zahl = wie viele Schritte zurück möglich sind */
-.btn-stepback { position: relative; }
+.btn-step { position: relative; }
 .stepback-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--accent, #6b8e23); color: #fff; font-size: 0.7rem; line-height: 18px; text-align: center; font-weight: 700; }
 .stepback-count:empty { display: none; }
@@ -777,8 +797,6 @@ body.searching .cat.hidden-by-search { display: none; }
 
 .btn-ghost svg { width: 17px; height: 17px; }
 .btn-ghost:hover:not(:disabled) { background: var(--card); color: var(--text); }
-#btnClearCart span { display: none; }
-#btnClearCart { width: 44px; padding: 0; }
 .btn-ghost--danger { color: var(--danger); border-color: rgba(224, 123, 102, 0.4); }
 .btn-ghost--danger:hover:not(:disabled) { color: #f29a87; }
 
@@ -943,8 +961,11 @@ body.cart-is-empty .cart-empty { display: block; }
 }
 
 .btn-clear-override {
-  width: 34px;
-  height: 34px;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 52px;
+  height: 40px;
+  padding: 0 0.25rem;
   border-radius: 10px;
   color: var(--text-2);
   border: 1px solid var(--line-strong);
@@ -1179,6 +1200,13 @@ body.cart-is-empty .cart-empty { display: block; }
 }
 
 .storage-note strong { display: block; color: var(--gold); margin-bottom: 0.2rem; }
+.storage-note summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.storage-note summary::-webkit-details-marker { display: none; }
+.storage-note summary strong { display: inline; margin: 0; }
+.storage-more { font-size: 0.78rem; color: var(--muted); }
+.storage-more::after { content: " ▸"; }
+.storage-note[open] .storage-more::after { content: " ▾"; }
+.storage-note[open] summary { margin-bottom: 0.4rem; }
 
 .order-stats {
   display: grid;
@@ -1243,6 +1271,19 @@ body.cart-is-empty .cart-empty { display: block; }
   justify-content: center;
   gap: 0.5rem;
 }
+
+.btn-send-office {
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+.btn-send-office svg { width: 20px; height: 20px; }
+.menu-hint { font-size: 0.78rem; color: var(--muted); margin: 0 0 0.8rem; line-height: 1.35; }
 
 .menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 
@@ -1371,8 +1412,10 @@ body.cart-is-empty .cart-empty { display: block; }
   .brand-logo { width: 38px; }
   .brand-text h1 { font-size: 1.12rem; }
   .brand-sub { font-size: 0.72rem; }
-  .btn-menu-label { display: none; }
-  .btn-menu { width: 44px; padding: 0; justify-content: center; }
+  /* Menü am Handy: Symbol mit kleinem Wort darunter */
+  .btn-menu { width: auto; min-width: 48px; padding: 0 0.35rem; justify-content: center; flex-direction: column; gap: 1px; }
+  .btn-menu svg { width: 20px; height: 20px; }
+  .btn-menu-label { display: block; font-size: 10px; line-height: 1; }
 
   .layout {
     display: block;
@@ -1433,11 +1476,13 @@ body.cart-is-empty .cart-empty { display: block; }
   body.cart-open .cart { transform: none; visibility: visible; }
   body.cart-open { overflow: hidden; }
 
-  .cart-head .cart-close { display: inline-flex; }
-  .cart-head { padding: 0.6rem 0.75rem; }
-  .cart-head-actions .btn-ghost span { display: none; }
-  .cart-head-actions .btn-ghost { width: 44px; padding: 0; height: 44px; flex-shrink: 0; }
-  .cart-head-actions .btn-ghost--danger { margin-left: 10px; }   /* Abstand: Leeren nicht aus Versehen statt „Letztes weg“ */
+  .cart-head .cart-close { display: inline-flex; flex-direction: column; gap: 1px; width: auto; min-width: 48px; height: 48px; padding: 0 0.2rem; }
+  .cart-head .cart-close svg { width: 20px; height: 20px; }
+  .cart-head { padding: 0.5rem 0.6rem; gap: 0.4rem; flex-wrap: nowrap; }
+  .cart-head h2 { font-size: 17px; gap: 0.3rem; min-width: 0; }
+  .cart-head-actions { gap: 0.25rem; }
+  .cart-head-actions .btn-ghost { min-width: 48px; padding: 0 0.2rem; flex-shrink: 0; }
+  .cart-head-actions .btn-ghost--danger { margin-left: 6px; }   /* Abstand: Leeren nicht aus Versehen statt „Zurück“ */
   .cart-body { padding: 0.5rem 0.9rem 1rem; }
   .cart-actions { padding-left: 0.75rem; padding-right: 0.75rem; grid-template-columns: 1.4fr 1fr; }
   .btn-main, .btn-second { font-size: 1rem; gap: 0.35rem; }
@@ -1476,6 +1521,14 @@ body.cart-is-empty .cart-empty { display: block; }
   }
 
   .cart-bar-undo svg { width: 22px; height: 22px; }
+  .cart-bar-undo[hidden] { display: none; }
+  .cart-bar-undo:disabled { opacity: 0.45; }
+  .cart-bar-redo { min-width: 70px; background: rgba(107, 142, 35, 0.25); color: #e8f0d8; }
+  /* Zurück + Vorwärts gleichzeitig: Platz für die Summe lassen */
+  .cart-bar.has-redo .cart-bar-undo { min-width: 60px; padding-left: 0.3rem; padding-right: 0.3rem; }
+  .cart-bar.has-redo .cart-bar-count { display: none; }
+  .cart-bar.has-redo .cart-bar-main { gap: 0.4rem; padding-left: 0.6rem; }
+  .cart-bar.has-redo .cart-bar-go { padding: 0.7rem 0.75rem; }
 
   .cart-bar-main {
     flex: 1;
@@ -2058,3 +2111,27 @@ html.theme-sun .product-info-btn { color: var(--text); }
 @media print {
   .ps-frame--copy { break-before: page; page-break-before: always; }
 }
+
+/* Schmale Handys: wenn „Vorwärts“ zusätzlich da ist (oder sehr schmal), das Wort „Lieferschein“
+   im Kopf weglassen statt abzuschneiden – die Zahl bleibt */
+@media (max-width: 400px) {
+  .cart-head:has(#btnStepFwd:not([hidden])) .cart-title { display: none; }
+}
+@media (max-width: 340px) {
+  .cart-title { display: none; }
+}
+
+/* Sehr schmale Handys: A+ etwas schwächer, damit nichts seitlich hinausragt;
+   mit „Vorwärts“ in der Leiste die Summe weglassen (steht im Lieferschein) */
+@media (max-width: 374px) {
+  html.text-big { font-size: 106%; }
+  .cart-bar.has-redo .cart-bar-info { display: none; }
+  .menu { grid-template-columns: repeat(auto-fill, minmax(min(165px, 100%), 1fr)); }
+  .menu > .product-btn { min-width: 0; }
+  .product-name, .product-sub { overflow-wrap: anywhere; }
+}
+
+/* Menü-Knopf oben: Kopfzeile bleibt auch im Sonnenmodus dunkel → Symbol und Wort hell */
+html.theme-sun .btn-menu { color: #f1e9d6; }
+/* „Tag ans Büro senden“: runde Ecken wie die anderen Knöpfe */
+.btn-send-office { border-radius: 14px; border: 1px solid var(--line-strong); }
