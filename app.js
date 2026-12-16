@@ -97,7 +97,7 @@ btnClearCart.onclick = () => {
     const beforeStep = (Object.keys(cart).length && !editKey && !savedKey) ? stepState() : null;
     resetSale();
     // „Zurück“ holt die Produkte auch nach „Leeren“ wieder
-    if (beforeStep) { stepHistory = [beforeStep]; renderStepBack(); }
+    if (beforeStep) { stepHistory = [beforeStep]; stepFuture = []; saveSteps(); renderStepBack(); }
     if (!snapshot) return;
     closeUndoToast = toast("Lieferschein geleert", "warn", {
         label: "Rückgängig",
@@ -720,9 +720,8 @@ function downloadBlob(blob, fileName) {
   }, 500);
 }
 
-function backupOrders() {
-  const orders = readOrders();
-  if (orders.length === 0) return;
+/** Inhalt einer Sicherungsdatei (alle Lieferscheine) */
+function backupBlob(orders) {
   const data = {
     app: "colline-lieferschein",
     version: 1,
@@ -733,8 +732,14 @@ function backupOrders() {
     closedDays: readClosedDays(),
     orders
   };
+  return new Blob([JSON.stringify(data)], { type: "application/json" });
+}
+
+function backupOrders() {
+  const orders = readOrders();
+  if (orders.length === 0) return;
   const fileName = `Colline_Sicherung_${dayKey(Date.now())}.json`;
-  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+  const blob = backupBlob(orders);
   const done = () => {
     storeSet(STORE.lastBackup, String(Date.now()));
     toast(`Sicherung mit ${orders.length} ${orders.length === 1 ? "Lieferschein" : "Lieferscheinen"} gespeichert`);
@@ -1088,7 +1093,9 @@ const STORE = {
     daySeq: "colline.daySeq.v1",           // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
     device: "colline.device.v1",           // Gerätebuchstabe A–Z für die Nummer
     favs: "colline.favs.v1",               // mit Stern markierte Produkte (oben bei „Häufig“)
-    theme: "colline.theme.v1"              // "hell" = Sonnenmodus
+    theme: "colline.theme.v1",             // "hell" = Sonnenmodus
+    steps: "colline.steps.v1",             // Zurück/Vorwärts-Verlauf des offenen Lieferscheins
+    textSize: "colline.textSize.v1"        // "gross" = größere Schrift (A+)
 };
 
 function storeGet(key) {
@@ -1140,59 +1147,107 @@ function toast(message, type = "ok", action = null) {
     return close;
 }
 
-/* ── „Zurück“: bis zu 5 Schritte im Lieferschein rückgängig machen ──
-   Gemerkt werden nur Produkte, Mengen, Gratis/Rabatt und eine Summe von Hand –
-   nicht Kundendaten (die haben im Textfeld ihr eigenes Rückgängig).
-   Der Verlauf lebt nur im Arbeitsspeicher und gilt nur für den offenen Lieferschein. */
-const STEP_MAX = 5;
+/* ── „Zurück“ / „Vorwärts“: bis zu 20 Schritte im Lieferschein ──
+   Gemerkt werden Produkte, Mengen, Gratis/Rabatt, eine Summe von Hand und die
+   Kundendaten (Name, Telefon, Adresse, Info). Tippen in einem Feld zählt als
+   EIN Schritt, nicht jeder Buchstabe. Nach „Zurück“ erscheint „Vorwärts“.
+   Der Verlauf gilt nur für den offenen Lieferschein und übersteht ein Neuladen. */
+const STEP_MAX = 20;
+const STEP_TTL = 12 * 3600 * 1000;   // älter als 12 Stunden: nach Neuladen verwerfen
 let stepHistory = [];   // ältere Stände (JSON-Text), der neueste zuletzt
+let stepFuture = [];    // nach „Zurück“: Stände für „Vorwärts“, der nächste zuletzt
 let stepCurrent = null; // aktueller Stand
 let stepApplying = false;
+let stepTyping = null;     // Feld, in das gerade getippt wird (für diesen Aufruf)
+let stepTypingLast = null; // Feld des letzten Schritts – gleiches Feld = gleicher Schritt
 
 function stepState() {
     return JSON.stringify({
         cart: Object.keys(cart).map(id => [id, cart[id].qty, cart[id].product.price]),
         discounts: Object.keys(discounts).map(id => [id, discounts[id].qty, discounts[id].price]),
         g: global_discount,
-        o: lblTotal.dataset.override ?? null
+        o: lblTotal.dataset.override ?? null,
+        c: [customername.value, customernumber.value, customeraddress.value, info.value]
     });
+}
+
+function saveSteps() {
+    if (!stepHistory.length && !stepFuture.length) { storeRemove(STORE.steps); return; }
+    storeSet(STORE.steps, JSON.stringify({ ts: Date.now(), h: stepHistory, f: stepFuture }));
+}
+
+/** Nach dem Neuladen: Verlauf des offenen Lieferscheins zurückholen */
+function loadSteps() {
+    stepHistory = [];
+    stepFuture = [];
+    try {
+        const d = JSON.parse(storeGet(STORE.steps) || "null");
+        const ok = a => Array.isArray(a) && a.every(s => typeof s === "string" && s.length < 200000);
+        if (d && Date.now() - d.ts < STEP_TTL && ok(d.h) && ok(d.f)) {
+            stepHistory = d.h.slice(-STEP_MAX);
+            stepFuture = d.f.slice(-STEP_MAX);
+        }
+    } catch {}
+    stepCurrent = stepState();
+    stepTypingLast = null;
+    saveSteps();
+    renderStepBack();
 }
 
 /** Bei jeder Änderung aufgerufen (über saveSale): vorigen Stand merken */
 function noteStep() {
     if (stepApplying) return;
     const now = stepState();
+    const typing = stepTyping;
+    stepTyping = null;
     if (stepCurrent !== null && now !== stepCurrent) {
-        stepHistory.push(stepCurrent);
-        if (stepHistory.length > STEP_MAX) stepHistory.shift();
+        // weiter im selben Feld getippt: kein neuer Schritt
+        if (!(typing && typing === stepTypingLast)) {
+            stepHistory.push(stepCurrent);
+            if (stepHistory.length > STEP_MAX) stepHistory.shift();
+        }
+        stepFuture = [];   // etwas Neues gemacht: „Vorwärts“ gibt es nicht mehr
+        stepTypingLast = typing;
+        stepCurrent = now;
+        saveSteps();
+    } else {
+        stepCurrent = now;
     }
-    stepCurrent = now;
     renderStepBack();
 }
 
-/** Verlauf löschen (neuer Lieferschein, Lieferschein zum Bearbeiten geladen) */
+/** Verlauf löschen (neuer Lieferschein, gespeichert, Lieferschein zum Bearbeiten geladen) */
 function clearSteps() {
     stepHistory = [];
+    stepFuture = [];
+    stepTypingLast = null;
     stepCurrent = stepState(); // jetziger Stand ist der Ausgangspunkt
+    saveSteps();
     renderStepBack();
 }
 
 function renderStepBack() {
     const b = document.getElementById("btnStepBack");
     if (!b) return;
-    const n = stepHistory.length;
+    const n = stepHistory.length, f = stepFuture.length;
     b.disabled = n === 0;
     document.getElementById("stepBackCount").textContent = n ? String(n) : "";
     b.setAttribute("aria-label", n ? `Einen Schritt zurück, noch ${n} möglich` : "Einen Schritt zurück");
-    b.title = n ? `Einen Schritt zurück (noch ${n} ${n === 1 ? "Schritt" : "Schritte"} möglich)` : "Einen Schritt zurück (bis zu 5 Schritte)";
+    b.title = n ? `Einen Schritt zurück (noch ${n} ${n === 1 ? "Schritt" : "Schritte"} möglich)` : `Einen Schritt zurück (bis zu ${STEP_MAX} Schritte)`;
+    const fw = document.getElementById("btnStepFwd");
+    fw.hidden = f === 0;
+    fw.setAttribute("aria-label", f ? `Wieder vorwärts, noch ${f} möglich` : "Wieder vorwärts");
+    // untere Leiste am Handy
+    document.getElementById("cartUndo").disabled = n === 0;
+    document.getElementById("cartRedo").hidden = f === 0;
+    cartBar.classList.toggle("has-redo", f > 0);
+    renderCartBarVisibility();
 }
 
-function stepBack() {
-    if (!stepHistory.length) return;
-    const prev = stepHistory.pop();
+/** Einen gemerkten Stand wieder herstellen */
+function applyStep(json) {
     let data;
-    try { data = JSON.parse(prev); } catch { return; }
-    const before = cartItemCount();
+    try { data = JSON.parse(json); } catch { return false; }
     stepApplying = true;
     try {
         cart = {};
@@ -1209,6 +1264,13 @@ function stepBack() {
             if (product && n > 0) discounts[id] = { product, qty: n, price: price ?? product.price };
         });
         global_discount = data.g || 0;
+        if (Array.isArray(data.c)) {
+            const s = v => (typeof v === "string" ? v : "");
+            customername.value = s(data.c[0]);
+            customernumber.value = s(data.c[1]);
+            customeraddress.value = s(data.c[2]);
+            info.value = s(data.c[3]);
+        }
         // Summe von Hand genau so wiederherstellen (sonst verwirft renderCart sie als „veraltet“)
         delete lblTotal.dataset.calc;
         if (data.o !== null && data.o !== undefined) {
@@ -1224,14 +1286,42 @@ function stepBack() {
     } finally {
         stepApplying = false;
     }
-    stepCurrent = stepState();
-    renderStepBack();
-    const after = cartItemCount();
-    const diff = after - before;
-    toast(diff > 0 ? `Zurück: ${diff} ${diff === 1 ? "Produkt" : "Produkte"} wieder da` : diff < 0 ? `Zurück: ${-diff} ${diff === -1 ? "Produkt" : "Produkte"} weniger` : "Einen Schritt zurück");
+    return true;
 }
 
+/** Kurze Meldung, was sich getan hat */
+function stepToast(before, beforeCust, word) {
+    const diff = cartItemCount() - before;
+    const p = n => `${n} ${n === 1 ? "Produkt" : "Produkte"}`;
+    const cust = [customername.value, customernumber.value, customeraddress.value, info.value].join("\n");
+    toast(diff > 0 ? `${word}: ${p(diff)} wieder da`
+        : diff < 0 ? `${word}: ${p(-diff)} weniger`
+        : cust !== beforeCust ? `${word}: Kundendaten geändert`
+        : word === "Zurück" ? "Einen Schritt zurück" : "Einen Schritt vorwärts");
+}
+
+function stepMove(from, to, word) {
+    if (!from.length) return;
+    const before = cartItemCount();
+    const beforeCust = [customername.value, customernumber.value, customeraddress.value, info.value].join("\n");
+    const target = from.pop();
+    const cur = stepCurrent !== null ? stepCurrent : stepState();
+    if (!applyStep(target)) { saveSteps(); renderStepBack(); return; }
+    to.push(cur);
+    if (to.length > STEP_MAX) to.shift();
+    stepCurrent = stepState();
+    stepTypingLast = null;
+    saveSale();      // Stand sichern (noteStep sieht keinen Unterschied → kein neuer Schritt)
+    saveSteps();
+    renderStepBack();
+    stepToast(before, beforeCust, word);
+}
+
+function stepBack() { stepMove(stepHistory, stepFuture, "Zurück"); }
+function stepForward() { stepMove(stepFuture, stepHistory, "Vorwärts"); }
+
 document.getElementById("btnStepBack").onclick = stepBack;
+document.getElementById("btnStepFwd").onclick = stepForward;
 
 /* ── Laufenden Verkauf sichern / wiederherstellen ── */
 function saveSale() {
@@ -2395,7 +2485,6 @@ function listProductsByCategory(product) {
   btn.dataset.search = searchNorm(haystack);
   btn.onclick = () => {
     addToCart(product.id);
-    addHistory.push(product.id);
     btn.classList.remove("flash");
     void btn.offsetWidth;
     btn.classList.add("flash");
@@ -2515,26 +2604,6 @@ function sizeInMl(size) {
   return m[2].toLowerCase() === "l" ? n * 1000 : n;
 }
 
-/** Reihenfolge der Produkt-Tipps, damit "Letztes weg" das zuletzt getippte entfernt */
-const addHistory = [];
-
-/** Entfernt 1 Stück des zuletzt eingegebenen Produkts (nicht den ganzen Warenkorb) */
-function undoLastAdd() {
-  let id = null;
-  while (addHistory.length) {
-    const candidate = addHistory.pop();
-    if (cart[candidate]) { id = candidate; break; }
-  }
-  // Nach Neuladen gibt es keinen Verlauf: dann den zuletzt hinzugefügten Warenkorb-Eintrag nehmen
-  if (!id) {
-    const ids = Object.keys(cart);
-    id = ids.length ? ids[ids.length - 1] : null;
-  }
-  if (!id) return;
-  const p = cart[id].product;
-  chCartQty(id, -1);
-  toast(`Entfernt: 1× ${[p.variant || p.name, p.size].filter(Boolean).join(" ")}`);
-}
 
 /** Leiste unten am Handy */
 function renderCartBar() {
@@ -2542,12 +2611,16 @@ function renderCartBar() {
   cartBarCount.textContent = count;
   document.getElementById("cartBarUnit").textContent = count === 1 ? "Produkt" : "Produkte";
   cartBarTotal.textContent = euro(count ? getEffectiveTotal() : 0);
-  cartBar.classList.toggle("hidden", count === 0);
-  document.getElementById("btnUndoLast").disabled = count === 0;
+  renderCartBarVisibility();
 }
 
-document.getElementById("cartUndo").onclick = undoLastAdd;
-document.getElementById("btnUndoLast").onclick = undoLastAdd;
+/** Leiste zeigen, solange etwas im Lieferschein ist – oder „Vorwärts“ etwas zurückholen kann */
+function renderCartBarVisibility() {
+  cartBar.classList.toggle("hidden", cartItemCount() === 0 && stepFuture.length === 0);
+}
+
+document.getElementById("cartUndo").onclick = stepBack;
+document.getElementById("cartRedo").onclick = stepForward;
 document.getElementById("cartBarGo").onclick = () => openCart();
 
 
@@ -2637,7 +2710,11 @@ document.addEventListener("keydown", (e) => {
 
 /* ── Kundenfelder ebenfalls laufend sichern ── */
 [customername, customernumber, customeraddress, recipt, info, givenInput]
-  .forEach(el => el.addEventListener("input", saveSale));
+  .forEach(el => {
+    // Tippen im selben Feld = ein Schritt für „Zurück“; Feld verlassen = Schritt fertig
+    el.addEventListener("input", () => { stepTyping = el.id || "feld"; saveSale(); });
+    el.addEventListener("blur", () => { if (stepTypingLast === (el.id || "feld")) stepTypingLast = null; });
+  });
 
 
 /* ── Start ── */
@@ -2646,6 +2723,7 @@ getProducts()
     const restored = restoreSale();
     ensureReceiptNumber();
     renderCart();
+    loadSteps();   // Zurück/Vorwärts des offenen Lieferscheins
     renderOrders();
 
     if (restored) {
@@ -2721,6 +2799,7 @@ function updateDayReportButton(orders) {
     const btn = document.getElementById("btnDayReport");
     const day = reportDay(orders);
     btn.disabled = !day;
+    document.getElementById("btnSendOffice").disabled = !day;
     document.getElementById("btnDayReportLabel").textContent =
         !day ? "Tagesübersicht als PDF"
         : day === dayKey(Date.now()) ? "Tagesübersicht heute als PDF"
@@ -2811,6 +2890,52 @@ document.getElementById("btnDayReport").onclick = () => {
     const day = reportDay(readOrders());
     if (day) createDayReport(day);
 };
+
+/* ── „Tag ans Büro senden“: Tagesübersicht (PDF) + Sicherung (alle Lieferscheine)
+   über das Teilen-Menü, z. B. per Mail an office@. Das Bestell-Programm am PC legt
+   beides dann automatisch in einen Ordner. Keine Cloud – nur die eigene Mail. ── */
+const OFFICE_MAIL = "office@colline-d-ulivi.com";
+
+function sendDayToOffice() {
+    const orders = readOrders();
+    const day = reportDay(orders);
+    if (!day) { toast("Noch keine Lieferscheine", "warn"); return; }
+    let files;
+    try {
+        files = [
+            new File([buildDayReportDoc(day, orders).output("blob")], `Colline_Tagesuebersicht_${day}.pdf`, { type: "application/pdf" }),
+            new File([backupBlob(orders)], `Colline_Sicherung_${day}.json`, { type: "application/json" })
+        ];
+    } catch {
+        toast("Dateien konnten nicht erstellt werden", "error");
+        return;
+    }
+    const done = () => {
+        markDayClosed(day);
+        storeSet(STORE.lastBackup, String(Date.now()));
+        renderOrders();
+    };
+    // Adresse in die Zwischenablage: im Mail bei „An:“ einfügen
+    try { if (navigator.clipboard) navigator.clipboard.writeText(OFFICE_MAIL).catch(() => {}); } catch {}
+    if (navigator.canShare && navigator.canShare({ files })) {
+        navigator.share({ files, title: `Colline Tagesabschluss ${dayLabel(day)}`, text: `Tagesabschluss ${dayLabel(day)} – bitte an ${OFFICE_MAIL}` })
+            .then(() => { done(); toast("Gesendet – danke!"); })
+            .catch(err => {
+                if (err && err.name === "AbortError") { toast("Nicht gesendet – abgebrochen", "warn"); return; }
+                files.forEach(f => downloadPDF({ output: () => f }, f.name));
+                done();
+                toast(`Dateien gespeichert – bitte per Mail an ${OFFICE_MAIL} schicken`, "warn");
+            });
+        toast(`Mail wählen, an ${OFFICE_MAIL} (Adresse ist kopiert)`, "ok");
+        return;
+    }
+    // PC ohne Teilen-Menü: beide Dateien herunterladen
+    files.forEach(f => downloadPDF({ output: () => f }, f.name));
+    done();
+    toast(`2 Dateien gespeichert – bitte per Mail an ${OFFICE_MAIL} schicken`, "warn");
+}
+
+document.getElementById("btnSendOffice").onclick = sendDayToOffice;
 
 /** Beim Öffnen: offener Tagesabschluss von früher? Lange keine Sicherung? (höchstens eine Frage) */
 function startupChecks() {
@@ -3184,7 +3309,7 @@ function renderFavs(orders) {
         b.title = `${pdfProductTitle({ name: p.name, variant: p.category === "gift" ? null : p.variant })} ${prettySize(p.size) || ""} – ${p.gift ? "Geschenk" : euro(p.price)}`.replace(/\s+–/, " –");
         b.onclick = () => {
             const pb = productButtons[id];
-            if (pb) pb.btn.onclick(); else { addToCart(id); addHistory.push(id); }
+            if (pb) pb.btn.onclick(); else addToCart(id);
             b.classList.remove("flash");
             void b.offsetWidth;
             b.classList.add("flash");
@@ -3220,6 +3345,21 @@ document.getElementById("btnTheme").onclick = () => {
     const sun = !document.documentElement.classList.contains("theme-sun");
     storeSet(STORE.theme, sun ? "hell" : "dunkel");
     applyTheme(sun);
+};
+
+/* ── Schrift größer (A+): für draußen oder ohne Brille ── */
+function applyTextSize(big) {
+    document.documentElement.classList.toggle("text-big", big);
+    const b = document.getElementById("btnTextSize");
+    if (b) b.setAttribute("aria-pressed", big ? "true" : "false");
+    const l = document.getElementById("btnTextSizeLabel");
+    if (l) l.textContent = big ? "Schrift normal (A−)" : "Schrift größer (A+)";
+}
+applyTextSize(storeGet(STORE.textSize) === "gross");
+document.getElementById("btnTextSize").onclick = () => {
+    const big = !document.documentElement.classList.contains("text-big");
+    storeSet(STORE.textSize, big ? "gross" : "normal");
+    applyTextSize(big);
 };
 
 /* ── Gerätebuchstabe ändern, Stand der Preisliste ── */
