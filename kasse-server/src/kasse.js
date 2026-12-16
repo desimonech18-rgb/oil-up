@@ -192,6 +192,9 @@ class Kasse {
       ...(o.uebergabe ? { uebergabe: o.uebergabe } : {}),
       ...(o.fuerMonat ? { fuerMonat: o.fuerMonat } : {}),
       ...(ausgefallen ? { ausgefallen: true } : {}),
+      ...(o.vorgang ? { vorgang: o.vorgang } : {}),
+      ...(o.geraet ? { geraet: o.geraet } : {}),
+      ...(o.nachgetragen ? { nachgetragen: o.nachgetragen } : {}),
     };
     return this._anfuegen(eintrag);
   }

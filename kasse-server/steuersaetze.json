@@ -1,0 +1,13 @@
+{
+  "_hinweis": "NUR TESTWERTE! Alle Sätze sind UNBESTÄTIGT und müssen von der Steuerberatung festgelegt werden. Erst dann 'bestaetigt' auf true setzen. Im Echtbetrieb verkauft die Kasse nichts mit unbestätigtem Satz.",
+  "bestaetigt": false,
+  "kategorie": {
+    "oele": 10,
+    "bals": 10,
+    "gift": 10,
+    "feinkost": 10,
+    "boxes": 10,
+    "fruits": 10
+  },
+  "produkt": {}
+}
