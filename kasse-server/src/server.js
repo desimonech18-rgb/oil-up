@@ -17,6 +17,7 @@ const { Kasse, KassenFehler } = require('./kasse');
 const { testSignierer } = require('./signatur-test');
 const { depExport } = require('./export');
 const { sichere, sicherungsStand } = require('./sicherung');
+const { aufgaben, erledige } = require('./aufgaben');
 const R = require('./rksv');
 
 const BASIS = path.join(__dirname, '..');
@@ -134,6 +135,7 @@ class KassenServer {
       unternehmen: this.e.unternehmen,
       sicherung: sicherungsStand(this.datenOrdner),
       jahresbelegOffen: this.kasse.jahresbelegOffen || null,
+      aufgaben: aufgaben(this.kasse, { test: this.e.modus === 'test' }),
     };
   }
 
@@ -188,6 +190,11 @@ class KassenServer {
       return { ok: true };
     }
     if (methode === 'POST' && a === 'sicherung') return sichere(k, this.e.sicherungsZiel);
+    if (methode === 'GET' && a === 'aufgaben') return { aufgaben: aufgaben(k, { test: this.e.modus === 'test' }) };
+    if (methode === 'POST' && a === 'aufgaben' && b && c === 'erledigt') {
+      if (!erledige(k, b, { geraet: geraet.name, test: this.e.modus === 'test' })) throw new KassenFehler('Diese Aufgabe kann nicht abgehakt werden');
+      return { aufgaben: aufgaben(k, { test: this.e.modus === 'test' }) };
+    }
     if (methode === 'POST' && a === 'nullbelege') return k.nullbelegePruefen().map((x) => this.belegAnsicht(x));
     throw new KassenFehler('Unbekannte Anfrage');
   }

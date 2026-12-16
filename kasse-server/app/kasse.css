@@ -62,3 +62,17 @@
 @media print { @page { size: auto; margin: 3mm; } }
 .kasse-tagwahl input[type="date"] { background: var(--card-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0.3rem 0.5rem; color-scheme: dark; }
 html.theme-sun .kasse-tagwahl input[type="date"] { color-scheme: light; }
+
+/* Zu erledigen (Erinnerungen) */
+.kasse-aufgaben-btn { padding: 0.2rem 0.7rem; border-radius: 999px; border: 1px solid var(--terra); background: var(--terra); color: #fff; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
+.kasse-aufgaben-btn.is-erinnern { background: #f3d9a4; color: #3a2a10; border-color: #c9a85a; }
+.kasse-aufgaben-titel { font-family: var(--serif); margin: 0 0 0.8rem; }
+.kasse-aufgaben { display: flex; flex-direction: column; gap: 0.7rem; }
+.kasse-aufgabe { padding: 0.8rem; border-radius: var(--radius); background: var(--card-2); border: 1px solid var(--line); border-left: 5px solid #c9a85a; }
+.kasse-aufgabe.is-pflicht { border-left-color: var(--terra); }
+.kasse-aufgabe h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.kasse-aufgabe p { margin: 0 0 0.5rem; font-size: 0.9rem; line-height: 1.4; }
+.kasse-aufgabe-knoepfe { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.kasse-aufgaben-leer { color: var(--muted); }
+.kasse-aufgabe-knoepfe button { padding: 0.55rem 0.9rem; border-radius: 10px; font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; border: 1px solid var(--line-strong); background: var(--card); color: var(--text); }
+.kasse-aufgabe-knoepfe button.btn-primary { background: var(--terra); border-color: var(--terra); color: #fff; }

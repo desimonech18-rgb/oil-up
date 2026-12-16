@@ -121,7 +121,53 @@ function kopfAnzeigen() {
     if (kopf.ausfallOffen) toast("Signatur war ausgefallen – Sammelbeleg folgt automatisch, sobald sie wieder geht", "warn");
   }
   notfallAnzeigen();
+  aufgabenAnzeigen();
 }
+
+/* ── Zu erledigen (Erinnerungen vom Kassen-PC) ── */
+function aufgabenAnzeigen() {
+  const liste = (kopf && kopf.aufgaben) || [];
+  const btn = $("aufgabenHinweis");
+  btn.classList.toggle("hidden", !liste.length);
+  const pflicht = liste.some((a) => a.stufe === "pflicht");
+  btn.classList.toggle("is-erinnern", !pflicht);
+  btn.textContent = `${pflicht ? "⚠ " : ""}${liste.length} zu erledigen`;
+  if (!$("aufgabenModal").classList.contains("hidden")) aufgabenListe();
+}
+function aufgabenListe() {
+  const box = $("aufgabenListe");
+  box.innerHTML = "";
+  const liste = (kopf && kopf.aufgaben) || [];
+  if (!liste.length) { box.innerHTML = '<p class="kasse-aufgaben-leer">Alles erledigt. 👍</p>'; return; }
+  for (const a of liste) {
+    const el = document.createElement("div");
+    el.className = `kasse-aufgabe${a.stufe === "pflicht" ? " is-pflicht" : ""}`;
+    el.innerHTML = `<h3>${esc(a.titel)}</h3><p>${esc(a.text)}</p>`;
+    const k = document.createElement("div"); k.className = "kasse-aufgabe-knoepfe";
+    if (a.beleg) {
+      const z = document.createElement("button"); z.type = "button"; z.className = "btn-secondary"; z.textContent = "Beleg zeigen";
+      z.onclick = async () => { try { const b = await api("GET", `beleg/${encodeURIComponent(a.beleg)}`); $("aufgabenModal").classList.add("hidden"); zeigeBeleg(b); } catch (e) { toast(e.message, "error"); } };
+      k.append(z);
+    }
+    if (a.id === "sicherung") {
+      const s = document.createElement("button"); s.type = "button"; s.className = "btn-secondary"; s.textContent = "Jetzt sichern";
+      s.onclick = () => $("btnSicherung").onclick();
+      k.append(s);
+    }
+    if (a.bestaetigbar) {
+      const ok = document.createElement("button"); ok.type = "button"; ok.className = "btn-primary"; ok.textContent = "Erledigt ✓";
+      ok.onclick = async () => {
+        if (!confirm(`„${a.titel}“ wirklich erledigt?`)) return;
+        try { const r = await api("POST", `aufgaben/${encodeURIComponent(a.id)}/erledigt`); kopf.aufgaben = r.aufgaben; aufgabenAnzeigen(); aufgabenListe(); toast("Abgehakt"); } catch (e) { toast(e.message, "error"); }
+      };
+      k.append(ok);
+    }
+    if (k.children.length) el.append(k);
+    box.append(el);
+  }
+}
+$("aufgabenHinweis").onclick = () => { aufgabenListe(); $("aufgabenModal").classList.remove("hidden"); };
+$("btnAufgabenZu").onclick = () => $("aufgabenModal").classList.add("hidden");
 
 /* ── Koppeln / Startbeleg ── */
 $("btnKoppeln").onclick = async () => {

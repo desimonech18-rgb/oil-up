@@ -40,6 +40,7 @@
     <span id="verbindung" class="kasse-verbindung">Verbinde mit dem Kassen-PC …</span>
     <span id="notfallHinweis" class="kasse-notfall hidden"></span>
     <span id="steuerHinweis" class="kasse-warn hidden">Steuersätze noch nicht von der Steuerberatung bestätigt</span>
+    <button id="aufgabenHinweis" class="kasse-aufgaben-btn hidden" type="button" aria-haspopup="dialog"></button>
   </div>
 
   <!-- Gerät koppeln (einmalig) -->
@@ -194,6 +195,17 @@
           <button id="btnSenden" class="btn-second" type="button"><span>Senden</span></button>
         </div>
         <button id="btnFertig" class="btn-primary kasse-fertig" type="button">Fertig – nächster Kunde</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zu erledigen (Erinnerungen) -->
+  <div id="aufgabenModal" class="info-modal hidden" role="dialog" aria-modal="true" aria-label="Zu erledigen">
+    <div class="info-card">
+      <button id="btnAufgabenZu" class="info-close" type="button" aria-label="Schließen">×</button>
+      <div class="info-body">
+        <h2 class="kasse-aufgaben-titel">Zu erledigen</h2>
+        <div id="aufgabenListe" class="kasse-aufgaben"></div>
       </div>
     </div>
   </div>
