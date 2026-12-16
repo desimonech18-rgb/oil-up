@@ -139,6 +139,9 @@ Unternehmen, Kassen-ID, fortlaufende Belegnummer, Datum und Uhrzeit, Menge und B
 - **Markt:** Wunsch von Christopher: Verkäufe sollen am Markt auch ohne Internet gehen und sich automatisch auf den PC übertragen, sobald es wieder Verbindung gibt. Ob das bei regelmäßigen Markttagen rechtlich passt, ist **unsicher** (Frage 3 an die Steuerberatung).
 - **Sicherheit:** Schutz für `main` und Zwei-Faktor-Anmeldung richtet Christopher selbst ein. GitHub Pro wird gekauft, danach wird das Projekt privat (sonst ginge die Lieferschein-App offline).
 - **Steuerberatung:** Fragen als fertiger Mail-Text in `MAIL-AN-STEUERBERATUNG.md`.
+- **Markt-Geräte:** iPhone und iPad zum Kassieren. Die Markt-Kasse läuft auf einem vorhandenen **Mac-Laptop** (Start mit `Start.command`), der Bondrucker Epson TM-P20II hängt per USB am Laptop. Den Drucker erst kaufen, wenn der Mac-Test geklappt hat.
+- **Signaturkarten:** werden erst **nach der Antwort der Steuerberatung** bestellt (Anleitung: `BESTELLUNG-SIGNATURKARTE.md`).
+- **Unabhängige Prüfung (16.12.2026): GRÜN** für den Teststand. Die 5 wichtigen Punkte sind behoben. Erinnerungen und Korrekturen sind danach dazugekommen und müssen vor dem Echtbetrieb erneut geprüft werden.
 - **Eigene Kassen-App** (nicht in die Lieferschein-App eingebaut), aber auf ihr aufgebaut: gleiches Aussehen, klar unterscheidbar. Umgesetzt als Schritt 4, siehe `kasse-server/ANLEITUNG.md`.
 - **Bauen ohne Karte gestartet:** Schritte 0–2 sind im Ordner `kasse-server/` umgesetzt und mit den BMF-Prüfwerkzeugen getestet, siehe `kasse-server/ANLEITUNG.md`.
 
