@@ -251,6 +251,10 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
       'Content-Type: application/pdf; name="Rechnung.pdf"', 'Content-Disposition: attachment; filename="Rechnung.pdf"', "Content-Transfer-Encoding: base64", "", PDFB.toString("base64"), "--B--", ""].join("\r\n");
     const mm = await toMail(77, Buffer.from(raw), "9");
     ok(mm.files.length === 1 && mm.files[0].name === "Colline_Sicherung_2026-12-16.json" && mm.files[0].content.equals(JSONB) && mm.attachments.length === 2, "MIME: nur der App-Anhang wird übernommen");
+    r = await verarbeite(tm("t7", "papa@example.org", [{ name: "Colline_Sicherung_2026-12-18.txt", content: JSONB }]), tctx); s.commit();
+    ok(fs.readdirSync(path.join(s.ordner, "Tagesabschluss", "2026-12-18")).includes("Colline_Sicherung_2026-12-18.txt"), "Sicherung als .txt (Android/Windows) wird abgelegt");
+    const raw2 = raw.replace(/Colline_Sicherung_2026-12-16\.json/g, "Colline_Sicherung_2026-12-16.txt");
+    ok((await toMail(79, Buffer.from(raw2), "9")).files.length === 1, "MIME: .txt-Sicherung wird erkannt");
     const plain = await toMail(78, Buffer.from("From: a@b.c\r\nSubject: x\r\n\r\nBestellung 2 Flaschen\r\n"), "9");
     ok(Array.isArray(plain.files) && plain.files.length === 0, "Normale Mail ohne Anhang: keine Tagesdateien");
   }

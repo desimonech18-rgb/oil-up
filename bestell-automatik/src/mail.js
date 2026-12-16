@@ -16,7 +16,8 @@ function htmlToText(html) {
     .replace(/\n{3,}/g, "\n\n").trim();
 }
 
-const TAGES_DATEI = /^Colline_(Tagesuebersicht|Sicherung)_\d{4}-\d\d-\d\d\.(pdf|json)$/;
+// Tagesübersicht als PDF; Sicherung als .json (iPhone) oder .txt (Android/Windows teilen kein .json)
+const TAGES_DATEI = /^Colline_(Tagesuebersicht_\d{4}-\d\d-\d\d\.pdf|Sicherung_\d{4}-\d\d-\d\d\.(json|txt))$/;
 
 async function toMail(uid, source, uidValidity = "") {
   const p = await simpleParser(source);
