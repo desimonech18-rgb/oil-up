@@ -1093,6 +1093,7 @@ const STORE = {
     daySeq: "colline.daySeq.v1",           // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
     device: "colline.device.v1",           // Gerätebuchstabe A–Z für die Nummer
     favs: "colline.favs.v1",               // mit Stern markierte Produkte (oben bei „Häufig“)
+    favDefaults: "colline.favDefaults.v1", // feste Favoriten schon einmal eingetragen
     theme: "colline.theme.v1",             // "hell" = Sonnenmodus
     steps: "colline.steps.v1",             // Zurück/Vorwärts-Verlauf des offenen Lieferscheins
     textSize: "colline.textSize.v1",       // "gross" = größere Schrift (A+)
@@ -3274,6 +3275,17 @@ function editQty(id, el) {
 var FAV_MAX = 8;
 var favChips = {};
 
+/* Feste Favoriten (Wunsch von Daniele): kommen einmalig dazu, auch auf Geräten mit
+   eigenen Sternen. Wer einen davon später mit dem Stern entfernt, bekommt ihn nicht wieder. */
+const FAV_DEFAULTS = ["OEL-NATUR-1000", "OEL-ZITRONE-750", "BALS-WEISS-500", "NEKTAR-BERGAMOTTO-3000"];
+function ensureFavDefaults() {
+    if (storeGet(STORE.favDefaults) === "1") return;
+    const f = readFavs();
+    const add = FAV_DEFAULTS.filter(id => !f.includes(id));
+    // Merker zuerst: so kommt ein entfernter Favorit nie zurück, auch wenn der Speicher voll ist
+    if (storeSet(STORE.favDefaults, "1")) storeSet(STORE.favs, JSON.stringify(add.concat(f)));
+}
+
 function readFavs() {
     try {
         const v = JSON.parse(storeGet(STORE.favs) || "[]");
@@ -3294,21 +3306,34 @@ function toggleFav(id) {
 
 function favLabel(p) {
     if (p.category === "gift") return pdfProductTitle({ name: p.name }).replace(/^Geschenkspackung/, "Packung");
-    const main = p.gift ? p.name : (p.variant || p.name.replace(/^Bio[- ]/, ""));
+    let main = p.gift ? p.name : (p.variant || p.name.replace(/^Bio[- ]/, ""));
+    // „Weiss 500 ml“ allein ist unklar → „Balsamico Weiss 500 ml“
+    if (!p.gift && p.variant && p.category === "bals" && !/balsam/i.test(main)) main = "Balsamico " + main;
     return [main, prettySize(p.size)].filter(Boolean).join(" ");
 }
 
 function renderFavs(orders) {
     const row = document.getElementById("favRow");
     if (!row || !Object.keys(productsById).length) return;
+    ensureFavDefaults();
     const favs = readFavs().filter(id => productsById[id]);
+    // Lernt mit: zählt, in wie vielen Lieferscheinen ein Produkt vorkommt (nicht die Stückzahl –
+    // eine Großbestellung soll nicht alles verdrängen). Was zuletzt oft verkauft wurde, zählt mehr:
+    // ein Lieferschein von heute zählt 1, einer von vor 60 Tagen nur noch halb so viel.
     const count = {};
-    (orders || readOrders()).forEach(o => (o.lines || []).forEach(l => {
-        const p = l && productsById[l.id];
-        if (p && !p.gift) count[l.id] = (count[l.id] || 0) + (Number(l.qty) || 0);
-    }));
+    const now = Date.now();
+    (orders || readOrders()).forEach(o => {
+        const age = Math.max(0, (now - (Number(o.ts) || now)) / 86400000);
+        const w = Math.pow(0.5, age / 60);
+        new Set((o.lines || []).map(l => l && l.id)).forEach(id => {
+            const p = id && productsById[id];
+            if (p && !p.gift) count[id] = (count[id] || 0) + w;
+        });
+    });
     const top = Object.keys(count).filter(id => !favs.includes(id)).sort((a, b) => count[b] - count[a]);
-    const list = favs.concat(top).slice(0, Math.max(FAV_MAX, favs.length));
+    // Handy: höchstens 6, damit die Liste kurz bleibt (Sterne werden immer gezeigt)
+    const max = window.matchMedia && matchMedia("(max-width: 899px)").matches ? 6 : FAV_MAX;
+    const list = favs.concat(top).slice(0, Math.max(max, favs.length));
 
     row.textContent = "";
     favChips = {};
