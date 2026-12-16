@@ -2130,3 +2130,8 @@ html.theme-sun .product-info-btn { color: var(--text); }
   .menu > .product-btn { min-width: 0; }
   .product-name, .product-sub { overflow-wrap: anywhere; }
 }
+
+/* Menü-Knopf oben: Kopfzeile bleibt auch im Sonnenmodus dunkel → Symbol und Wort hell */
+html.theme-sun .btn-menu { color: #f1e9d6; }
+/* „Tag ans Büro senden“: runde Ecken wie die anderen Knöpfe */
+.btn-send-office { border-radius: 14px; border: 1px solid var(--line-strong); }
