@@ -3305,7 +3305,9 @@ function toggleFav(id) {
 
 function favLabel(p) {
     if (p.category === "gift") return pdfProductTitle({ name: p.name }).replace(/^Geschenkspackung/, "Packung");
-    const main = p.gift ? p.name : (p.variant || p.name.replace(/^Bio[- ]/, ""));
+    let main = p.gift ? p.name : (p.variant || p.name.replace(/^Bio[- ]/, ""));
+    // „Weiss 500 ml“ allein ist unklar → „Balsamico Weiss 500 ml“
+    if (!p.gift && p.variant && p.category === "bals" && !/balsamico/i.test(main)) main = "Balsamico " + main;
     return [main, prettySize(p.size)].filter(Boolean).join(" ");
 }
 
@@ -3328,7 +3330,9 @@ function renderFavs(orders) {
         });
     });
     const top = Object.keys(count).filter(id => !favs.includes(id)).sort((a, b) => count[b] - count[a]);
-    const list = favs.concat(top).slice(0, Math.max(FAV_MAX, favs.length));
+    // Handy: höchstens 6, damit die Liste kurz bleibt (Sterne werden immer gezeigt)
+    const max = window.matchMedia && matchMedia("(max-width: 899px)").matches ? 6 : FAV_MAX;
+    const list = favs.concat(top).slice(0, Math.max(max, favs.length));
 
     row.textContent = "";
     favChips = {};
