@@ -6,7 +6,9 @@ const path = require("path");
 const { Speicher } = require("../src/speicher");
 const { verarbeite } = require("../src/verarbeiten");
 const { toMail } = require("../src/mail");
-const { START, END } = require("../src/formular");
+const { START, END, sign } = require("../src/formular");
+const { productForLabel } = require("../src/katalog");
+const { durchlauf, sperre } = require("../src/main");
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log("PASS", m); } else { fail++; console.log("FAIL", m); } };
@@ -16,10 +18,11 @@ const s = new Speicher(path.join(dir, "Bestellungen 2027"), 2027);
 const TOKEN = "geheim123";
 const files = (sub) => fs.readdirSync(path.join(s.ordner, sub)).filter((f) => !fs.statSync(path.join(s.ordner, sub, f)).isDirectory());
 
-function formMail(id, responseId, answers, token = TOKEN) {
-  const block = Buffer.from(JSON.stringify({ token, responseId, answers, email: "kunde@example.org" })).toString("base64").replace(/(.{76})/g, "$1\n");
+let formTs = 1000;
+function formMail(id, responseId, answers, token = TOKEN, ts = ++formTs) {
+  const payload = Buffer.from(JSON.stringify({ responseId, ts, answers, email: "kunde@example.org" })).toString("base64");
   return { id, messageId: `<${id}@x>`, refs: [], from: "office@colline-d-ulivi.com", subject: "[Colline-Formular] Neue Bestellung",
-    text: `Automatisch\n\n${START}\n${block}\n${END}\n` };
+    text: `Automatisch\n\n${START}\nDATEN:\n${payload.replace(/(.{76})/g, "$1\n")}\nSIGNATUR:${sign(payload, token)}\n${END}\n` };
 }
 
 // Feste "Claude"-Antworten je Mail-ID
@@ -34,6 +37,7 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
     { q: "Olivenöl 1 L (€ 19,00) – Menge:", a: "2" }, { q: "Zitrone 0,25 L (€ 12,00) – Menge", a: "1" },
     { q: "Geschenk A (5 Sorten) € 28,00 – Menge:", a: "" }, { q: "Anmerkung", a: "Abholung Station 3" }]), ctx);
   ok(r === "Neu B27-001", "Formular → neue Bestellung B27-001 (" + r + ")");
+  s.commit();
   ok(files("Lieferscheine").includes("B27-001 Maria Muster.pdf"), "Lieferschein-PDF angelegt");
   const pdf = fs.readFileSync(path.join(s.ordner, "Lieferscheine", "B27-001 Maria Muster.pdf"), "latin1");
   ok((pdf.match(/\/Type \/Page\b/g) || []).length === 2, "PDF hat 2 Seiten (Original + Kopie)");
@@ -47,6 +51,7 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
   r = await verarbeite(formMail("f2", "R1", [
     { q: "Name (Vor- und Nachname)", a: "Maria Muster" }, { q: "Olivenöl 1 L (€ 19,00) – Menge:", a: "3" },
     { q: "Anmerkung", a: "Abholung Station 3" }]), ctx);
+  s.commit();
   ok(r === "Geändert B27-001", "Formular bearbeitet → Änderung (" + r + ")");
   ok(fs.readdirSync(path.join(s.ordner, "Lieferscheine", "Ältere Versionen")).includes("B27-001 Maria Muster (Version 1).pdf"), "alte Version aufbewahrt");
   ok(s.byNo("B27-001").items.length === 1 && s.byNo("B27-001").items[0].qty === 3, "neue Mengen übernommen");
@@ -63,18 +68,19 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
   // 6 Nachmail gleicher Absender: Änderung
   antworten.m2 = A({ art: "aenderung", bestellnummer: "B27-002", positionen_gesamt: [{ id: "OEL-NATUR-5000", menge: 2 }, { id: "GIFT-C", menge: 2 }], aenderung_kurz: "noch 1× 5 L dazu" });
   r = await verarbeite({ id: "m2", messageId: "<m2@x>", refs: [], from: "Hans@Example.org", fromName: "Hans", subject: "Nachtrag", text: "Noch einen 5L dazu bitte" }, ctx);
-  ok(r === "Geändert B27-002", "Nachmail → Änderung übernommen (" + r + ")");
+  ok(r.startsWith("Geändert B27-002"), "Nachmail → Änderung übernommen (" + r + ")");
   ok(ctx.lastOpen.length === 1 && ctx.lastOpen[0].no === "B27-002", "Claude bekam die offene Bestellung des Absenders");
   ok(s.byNo("B27-002").items.find((i) => i.id === "OEL-NATUR-5000").qty === 2, "Menge 5 L jetzt 2");
 
   // 7 Antwort von anderer Adresse, aber im selben Mail-Verlauf
   antworten.m3 = A({ art: "aenderung", bestellnummer: "B27-002", positionen_gesamt: [{ id: "OEL-NATUR-5000", menge: 2 }], aenderung_kurz: "Geschenk C weg" });
   r = await verarbeite({ id: "m3", messageId: "<m3@x>", refs: ["<m2@x>"], from: "frau.huber@example.org", subject: "Re: Nachtrag", text: "Die Geschenke doch nicht" }, ctx);
-  ok(r === "Geändert B27-002", "Änderung über Mail-Verlauf erkannt (" + r + ")");
+  ok(r.startsWith("Geändert B27-002"), "Änderung über Mail-Verlauf erkannt (" + r + ")");
 
   // 8 Unklar → Bitte prüfen, nichts geändert
   antworten.m4 = A({ art: "unklar", unsicher_weil: "Größe fehlt" });
   r = await verarbeite({ id: "m4", messageId: "<m4@x>", refs: [], from: "x@example.org", subject: "Öl", text: "Ich hätte gern Öl" }, ctx);
+  s.commit();
   ok(r === "Bitte prüfen" && files("Bitte prüfen").length >= 2, "Unklare Mail landet in 'Bitte prüfen'");
 
   // 9 Erfundene Produkt-ID → Bitte prüfen
@@ -85,7 +91,8 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
   // 10 Storno
   antworten.m6 = A({ art: "storno", bestellnummer: "B27-002" });
   r = await verarbeite({ id: "m6", messageId: "<m6@x>", refs: [], from: "hans@example.org", subject: "Storno", text: "Bitte alles stornieren" }, ctx);
-  ok(r === "Storniert B27-002" && files("Storniert").length === 1, "Storno → PDF nach 'Storniert' verschoben");
+  s.commit();
+  ok(r.startsWith("Storniert B27-002") && files("Storniert").length === 1, "Storno → PDF nach 'Storniert' verschoben");
 
   // 11 Newsletter wird gar nicht an Claude geschickt
   r = await verarbeite({ id: "n1", messageId: "<n1@x>", refs: [], from: "news@shop.example", subject: "Angebote", text: "...", headers: { "list-unsubscribe": "<x>" } }, ctx);
@@ -94,7 +101,7 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
   // 12 Excel-Schutz im Protokoll
   antworten.m7 = A({ kunde_name: "=HYPERLINK(\"x\")", positionen_gesamt: [{ id: "OEL-NATUR-250", menge: 1 }] });
   await verarbeite({ id: "m7", messageId: "<m7@x>", refs: [], from: "z@example.org", subject: "B", text: "..." }, ctx);
-  s.writeOverview(); s.save();
+  s.writeOverview(); s.commit();
   const prot = fs.readFileSync(path.join(s.ordner, "Protokoll.csv"), "utf8");
   ok(prot.includes("\"'=HYPERLINK") && !prot.includes(";\"=HYPERLINK"), "Formel aus Kundentext wird in Excel nicht ausgeführt");
   ok(fs.existsSync(path.join(s.ordner, "Übersicht.csv")), "Übersicht.csv geschrieben");
@@ -105,8 +112,86 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
 
   // 14 Mail einlesen (Rohformat)
   const raw = Buffer.from("From: Anna <anna@example.org>\r\nTo: office@colline-d-ulivi.com\r\nSubject: Bestellung\r\nMessage-ID: <a1@x>\r\nIn-Reply-To: <m1@x>\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>2x Zitrone&nbsp;0,25</p>");
-  const m = await toMail(7, raw);
+  const m = await toMail(7, raw, "1");
   ok(m.from === "anna@example.org" && m.refs.includes("<m1@x>") && m.text.includes("2x Zitrone 0,25"), "Rohe Mail korrekt gelesen (HTML → Text)");
+
+  // 15 Formular: Kennwort steht nicht in der Mail
+  ok(!formMail("zz", "R0", []).text.includes(TOKEN), "Kennwort wird nicht mitgeschickt (nur Unterschrift)");
+
+  // 16 Formular: unbekanntes Produkt → Bestellung + Bitte prüfen, nichts geraten
+  const vorher = files("Bitte prüfen").length;
+  r = await verarbeite(formMail("f10", "R10", [{ q: "Name", a: "Paul" }, { q: "Olivenöl 1 L – Menge", a: "1" }, { q: "Knoblauch 0,25 L – Menge", a: "2" }, { q: "Zitrone 0,25 L – Menge", a: "1-2" }]), ctx);
+  s.commit();
+  const o10 = s.byFormId("R10");
+  ok(/^Neu/.test(r) && o10.items.length === 1 && o10.items[0].id === "OEL-NATUR-1000", "Formular: nur eindeutige Produkte übernommen");
+  ok(files("Bitte prüfen").length === vorher + 1 && /ACHTUNG/.test(o10.info), "Formular: Unbekanntes/unklare Menge → zusätzlich 'Bitte prüfen'");
+
+  // 17 Formular: alter Stand (weitergeleitete alte Mail) überschreibt neueren nicht
+  r = await verarbeite(formMail("f11", "R10", [{ q: "Olivenöl 1 L – Menge", a: "9" }], TOKEN, 5), ctx);
+  ok(/^Älterer/.test(r) && s.byFormId("R10").items[0].qty === 1, "Älterer Formular-Stand wird ignoriert");
+
+  // 18 Vor- und Nachname getrennt
+  r = await verarbeite(formMail("f12", "R12", [{ q: "Vorname", a: "Eva" }, { q: "Nachname", a: "Berger" }, { q: "Olivenöl 5 L – Menge", a: "1" }]), ctx);
+  ok(s.byFormId("R12").customer.name === "Eva Berger", "Vor- und Nachname zusammengesetzt");
+
+  // 19 Katalog rät nicht
+  ok(["Knoblauch 0,25 L", "Trüffel 1 L", "Most 0,5 L", "Kiste 12 x 1 L Olivenöl", "Balsamico 0,25 L"].every((l) => productForLabel(l) === null), "Unklare Formularfragen → kein Produkt");
+
+  // 20 Änderung ohne Bestellnummer → nicht raten
+  antworten.m20 = A({ kunde_name: "Lisa", positionen_gesamt: [{ id: "OEL-NATUR-500", menge: 1 }] });
+  await verarbeite({ id: "m20", messageId: "<m20@x>", refs: [], from: "lisa@example.org", subject: "B", text: "..." }, ctx);
+  antworten.m21 = A({ art: "aenderung", bestellnummer: "", positionen_gesamt: [{ id: "OEL-NATUR-500", menge: 3 }] });
+  r = await verarbeite({ id: "m21", messageId: "<m21@x>", refs: [], from: "lisa@example.org", subject: "B", text: "..." }, ctx);
+  ok(r === "Bitte prüfen", "Änderung ohne eindeutige Bestellnummer → Bitte prüfen");
+
+  // 21 Gefälschter Absender (Mailserver meldet dmarc=fail) → keine Änderung
+  antworten.m22 = A({ art: "storno", bestellnummer: s.openFor("lisa@example.org")[0].no });
+  r = await verarbeite({ id: "m22", messageId: "<m22@x>", refs: [], from: "lisa@example.org", subject: "Storno", text: "...", headers: { "authentication-results": "mx.example; spf=fail; dkim=none; dmarc=fail header.from=example.org" } }, ctx);
+  ok(r === "Bitte prüfen" && s.openFor("lisa@example.org").length === 1, "Gefälschter Absender kann nicht stornieren");
+  antworten.m23 = A({ art: "storno", bestellnummer: s.openFor("lisa@example.org")[0].no });
+  r = await verarbeite({ id: "m23", messageId: "<m23@x>", refs: [], from: "lisa@example.org", subject: "Storno", text: "...", headers: { "authentication-results": "mx.example; dkim=pass header.d=example.org; dmarc=pass" } }, ctx);
+  ok(/^Storniert/.test(r), "Echter Absender (dmarc=pass) kann stornieren");
+
+  // 22 Ignorierte Mails werden protokolliert; Adresse „newsome@“ ist kein Newsletter
+  antworten.m24 = A({ art: "keine_bestellung" });
+  r = await verarbeite({ id: "m24", messageId: "<m24@x>", refs: [], from: "newsome@example.org", subject: "Frage", text: "Habt ihr offen?" }, ctx);
+  s.commit();
+  ok(r === "keine Bestellung" && fs.readFileSync(path.join(s.ordner, "Ignorierte Mails.csv"), "utf8").includes("newsome@example.org"), "Nicht-Bestellungen in 'Ignorierte Mails.csv'; newsome@ wird von Claude gelesen");
+
+  // 23 Excel hat Protokoll offen (gesperrt) → nichts geht verloren, später nachgeholt
+  const realAppend = fs.appendFileSync;
+  fs.appendFileSync = (f, ...rest) => { if (String(f).endsWith("Protokoll.csv")) { const e = new Error("EBUSY"); e.code = "EBUSY"; e.path = f; throw e; } return realAppend(f, ...rest); };
+  antworten.m25 = A({ kunde_name: "Gesperrt Test", positionen_gesamt: [{ id: "OEL-NATUR-250", menge: 4 }] });
+  r = await verarbeite({ id: "m25", messageId: "<m25@x>", refs: [], from: "g@example.org", subject: "B", text: "..." }, ctx);
+  const left = s.commit();
+  const s3 = new Speicher(s.ordner, 2027);
+  ok(left > 0 && s3.byNo(r.slice(4)) && s3.seen("<m25@x>"), "Gesperrte Protokoll-Datei: Bestellung trotzdem gespeichert, Datei-Auftrag wartet");
+  fs.appendFileSync = realAppend;
+  s.commit();
+  ok(s.data.queue.length === 0 && fs.readFileSync(path.join(s.ordner, "Protokoll.csv"), "utf8").includes("Gesperrt Test"), "Nach dem Schließen wird das Protokoll nachgeholt");
+
+  // 24 Ganzer Durchlauf mit Claude-Störung: Mail bleibt, Reihenfolge bleibt
+  const cfg = { ordner: s.ordner, jahr: 2027, token: TOKEN, imap: { user: "office@colline-d-ulivi.com" } };
+  const mailsD = [{ id: "d1", uid: 50, messageId: "<d1@x>", refs: [], from: "d@example.org", subject: "B", text: "1 L" },
+                  { id: "d2", uid: 51, messageId: "<d2@x>", refs: [], from: "e@example.org", subject: "B", text: "5 L" }];
+  let stoerung = true;
+  const liest = async (mail) => { if (stoerung) { const e = new Error("529"); e.retry = true; throw e; } return A({ kunde_name: mail.from, positionen_gesamt: [{ id: "OEL-NATUR-1000", menge: 1 }] }); };
+  const hole = async (_c, st) => ({ mails: mailsD.filter((m) => m.uid > (st.lastUid || 0)), state: { uidValidity: "1", lastUid: st.lastUid || 0 } });
+  await durchlauf(cfg, { hole, liest });
+  let s4 = new Speicher(s.ordner, 2027);
+  ok(!s4.seen("<d1@x>") && !s4.seen("<d2@x>") && s4.data.imap.lastUid < 50, "Bei Claude-Störung bleiben Mails für später");
+  stoerung = false;
+  await durchlauf(cfg, { hole, liest });
+  s4 = new Speicher(s.ordner, 2027);
+  ok(s4.seen("<d1@x>") && s4.seen("<d2@x>") && s4.data.imap.lastUid === 51, "Danach werden beide verarbeitet");
+
+  // 25 Nur ein Programm gleichzeitig
+  const lockDir = fs.mkdtempSync(path.join(os.tmpdir(), "colline-lock-"));
+  fs.mkdirSync(path.join(lockDir, "_daten"));
+  fs.writeFileSync(path.join(lockDir, "_daten", "laeuft.lock"), String(process.ppid));
+  ok(sperre(lockDir) === false, "Zweite Instanz startet nicht, wenn eine läuft");
+  fs.writeFileSync(path.join(lockDir, "_daten", "laeuft.lock"), "999999");
+  ok(sperre(lockDir) === true, "Sperre eines abgestürzten Laufs wird übernommen");
 
   console.log(`\n${pass} PASS, ${fail} FAIL  (Testordner: ${dir})`);
   process.exit(fail ? 1 : 0);

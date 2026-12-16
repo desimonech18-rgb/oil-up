@@ -13,7 +13,8 @@ Lieferscheine. Diese landen in einem Ordner **nur auf deinem PC**.
 | **Bestell-Mail** | Claude liest die Mail und erkennt Produkte und Mengen. |
 | **Nachmail** („noch 2 dazu“, „doch nur 1“, „bitte stornieren“) | Gleicher Absender **oder** Antwort im selben Mail-Verlauf → Claude ordnet sie der offenen Bestellung zu. Die Änderung wird **automatisch übernommen**. |
 | **Werbung, Newsletter, Rechnungen, Fragen** | werden ignoriert. Es wird nichts angelegt. |
-| **Nicht eindeutig** (Größe fehlt, unbekanntes Produkt, unklar welche Bestellung) | Es wird **nichts geändert**. Die Mail landet als Text-Datei in „Bitte prüfen“. |
+| **Nicht eindeutig** (Größe fehlt, unbekanntes Produkt, unklare Menge, unklar welche Bestellung) | Es wird **nichts geraten** und nichts geändert. Die Mail landet als Text-Datei in „Bitte prüfen“. Bei einer Formular-Bestellung wird das Eindeutige angelegt; was fehlt, steht als ACHTUNG auf dem Lieferschein und zusätzlich in „Bitte prüfen“. |
+| **Gefälschter Absender** (der Mailserver meldet, dass die Absenderadresse nicht echt ist) | Änderungen und Stornos werden **nicht** übernommen, sondern landen in „Bitte prüfen“. |
 
 Das Postfach wird **nur gelesen**. Keine Mail wird gelöscht, verschoben oder als gelesen markiert.
 
@@ -27,11 +28,13 @@ Bestellungen 2027\
   Bitte prüfen\               unklare Mails zum Nachsehen
   Protokoll.csv               jede Aktion mit Uhrzeit (öffnet sich in Excel)
   Übersicht.csv               alle Bestellungen mit aktuellem Stand und Warenwert
+  Ignorierte Mails.csv        Mails, die keine Bestellung waren – zur Kontrolle
   _daten\                     intern – nicht bearbeiten
 ```
 
 - **Drucken:** Wenn du alle PDFs im Ordner „Lieferscheine“ markierst und druckst, kommen pro Lieferschein 2 Zettel heraus (Original + Kopie).
 - **Weiterschicken:** Den ganzen Ordner kannst du zippen und schicken. In diesem Ordner stehen **keine** Passwörter.
+- **Excel offen?** Kein Problem: Ist eine Datei gerade geöffnet, schreibt das Programm sie später nach. Es geht nichts verloren.
 - **Nummern:** B27-001, B27-002 … Das sind eigene Nummern für Vorbestellungen. Sie überschneiden sich nicht mit den Nummern der App.
 
 ## Einrichtung (einmalig, ca. 20 Minuten)
@@ -71,6 +74,7 @@ Am einfachsten: auf https://platform.claude.com ein Konto anlegen, unter „API 
 ### 7. Starten
 1. **Start.bat** doppelklicken. Das Fenster offen lassen, Minimieren ist in Ordnung.
 2. Damit das Programm nach jedem Neustart von selbst läuft: einmal **Autostart-einrichten.bat** doppelklicken.
+3. Es läuft immer nur **ein** Programm gleichzeitig. Ein zweiter Start meldet „läuft schon“ und beendet sich wieder.
 
 ## Datenschutz und Sicherheit – bitte lesen
 
@@ -79,6 +83,9 @@ Am einfachsten: auf https://platform.claude.com ein Konto anlegen, unter „API 
   - Formular-Bestellungen gehen **nicht** an Claude.
   - Werbung und Newsletter gehen **nicht** an Claude.
 - Die Formular-Antworten liegen wie bisher auch in Google Forms bzw. im Antworten-Sheet. Das Skript selbst speichert nichts.
+- Formular-Mails sind mit dem KENNWORT **unterschrieben**. Das Kennwort selbst steht nicht in der Mail. Gefälschte Formular-Mails werden deshalb erkannt und nicht übernommen.
+- Echtheit von Kundenmails: Das Programm liest das Prüfergebnis des Mailservers von office@ (DKIM/DMARC). Fehlt dieses Prüfergebnis beim Anbieter ganz, werden Änderungen trotzdem übernommen. Im Protokoll steht dann „Absender nicht prüfbar“. Ob euer Anbieter diese Prüfung einträgt, weiß ich nicht (**unsicher**).
+- Leitet ihr Kundenmails von einer **privaten Adresse** an office@ weiter, tragt diese Adresse bei der Einrichtung unter „eigene Adressen“ ein. Sonst würde die weitergeleitete Mail als eure eigene Bestellung gelten.
 - Postfach-Passwort und Claude-Schlüssel stehen in `%APPDATA%\Colline-Bestellungen\einstellungen.json`, **unverschlüsselt**. Deshalb:
   - Den PC mit einem Windows-Passwort schützen.
   - Diese Datei nie weitergeben.
@@ -91,9 +98,17 @@ Pro Mail, die Claude lesen muss, ca. 2–5 Cent. Formular-Bestellungen und Werbu
 ## Wenn etwas nicht klappt
 
 - **„Postfach nicht erreichbar“**: Server, Port oder Passwort prüfen, dann noch einmal **Einrichten.bat** ausführen.
-- **„Claude gerade nicht erreichbar“**: Das Programm versucht es in 5 Minuten automatisch wieder. Dabei geht keine Mail verloren.
+- **„Claude gerade nicht erreichbar“ / „Guthaben aufgebraucht“ / „Zugang ungültig“**: Das Programm wartet und versucht es alle 5 Minuten wieder. Dabei geht keine Mail verloren, und die Reihenfolge der Mails bleibt erhalten.
 - **Was genau passiert ist:** steht in `Protokoll.csv` und in `_daten\ablauf.log`.
 
 ## Test (für Technik)
 
-`npm test` prüft ohne Internet 22 Fälle: Formular neu und geändert, doppelte Mail, falsches Kennwort, Bestell-Mail, Nachmail mit Änderung, Antwort im Mail-Verlauf, unklar, erfundenes Produkt, Storno, Newsletter, Excel-Schutz, Neustart und HTML-Mail.
+`npm test` prüft ohne Internet 38 Fälle, unter anderem:
+- Formular: neu, geändert, alter Stand, gefälscht, unbekanntes Produkt, unklare Menge
+- Bestell-Mail und Nachmail mit Änderung, Antwort im Mail-Verlauf, Storno
+- unklare Mails, erfundenes Produkt, Änderung ohne Bestellnummer
+- gefälschter und echter Absender
+- Newsletter und ignorierte Mails, Excel-Schutz
+- Excel hat das Protokoll offen
+- Claude-Störung im Durchlauf, Neustart, zweite Instanz
+- HTML-Mail

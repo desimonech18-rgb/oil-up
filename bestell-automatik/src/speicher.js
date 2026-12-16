@@ -7,7 +7,13 @@
  *   Bitte prüfen/             Mails, die nicht eindeutig waren
  *   Protokoll.csv             jede Aktion mit Zeit (für Excel)
  *   Übersicht.csv             alle Bestellungen mit aktuellem Stand
+ *   Ignorierte Mails.csv      Mails, die keine Bestellung waren (zur Kontrolle)
  *   _daten/bestellungen.json  interner Speicher (nicht bearbeiten)
+ *
+ * Reihenfolge: zuerst wird der interne Speicher gesichert, DANACH werden die
+ * Dateien geschrieben. Ist eine Datei gerade gesperrt (z. B. in Excel offen),
+ * bleibt der Auftrag in einer Warteschlange und wird beim nächsten Durchlauf
+ * nachgeholt – es geht nichts verloren und es wird nichts doppelt angelegt.
  */
 const fs = require("fs");
 const path = require("path");
@@ -16,11 +22,13 @@ const { buildOrder, BY_ID } = require("./katalog");
 
 const BOM = "﻿";
 const csvCell = (v) => {
-  let s = String(v ?? "");
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // Excel-Formeln aus Kundentext verhindern
+  let s = String(v ?? "").replace(/[‪-‮⁦-⁩]/g, "");
+  // Excel-Formeln aus Kundentext verhindern (Telefonnummern wie +43 650 … bleiben lesbar)
+  if (/^[=+\-@\t\r]/.test(s) && !/^\+\d[\d\s/()-]*$/.test(s)) s = "'" + s;
   return `"${s.replace(/"/g, '""')}"`;
 };
-const fileSafe = (s) => String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+const fileSafe = (s) => String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f‪-‮⁦-⁩]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+const LOCKED = new Set(["EBUSY", "EPERM", "EACCES"]);
 
 class Speicher {
   constructor(ordner, jahr) {
@@ -38,6 +46,8 @@ class Speicher {
     this.data = fs.existsSync(this.file)
       ? JSON.parse(fs.readFileSync(this.file, "utf8"))
       : { nextNo: 1, orders: [], seen: {}, imap: {} };
+    this.data.queue = this.data.queue || [];
+    this.data.tries = this.data.tries || {};
   }
 
   save() {
@@ -47,8 +57,43 @@ class Speicher {
     fs.renameSync(tmp, this.file);
   }
 
+  /** Speicher sichern, dann Dateiaufträge abarbeiten. Gibt Anzahl offener Aufträge zurück. */
+  commit() {
+    this.save();
+    const left = this.flush();
+    this.save();
+    return left;
+  }
+
+  /** Dateiaufträge der Reihe nach; beim ersten gesperrten wird aufgehört (Reihenfolge bleibt). */
+  flush() {
+    const q = this.data.queue;
+    while (q.length) {
+      try { this.runJob(q[0]); q.shift(); }
+      catch (err) {
+        if (LOCKED.has(err.code)) { this.blocked = `${path.basename(err.path || "")} ist gerade geöffnet/gesperrt – wird später nachgeholt`; break; }
+        throw err;
+      }
+    }
+    return q.length;
+  }
+
+  runJob(j) {
+    if (j.op === "pdf") {
+      fs.writeFileSync(j.file, lieferscheinPDF(j.doc, { withCopy: true }));
+    } else if (j.op === "move") {
+      if (fs.existsSync(j.from)) fs.renameSync(j.from, uniquePath(j.to));
+    } else if (j.op === "csv") {
+      const f = path.join(this.ordner, j.file);
+      const head = !fs.existsSync(f) ? BOM + j.head.map(csvCell).join(";") + "\r\n" : "";
+      fs.appendFileSync(f, head + j.row.map(csvCell).join(";") + "\r\n");
+    } else if (j.op === "txt") {
+      fs.writeFileSync(uniquePath(path.join(this.dirs.pruefen, j.name)), j.body);
+    }
+  }
+
   seen(id) { return !!this.data.seen[id]; }
-  markSeen(id, what) { this.data.seen[id] = { at: new Date().toISOString(), what }; }
+  markSeen(id, what) { this.data.seen[id] = { at: new Date().toISOString(), what }; delete this.data.tries[id]; }
 
   newNo() {
     const yy = String(this.jahr).slice(-2);
@@ -64,62 +109,71 @@ class Speicher {
   }
 
   /** Neue Bestellung anlegen + Lieferschein + Protokoll */
-  create({ source, customer, items, info, email, messageId, formId, note }) {
+  create({ source, customer, items, info, email, messageId, formId, formTs, note }) {
     const no = this.newNo();
     const now = Date.now();
     const order = {
-      no, source, status: "offen", created: now, formId: formId || null,
+      no, source, status: "offen", created: now, formId: formId || null, formTs: formTs || 0,
       emails: email ? [String(email).toLowerCase()] : [], messageIds: messageId ? [messageId] : [],
       customer: cleanCustomer(customer), info: info || "",
       items: cleanItems(items), versions: [],
     };
     order.versions.push({ v: 1, ts: now, items: order.items, note: note || "Neue Bestellung", messageId: messageId || null });
     this.data.orders.push(order);
-    this.writePDF(order);
+    order.file = this.pdfPath(order);
+    this.data.queue.push({ op: "pdf", file: order.file, doc: this.order2doc(order) });
     this.log(order, "Neu", note || "", source);
     return order;
   }
 
   /** Bestellung ändern: alter Lieferschein wandert nach "Ältere Versionen" */
-  update(order, { items, customer, info, messageId, note, source }) {
-    const newItems = cleanItems(items);
+  update(order, { items, customer, info, messageId, note, source, formTs }) {
     const v = order.versions.length + 1;
-    this.archivePDF(order, v - 1);
-    order.items = newItems;
+    const old = order.file || this.pdfPath(order);
+    this.data.queue.push({ op: "move", from: old, to: path.join(this.dirs.alt, path.basename(old, ".pdf") + ` (Version ${v - 1}).pdf`) });
+    order.items = cleanItems(items);
     if (customer) order.customer = { ...order.customer, ...dropEmpty(cleanCustomer(customer)) };
-    if (info) order.info = info;
+    if (info !== undefined) order.info = info;
+    if (formTs) order.formTs = formTs;
     if (messageId && !order.messageIds.includes(messageId)) order.messageIds.push(messageId);
-    order.versions.push({ v, ts: Date.now(), items: newItems, note: note || "Änderung", messageId: messageId || null });
-    this.writePDF(order);
+    order.versions.push({ v, ts: Date.now(), items: order.items, note: note || "Änderung", messageId: messageId || null });
+    order.file = this.pdfPath(order);
+    this.data.queue.push({ op: "pdf", file: order.file, doc: this.order2doc(order) });
     this.log(order, `Geändert (Version ${v})`, note || "", source);
     return order;
   }
 
   cancel(order, { messageId, note, source }) {
-    const from = this.pdfPath(order);
+    const from = order.file || this.pdfPath(order);
     order.status = "storniert";
     if (messageId && !order.messageIds.includes(messageId)) order.messageIds.push(messageId);
-    order.versions.push({ v: order.versions.length + 1, ts: Date.now(), items: order.items, note: "Storniert: " + (note || ""), messageId });
-    if (fs.existsSync(from)) fs.renameSync(from, uniquePath(path.join(this.dirs.storno, path.basename(from))));
+    order.versions.push({ v: order.versions.length + 1, ts: Date.now(), items: order.items, note: "Storniert: " + (note || ""), messageId: messageId || null });
+    this.data.queue.push({ op: "move", from, to: path.join(this.dirs.storno, path.basename(from)) });
     this.log(order, "Storniert", note || "", source);
   }
 
-  /** Unklare Mail zum Nachsehen ablegen (Text-Datei) */
-  toCheck(mail, grund) {
+  /** Unklare Mail zum Nachsehen ablegen (Text-Datei). text = was der Mensch lesen soll. */
+  toCheck(mail, grund, text) {
     const d = new Date();
     const name = `${d.toISOString().slice(0, 16).replace(/[T:]/g, "-")} ${fileSafe(mail.fromName || mail.from)}.txt`;
     const body = [
-      "BITTE PRÜFEN – diese Mail wurde NICHT automatisch übernommen.",
+      "BITTE PRÜFEN – diese Mail wurde NICHT (vollständig) automatisch übernommen.",
       `Grund: ${grund}`,
       "",
       `Von: ${mail.fromName || ""} <${mail.from}>`,
-      `Datum: ${mail.date}`,
-      `Betreff: ${mail.subject}`,
+      `Datum: ${mail.date || ""}`,
+      `Betreff: ${mail.subject || ""}`,
+      (mail.attachments || []).length ? `Anhänge: ${mail.attachments.join(", ")}` : "",
       "",
-      String(mail.text || ""),
+      String(text ?? mail.text ?? ""),
     ].join("\r\n");
-    fs.writeFileSync(uniquePath(path.join(this.dirs.pruefen, name)), body);
-    this.log(null, "Bitte prüfen", grund, "E-Mail", mail.from);
+    this.data.queue.push({ op: "txt", name, body });
+    this.log(null, "Bitte prüfen", grund, mail.source || "E-Mail", mail.from);
+  }
+
+  ignored(mail, grund) {
+    this.data.queue.push({ op: "csv", file: "Ignorierte Mails.csv", head: ["Zeit", "Absender", "Betreff", "Grund"],
+      row: [new Date().toLocaleString("de-AT"), mail.from, mail.subject, grund] });
   }
 
   order2doc(order) {
@@ -137,31 +191,18 @@ class Speicher {
     return path.join(this.dirs.ls, `${order.no} ${fileSafe(order.customer.name) || "ohne Name"}.pdf`);
   }
 
-  writePDF(order) {
-    fs.writeFileSync(this.pdfPath(order), lieferscheinPDF(this.order2doc(order), { withCopy: true }));
-  }
-
-  archivePDF(order, v) {
-    const p = this.pdfPath(order);
-    if (!fs.existsSync(p)) return;
-    const target = path.join(this.dirs.alt, path.basename(p, ".pdf") + ` (Version ${v}).pdf`);
-    fs.renameSync(p, uniquePath(target));
-  }
-
   log(order, aktion, text, quelle, absender) {
-    const f = path.join(this.ordner, "Protokoll.csv");
-    const head = !fs.existsSync(f);
     const doc = order ? this.order2doc(order) : null;
-    const row = [
-      new Date().toLocaleString("de-AT"), aktion, order ? order.no : "", order ? order.customer.name : (absender || ""),
-      quelle || "", doc ? doc.lines.map((l) => `${l.qty}× ${title(l)}`).join(", ") : "",
-      doc ? doc.total.toFixed(2).replace(".", ",") : "", text,
-    ];
-    const lines = (head ? BOM + ["Zeit", "Aktion", "Nr.", "Kunde", "Quelle", "Positionen", "Warenwert €", "Bemerkung"].map(csvCell).join(";") + "\r\n" : "")
-      + row.map(csvCell).join(";") + "\r\n";
-    fs.appendFileSync(f, lines);
+    this.data.queue.push({ op: "csv", file: "Protokoll.csv",
+      head: ["Zeit", "Aktion", "Nr.", "Kunde", "Quelle", "Positionen", "Warenwert €", "Bemerkung"],
+      row: [
+        new Date().toLocaleString("de-AT"), aktion, order ? order.no : "", order ? order.customer.name : (absender || ""),
+        quelle || "", doc ? doc.lines.map((l) => `${l.qty}× ${title(l)}`).join(", ") : "",
+        doc ? doc.total.toFixed(2).replace(".", ",") : "", text,
+      ] });
   }
 
+  /** Übersicht neu schreiben; ist sie gesperrt, einfach beim nächsten Mal. */
   writeOverview() {
     const rows = [["Nr.", "Status", "Kunde", "Telefon", "E-Mail", "Adresse", "Quelle", "Bestellt am", "Version", "Positionen", "Stück", "Warenwert €", "Hinweis"]];
     for (const o of this.data.orders) {
@@ -170,7 +211,13 @@ class Speicher {
         o.source, new Date(o.created).toLocaleDateString("de-AT"), o.versions.length,
         d.lines.map((l) => `${l.qty}× ${title(l)}`).join(", "), d.items, d.total.toFixed(2).replace(".", ","), o.info]);
     }
-    fs.writeFileSync(path.join(this.ordner, "Übersicht.csv"), BOM + rows.map((r) => r.map(csvCell).join(";")).join("\r\n") + "\r\n");
+    try {
+      fs.writeFileSync(path.join(this.ordner, "Übersicht.csv"), BOM + rows.map((r) => r.map(csvCell).join(";")).join("\r\n") + "\r\n");
+      return true;
+    } catch (err) {
+      if (LOCKED.has(err.code)) return false;
+      throw err;
+    }
   }
 }
 
@@ -186,7 +233,7 @@ function cleanItems(items) {
   return out;
 }
 function cleanCustomer(c = {}) {
-  const t = (s, n) => String(s || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+  const t = (s, n) => String(s || "").replace(/[\u0000-\u001f‪-‮⁦-⁩]/g, " ").trim().slice(0, n);
   return { name: t(c.name, 80), phone: t(c.phone, 40), address: t(c.address, 160) };
 }
 function dropEmpty(o) { return Object.fromEntries(Object.entries(o).filter(([, v]) => v)); }

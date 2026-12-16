@@ -35,28 +35,48 @@ function stripPrice(label) {
   return String(label || "").replace(/\(?\s*€\s*[\d.,]+\s*\)?/g, " ").replace(/[\d.,]+\s*€/g, " ");
 }
 
+// Wörter, die in einer Formularfrage nichts über die Sorte aussagen
+const FILL = new Set(["olivenol", "ol", "bio", "nativ", "nativen", "extra", "natives", "menge", "anzahl", "stuck", "stk",
+  "l", "ml", "liter", "flasche", "flaschen", "sorten", "sorte", "bitte", "eintragen", "naturell", "natur", "classic", "klassisch", "jahre", "jahrig"]);
+const stem = (w) => w.slice(0, Math.min(w.length, 5));
+
+/**
+ * Formularfrage -> Produkt. Nur eindeutige Treffer, sonst null (-> "Bitte prüfen").
+ * Normales Olivenöl nur, wenn kein anderes Sortenwort in der Frage steht.
+ */
 function productForLabel(label) {
   const raw = stripPrice(label);
   const t = norm(raw);
+  if (/kiste|karton|\d+\s*(x|×|\*)\s*\d/.test(t)) return null; // Kartons: nicht raten
   const g = t.match(/geschenk\w*\s+([a-g])\b/) || t.match(/\b([a-g])\s+geschenk/);
   if (g) return BY_ID.get("GIFT-" + g[1].toUpperCase()) || null;
   if (/geschenk\w*\s+gross/.test(t)) return BY_ID.get("GIFT-GROSS");
+  if (/geschenk/.test(t)) return null;
   const size = sizeOf(raw);
   if (size == null) return null;
-  const isBals = /balsam|saba|crema/.test(t);
+  const isBals = /balsam|saba|crema|most/.test(t);
   const isNektar = /nektar|nettare/.test(t);
+  const words = t.replace(/\d+(?:[.,]\d+)?\s*(ml|l|kg)\b/g, " ").split(/[^a-z]+/).filter((w) => w.length > 1 && !FILL.has(w));
   const cands = PRODUCTS.filter((p) => sizeOf(p.size) === size &&
     (isBals ? p.category === "bals" : isNektar ? /nektar/i.test(p.name) : p.category === "oele"));
-  let best = null, bestLen = 0;
+  const hits = [];
   for (const p of cands) {
     if (!p.variant) continue;
-    const v = norm(p.variant).replace(/\s*&\s*/g, " & ");
-    const words = v.split(/[ ()]+/).filter((w) => w.length > 2 && !/jahre|bio/.test(w));
-    if (words.length && words.every((w) => t.includes(w)) && v.length > bestLen) { best = p; bestLen = v.length; }
+    const vw = norm(p.variant).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(jahre|bio)$/.test(w));
+    if (!vw.length) continue;
+    const tStems = words.map(stem);
+    if (vw.every((w) => tStems.includes(stem(w)) || t.includes(w))) {
+      // alle Wörter der Frage müssen zur Sorte passen (sonst wäre es eine andere Sorte)
+      const vStems = vw.map(stem);
+      const rest = words.filter((w) => !vStems.includes(stem(w)) && !(isBals && /balsam|essig/.test(w)) && !(isNektar && /nektar/.test(w)));
+      if (!rest.length) hits.push(p);
+    }
   }
-  if (best) return best;
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) return null;
+  if (isBals || isNektar) return null;
   const plain = cands.find((p) => !p.variant);
-  return plain || null;
+  return plain && words.length === 0 ? plain : null;
 }
 
 /** Positionen [{id, qty}] -> Lieferschein-Objekt wie in der App */

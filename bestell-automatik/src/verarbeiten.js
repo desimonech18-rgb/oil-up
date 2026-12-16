@@ -9,10 +9,27 @@ const { cleanItems } = require("./speicher");
 /** Offensichtlich keine Bestellungen – gar nicht erst an Claude schicken */
 function isBulk(mail) {
   const from = String(mail.from || "").toLowerCase();
-  if (mail.headers && (mail.headers["list-unsubscribe"] || mail.headers["list-id"])) return "Newsletter/Verteiler";
-  if (/(^|[.@])(mailer-daemon|postmaster)/.test(from)) return "Zustellfehler";
-  if (/^(no-?reply|noreply|do-?not-?reply|newsletter|news|marketing|info@.*\.(?:shop|store))/.test(from)) return "automatische Absenderadresse";
+  const h = mail.headers || {};
+  if (h["list-unsubscribe"] || h["list-id"]) return "Newsletter/Verteiler";
+  if (h["auto-submitted"] && !/^no$/i.test(h["auto-submitted"])) return "automatisch erzeugte Mail";
+  if (/^(mailer-daemon|postmaster)@/.test(from)) return "Zustellfehler";
+  if (/^(no-?reply|noreply|do-?not-?reply|newsletter|news|marketing)@/.test(from)) return "automatische Absenderadresse";
   return null;
+}
+
+/**
+ * Absender echt? Liest den Authentication-Results-Kopf, den der Mailserver von
+ * office@ einträgt. true = bestätigt, false = Prüfung fehlgeschlagen,
+ * null = nicht prüfbar (Kopf fehlt).
+ */
+function senderVerified(mail) {
+  const ar = String((mail.headers || {})["authentication-results"] || "").toLowerCase();
+  if (!ar) return null;
+  const domain = String(mail.from || "").split("@")[1] || "";
+  if (/dmarc=pass/.test(ar)) return true;
+  const dk = ar.match(/dkim=pass[^;]*header\.(?:d|i)=@?([a-z0-9.-]+)/);
+  if (dk && (domain === dk[1] || domain.endsWith("." + dk[1]) || dk[1].endsWith("." + domain))) return true;
+  return false;
 }
 
 function sameItems(a, b) {
@@ -21,7 +38,7 @@ function sameItems(a, b) {
 }
 
 /**
- * @param mail {id, messageId, refs[], from, fromName, date, subject, text, headers}
+ * @param mail {id, messageId, refs[], from, fromName, date, subject, text, headers, attachments[]}
  * @param ctx  {speicher, token, liest(mail, open) -> Antwort, eigeneAdressen[]}
  * @returns kurzer Text, was passiert ist
  */
@@ -33,19 +50,29 @@ async function verarbeite(mail, ctx) {
   // ── Formular ──
   if (isFormMail(mail)) {
     const f = parseFormMail(mail, ctx.token);
-    if (!f.ok) { s.toCheck(mail, f.grund); s.markSeen(key, "prüfen"); return "Bitte prüfen: " + f.grund; }
+    const fm = { ...mail, source: "Formular" };
+    if (!f.ok) { s.toCheck(fm, f.grund, f.text || ""); s.markSeen(key, "prüfen"); return "Bitte prüfen: " + f.grund; }
     const existing = s.byFormId(f.formId);
     const items = cleanItems(f.items);
     let res;
-    if (!existing) {
-      if (!items.length) { s.toCheck(mail, "Formular-Antwort ohne Produkte"); res = "Bitte prüfen: leeres Formular"; }
-      else { const o = s.create({ source: "Formular", customer: f.customer, items, info: f.info, email: f.email, messageId: mail.messageId, formId: f.formId }); res = `Neu ${o.no}`; }
+    if (existing && f.ts && existing.formTs && f.ts <= existing.formTs) {
+      res = `Älterer Formular-Stand ignoriert (${existing.no})`;
+    } else if (!existing) {
+      if (!items.length) { s.toCheck(fm, "Formular-Antwort ohne (erkennbare) Produkte", f.text); res = "Bitte prüfen: leeres Formular"; }
+      else {
+        const o = s.create({ source: "Formular", customer: f.customer, items, info: f.info, email: f.email, messageId: mail.messageId, formId: f.formId, formTs: f.ts });
+        if (f.probleme.length) s.toCheck(fm, `Bestellung ${o.no} angelegt, aber: ${f.probleme.join("; ")}`, f.text);
+        res = `Neu ${o.no}`;
+      }
     } else if (existing.status !== "offen") {
-      s.toCheck(mail, `Formular geändert, aber Bestellung ${existing.no} ist ${existing.status}`); res = "Bitte prüfen";
-    } else if (!items.length) {
+      s.toCheck(fm, `Formular geändert, aber Bestellung ${existing.no} ist ${existing.status}`, f.text); res = "Bitte prüfen";
+    } else if (!items.length && !f.probleme.length) {
       s.cancel(existing, { messageId: mail.messageId, note: "Alle Mengen im Formular auf 0 gesetzt", source: "Formular" }); res = `Storniert ${existing.no}`;
+    } else if (!items.length) {
+      s.toCheck(fm, `Formular zu ${existing.no} geändert, aber Produkte nicht erkennbar: ${f.probleme.join("; ")}`, f.text); res = "Bitte prüfen";
     } else if (!sameItems(existing.items, items) || f.info !== existing.info) {
-      s.update(existing, { items, customer: f.customer, info: f.info, messageId: mail.messageId, note: "Kunde hat Formular-Antwort geändert", source: "Formular" });
+      s.update(existing, { items, customer: f.customer, info: f.info, messageId: mail.messageId, formTs: f.ts, note: "Kunde hat Formular-Antwort geändert", source: "Formular" });
+      if (f.probleme.length) s.toCheck(fm, `Bestellung ${existing.no} geändert, aber: ${f.probleme.join("; ")}`, f.text);
       res = `Geändert ${existing.no}`;
     } else res = `Unverändert ${existing.no}`;
     s.markSeen(key, res);
@@ -56,7 +83,7 @@ async function verarbeite(mail, ctx) {
   const from = String(mail.from || "").toLowerCase();
   if ((ctx.eigeneAdressen || []).includes(from)) { s.markSeen(key, "eigene Mail"); return "übersprungen: eigene Mail"; }
   const bulk = isBulk(mail);
-  if (bulk) { s.markSeen(key, "übersprungen"); return "übersprungen: " + bulk; }
+  if (bulk) { s.ignored(mail, bulk); s.markSeen(key, "übersprungen"); return "übersprungen: " + bulk; }
 
   // Offene Bestellungen dieses Kunden: gleiche Adresse oder Antwort auf eine frühere Bestell-Mail
   const open = s.openFor(from);
@@ -70,7 +97,7 @@ async function verarbeite(mail, ctx) {
   const customer = { name: a.kunde_name || mail.fromName || "", phone: a.kunde_telefon, address: a.kunde_adresse };
   const note = a.aenderung_kurz || "";
 
-  if (a.art === "keine_bestellung") res = "keine Bestellung";
+  if (a.art === "keine_bestellung") { s.ignored(mail, "keine Bestellung (Claude)" + ((mail.attachments || []).length ? " – hat Anhang: " + mail.attachments.join(", ") : "")); res = "keine Bestellung"; }
   else if (a.art === "unklar" || a.unsicher_weil || dropped) {
     s.toCheck(mail, a.unsicher_weil || (dropped ? "Unbekanntes Produkt oder ungültige Menge" : "Nicht eindeutig"));
     res = "Bitte prüfen";
@@ -78,18 +105,21 @@ async function verarbeite(mail, ctx) {
     if (!items.length) { s.toCheck(mail, "Bestellung ohne erkennbare Produkte"); res = "Bitte prüfen"; }
     else { const o = s.create({ source: "E-Mail", customer, items, info: a.hinweis, email: from, messageId: mail.messageId, note }); res = `Neu ${o.no}`; }
   } else if (a.art === "aenderung" || a.art === "storno") {
-    const target = open.find((o) => o.no === a.bestellnummer) || (open.length === 1 && !a.bestellnummer ? open[0] : null);
-    if (!target) { s.toCheck(mail, `${a.art === "storno" ? "Storno" : "Änderung"}, aber keine passende offene Bestellung gefunden`); res = "Bitte prüfen"; }
+    const was = a.art === "storno" ? "Storno" : "Änderung";
+    const target = open.find((o) => o.no === a.bestellnummer);
+    const echt = senderVerified(mail);
+    if (!target) { s.toCheck(mail, `${was}, aber keine eindeutig passende offene Bestellung dieses Absenders gefunden`); res = "Bitte prüfen"; }
+    else if (echt === false) { s.toCheck(mail, `${was} zu ${target.no} NICHT übernommen: Absender-Prüfung des Mailservers fehlgeschlagen (möglicherweise gefälscht)`); res = "Bitte prüfen"; }
     else if (a.art === "storno") { s.cancel(target, { messageId: mail.messageId, note, source: "E-Mail" }); res = `Storniert ${target.no}`; }
     else if (!items.length) { s.toCheck(mail, "Änderung ergibt eine leere Bestellung – Storno?"); res = "Bitte prüfen"; }
     else {
-      if (!target.emails.includes(from)) target.emails.push(from);
-      s.update(target, { items, customer, info: a.hinweis, messageId: mail.messageId, note, source: "E-Mail" });
+      s.update(target, { items, customer, info: a.hinweis || undefined, messageId: mail.messageId, note, source: "E-Mail" });
       res = `Geändert ${target.no}`;
     }
+    if (echt === null && /^(Geändert|Storniert)/.test(res)) res += " (Absender nicht prüfbar)";
   } else { s.toCheck(mail, "Unbekannte Antwort"); res = "Bitte prüfen"; }
   s.markSeen(key, res);
   return res;
 }
 
-module.exports = { verarbeite, isBulk };
+module.exports = { verarbeite, isBulk, senderVerified };

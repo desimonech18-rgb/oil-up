@@ -16,17 +16,18 @@ function htmlToText(html) {
     .replace(/\n{3,}/g, "\n\n").trim();
 }
 
-async function toMail(uid, source) {
+async function toMail(uid, source, uidValidity = "") {
   const p = await simpleParser(source);
   const f = (p.from && p.from.value && p.from.value[0]) || {};
   const refs = [].concat(p.inReplyTo || [], p.references || []).flatMap((r) => String(r).split(/\s+/)).filter(Boolean);
   const headers = {};
-  for (const h of ["list-unsubscribe", "list-id", "auto-submitted"]) if (p.headers.has(h)) headers[h] = String(p.headers.get(h));
+  for (const h of ["list-unsubscribe", "list-id", "auto-submitted", "authentication-results"]) if (p.headers.has(h)) headers[h] = String(p.headers.get(h));
+  const attachments = (p.attachments || []).filter((x) => x.contentDisposition !== "inline").map((x) => x.filename || x.contentType);
   return {
-    id: "uid:" + uid, uid, messageId: p.messageId || null, refs,
+    id: `uid:${uidValidity}:${uid}`, uid, messageId: p.messageId || null, refs,
     from: String(f.address || "").toLowerCase(), fromName: f.name || "",
     date: p.date ? p.date.toLocaleString("de-AT") : "", subject: p.subject || "",
-    text: String(p.text || htmlToText(p.html)).replace(/\u00a0/g, " "), headers,
+    text: String(p.text || htmlToText(p.html)).replace(/\u00a0/g, " "), headers, attachments,
   };
 }
 
@@ -51,7 +52,7 @@ async function holeNeueMails(cfg, state, seit) {
       const todo = uids.filter((u) => u > (newState.lastUid || 0)).sort((a, b) => a - b);
       for (const uid of todo) {
         const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
-        if (msg && msg.source) mails.push(await toMail(uid, msg.source));
+        if (msg && msg.source) mails.push(await toMail(uid, msg.source, uv));
       }
     } finally { lock.release(); }
   } finally { await client.logout().catch(() => {}); }
