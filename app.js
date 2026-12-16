@@ -1096,7 +1096,8 @@ const STORE = {
     theme: "colline.theme.v1",             // "hell" = Sonnenmodus
     steps: "colline.steps.v1",             // Zurück/Vorwärts-Verlauf des offenen Lieferscheins
     textSize: "colline.textSize.v1",       // "gross" = größere Schrift (A+)
-    wake: "colline.wake.v1"                // "an" = Bildschirm bleibt an
+    wake: "colline.wake.v1",               // "an" = Bildschirm bleibt an
+    remind: "colline.remindDay.v1"         // Tag der letzten Erinnerung „ans Büro“
 };
 
 function storeGet(key) {
@@ -1242,7 +1243,9 @@ function renderStepBack() {
     fw.setAttribute("aria-label", f ? `Wieder vorwärts, noch ${f} möglich` : "Wieder vorwärts");
     // untere Leiste am Handy
     document.getElementById("cartUndo").disabled = n === 0;
-    document.getElementById("cartRedo").hidden = f === 0;
+    const cr = document.getElementById("cartRedo");
+    if (f === 0 && !cr.hidden && document.activeElement === cr && n) document.getElementById("cartUndo").focus();
+    cr.hidden = f === 0;
     cartBar.classList.toggle("has-redo", f > 0);
     renderCartBarVisibility();
 }
@@ -1257,7 +1260,7 @@ function applyStep(json) {
         Number.isInteger(x[1]) && x[1] > 0 && x[1] < 100000 && (x[2] === undefined || x[2] === null || num(x[2])));
     if (!data || typeof data !== "object" || !rows(data.cart || []) || !rows(data.discounts || []) ||
         ![0, 0.1, 0.15].includes(data.g || 0) ||
-        !(data.o === null || data.o === undefined || (typeof data.o === "string" && data.o.length < 20) || num(data.o)) ||
+        !(data.o === null || data.o === undefined || (typeof data.o === "string" && /^\d{1,7}([.,]\d{1,2})?$/.test(data.o)) || num(data.o)) ||
         !(data.c === undefined || (Array.isArray(data.c) && data.c.every(v => typeof v === "string" && v.length < 5000)))) return false;
     stepApplying = true;
     try {
@@ -2913,15 +2916,20 @@ function sendDayToOffice(dayWanted) {
     const orders = readOrders();
     const day = (typeof dayWanted === "string" && orders.some(o => o.day === dayWanted)) ? dayWanted : reportDay(orders);
     if (!day) { toast("Noch keine Lieferscheine", "warn"); return; }
+    // Noch nicht geschickte frühere Tage gleich mitschicken (höchstens 7 Übersichten)
+    const today = dayKey(Date.now());
+    const days = [...new Set(orders.map(o => o.day))]
+        .filter(d => d === day || (d < today && !isDayClosed(d))).sort().slice(-7);
+    if (!days.includes(day)) days.push(day);
     let files;
     try {
-        const pdf = new File([buildDayReportDoc(day, orders).output("blob")], `Colline_Tagesuebersicht_${day}.pdf`, { type: "application/pdf" });
+        const pdfs = days.map(d => new File([buildDayReportDoc(d, orders).output("blob")], `Colline_Tagesuebersicht_${d}.pdf`, { type: "application/pdf" }));
         const backup = backupBlob(orders);
-        files = [pdf, new File([backup], `Colline_Sicherung_${day}.json`, { type: "application/json" })];
+        files = [...pdfs, new File([backup], `Colline_Sicherung_${day}.json`, { type: "application/json" })];
         // Android/Windows (Chrome) teilen keine .json-Dateien: dann dieselbe Sicherung als .txt
         // („Sicherung laden“ und das Büro-Programm nehmen beides)
         if (navigator.canShare && !navigator.canShare({ files })) {
-            const alt = [pdf, new File([backup], `Colline_Sicherung_${day}.txt`, { type: "text/plain" })];
+            const alt = [...pdfs, new File([backup], `Colline_Sicherung_${day}.txt`, { type: "text/plain" })];
             if (navigator.canShare({ files: alt })) files = alt;
         }
     } catch {
@@ -2929,7 +2937,7 @@ function sendDayToOffice(dayWanted) {
         return;
     }
     const done = () => {
-        markDayClosed(day);
+        days.forEach(markDayClosed);
         storeSet(STORE.lastBackup, String(Date.now()));
         renderOrders();
     };
@@ -2950,7 +2958,7 @@ function sendDayToOffice(dayWanted) {
     // PC ohne Teilen-Menü: beide Dateien herunterladen
     files.forEach(f => downloadPDF({ output: () => f }, f.name));
     done();
-    toast(`2 Dateien gespeichert – bitte per Mail an ${OFFICE_MAIL} schicken`, "warn");
+    toast(`${files.length} Dateien gespeichert – bitte per Mail an ${OFFICE_MAIL} schicken`, "warn");
 }
 
 document.getElementById("btnSendOffice").onclick = () => sendDayToOffice();
@@ -2967,6 +2975,9 @@ function startupChecks() {
         // Ältere offene Tage nicht jedes Mal wieder fragen; der letzte bleibt offen,
         // bis er geschickt (oder als PDF erstellt) ist – stört nicht, ist nur eine Meldung.
         open.slice(0, -1).forEach(markDayClosed);
+        // höchstens einmal am Tag erinnern
+        if (storeGet(STORE.remind) === today) return;
+        storeSet(STORE.remind, today);
         // Knopf in der Meldung = echtes Antippen → Teilen-Menü darf aufgehen
         toast(`Der ${dayLabel(last)} ist noch nicht ans Büro geschickt.`, "warn",
             { label: "Jetzt senden", fn: () => sendDayToOffice(last), ms: 60000 });
@@ -3382,26 +3393,50 @@ document.getElementById("btnTextSize").onclick = () => {
 
 /* ── Bildschirm bleibt an (am Markt): nur solange die App offen ist ── */
 let wakeLock = null;
+let wakeBusy = false;
 function wakeWanted() { return storeGet(STORE.wake) === "an"; }
-async function applyWake() {
+function wakeLabel() {
     const l = document.getElementById("btnWakeLabel");
     if (l) l.textContent = `Bildschirm bleibt an: ${wakeWanted() ? "EIN" : "AUS"}`;
-    if (!("wakeLock" in navigator)) return;
-    if (wakeWanted() && document.visibilityState === "visible" && !wakeLock) {
-        try {
-            wakeLock = await navigator.wakeLock.request("screen");
-            wakeLock.addEventListener("release", () => { wakeLock = null; });
-        } catch { wakeLock = null; }
-    } else if (!wakeWanted() && wakeLock) {
-        try { await wakeLock.release(); } catch {}
-        wakeLock = null;
+}
+/** Sperre an den Wunsch angleichen. Gibt false zurück, wenn das Gerät sie gerade ablehnt. */
+async function applyWake() {
+    wakeLabel();
+    if (!("wakeLock" in navigator) || wakeBusy) return true;
+    wakeBusy = true;
+    try {
+        if (wakeWanted() && document.visibilityState === "visible" && !wakeLock) {
+            let lock = null;
+            try { lock = await navigator.wakeLock.request("screen"); } catch { return false; }
+            if (!wakeWanted() || document.visibilityState !== "visible") {   // inzwischen ausgeschaltet
+                try { await lock.release(); } catch {}
+                return true;
+            }
+            wakeLock = lock;
+            lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+        } else if (!wakeWanted() && wakeLock) {
+            const lock = wakeLock;
+            wakeLock = null;
+            try { await lock.release(); } catch {}
+        }
+        return true;
+    } finally {
+        wakeBusy = false;
+        // während der Arbeit umgeschaltet? noch einmal angleichen
+        if ((wakeWanted() && !wakeLock && document.visibilityState === "visible") || (!wakeWanted() && wakeLock)) setTimeout(applyWake, 0);
     }
 }
 if ("wakeLock" in navigator) {
     document.getElementById("btnWake").hidden = false;
-    document.getElementById("btnWake").onclick = () => {
+    document.getElementById("btnWake").onclick = async () => {
         storeSet(STORE.wake, wakeWanted() ? "aus" : "an");
-        applyWake();
+        const ok = await applyWake();
+        if (!ok && wakeWanted()) {
+            storeSet(STORE.wake, "aus");
+            wakeLabel();
+            toast("Auf diesem Gerät gerade nicht möglich", "warn");
+            return;
+        }
         toast(wakeWanted() ? "Bildschirm bleibt an, solange die App offen ist" : "Bildschirm geht wieder normal aus");
     };
     // nach dem Zurückkehren in die App neu anfordern (das System gibt die Sperre beim Wechseln frei)
