@@ -91,7 +91,10 @@ let closeUndoToast = null;
 btnClearCart.onclick = () => {
     saveSale();
     const snapshot = storeGet(STORE.sale);
-    const beforeStep = Object.keys(cart).length ? stepState() : null;
+    // Nur bei einem neuen, noch nicht gespeicherten Lieferschein: sonst entstünde beim
+    // Speichern ein Doppel (Nummer/Bearbeiten-Bezug gehen mit „Leeren“ verloren).
+    // Dort hilft der Knopf „Rückgängig“, der Nummer und Bezug mit zurückholt.
+    const beforeStep = (Object.keys(cart).length && !editKey && !savedKey) ? stepState() : null;
     resetSale();
     // „Zurück“ holt die Produkte auch nach „Leeren“ wieder
     if (beforeStep) { stepHistory = [beforeStep]; renderStepBack(); }
@@ -108,6 +111,7 @@ btnClearCart.onclick = () => {
             restoreSale();
             ensureReceiptNumber();
             renderCart();
+            clearSteps(); // der leere Zwischenstand soll nicht im „Zurück“ landen
             toast("Wiederhergestellt");
         }
     });
@@ -1179,6 +1183,7 @@ function renderStepBack() {
     const n = stepHistory.length;
     b.disabled = n === 0;
     document.getElementById("stepBackCount").textContent = n ? String(n) : "";
+    b.setAttribute("aria-label", n ? `Einen Schritt zurück, noch ${n} möglich` : "Einen Schritt zurück");
     b.title = n ? `Einen Schritt zurück (noch ${n} ${n === 1 ? "Schritt" : "Schritte"} möglich)` : "Einen Schritt zurück (bis zu 5 Schritte)";
 }
 
@@ -1199,7 +1204,7 @@ function stepBack() {
             cart[id] = { product, qty };
         });
         (data.discounts || []).forEach(([id, qty, price]) => {
-            const product = productsById[id];
+            const product = cart[id] ? cart[id].product : productsById[id];
             const n = Math.min(qty, cart[id] ? cart[id].qty : 0);
             if (product && n > 0) discounts[id] = { product, qty: n, price: price ?? product.price };
         });
@@ -1540,6 +1545,7 @@ function saveOrder(opts = {}) {
     savedKey = order.key;
     editKey = null;
     saveSale();
+    clearSteps(); // gespeichert: „Zurück“ soll den gespeicherten Lieferschein nicht unbemerkt ändern
     renderOrders();
     if (!opts.quiet) toast(replaced ? `Lieferschein ${order.no} aktualisiert` : `Lieferschein ${order.no} gespeichert`);
     showStorageNotice();
