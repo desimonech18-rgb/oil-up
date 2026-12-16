@@ -69,7 +69,7 @@ function parseFormMail(mail, key) {
   }
   if (!customer.name) customer.name = [vorname, nachname].filter(Boolean).join(" ");
   if (probleme.length) info.push("ACHTUNG – fehlt evtl. auf dem Lieferschein: " + probleme.join("; "));
-  return { ok: true, formId: data.responseId, ts: Number(data.ts) || 0, customer, email,
+  return { ok: true, formId: data.responseId, ts: Number(data.ts) || 0, stand: Number(data.stand) || 0, customer, email,
     items, info: info.join("\n"), probleme, text: answersText(data) };
 }
 

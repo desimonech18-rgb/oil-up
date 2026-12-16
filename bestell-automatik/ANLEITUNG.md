@@ -103,7 +103,7 @@ Pro Mail, die Claude lesen muss, ca. 2–5 Cent. Formular-Bestellungen und Werbu
 
 ## Test (für Technik)
 
-`npm test` prüft ohne Internet 38 Fälle, unter anderem:
+`npm test` prüft ohne Internet 43 Fälle, unter anderem:
 - Formular: neu, geändert, alter Stand, gefälscht, unbekanntes Produkt, unklare Menge
 - Bestell-Mail und Nachmail mit Änderung, Antwort im Mail-Verlauf, Storno
 - unklare Mails, erfundenes Produkt, Änderung ohne Bestellnummer

@@ -65,17 +65,43 @@ class Speicher {
     return left;
   }
 
-  /** Dateiaufträge der Reihe nach; beim ersten gesperrten wird aufgehört (Reihenfolge bleibt). */
+  /**
+   * Dateiaufträge abarbeiten. Ist eine Datei gesperrt, warten nur die Aufträge,
+   * die DIESE Datei betreffen (Reihenfolge je Datei bleibt) – alle anderen
+   * laufen weiter. Nach jedem erledigten Auftrag wird gespeichert.
+   */
   flush() {
     const q = this.data.queue;
-    while (q.length) {
-      try { this.runJob(q[0]); q.shift(); }
-      catch (err) {
-        if (LOCKED.has(err.code)) { this.blocked = `${path.basename(err.path || "")} ist gerade geöffnet/gesperrt – wird später nachgeholt`; break; }
-        throw err;
+    const blocked = new Set(), keep = [], notes = [];
+    this.blocked = "";
+    for (let i = 0; i < q.length; i++) {
+      const j = q[i];
+      const paths = jobPaths(this, j);
+      if (paths.some((p) => blocked.has(p))) { paths.forEach((p) => blocked.add(p)); keep.push(j); continue; }
+      try {
+        this.runJob(j);
+        // erledigt: Rest der Warteschlange sofort sichern (kein doppeltes Ausführen nach Absturz)
+        this.data.queue = keep.concat(q.slice(i + 1));
+        this.save();
+      } catch (err) {
+        if (LOCKED.has(err.code)) {
+          paths.forEach((p) => blocked.add(p));
+          notes.push(`${path.basename(err.path || paths[0] || "")} ist gerade geöffnet/gesperrt`);
+          keep.push(j);
+        } else {
+          j.fails = (j.fails || 0) + 1;
+          notes.push(`Datei-Auftrag fehlgeschlagen (${err.code || err.message})`);
+          if (j.fails >= 5) { // nicht ewig alles aufhalten: beiseitelegen und melden
+            this.data.failedJobs = (this.data.failedJobs || []).concat({ ...j, doc: undefined, error: String(err.message), at: new Date().toISOString() });
+            notes.push("Auftrag nach 5 Fehlversuchen beiseitegelegt (siehe _daten/bestellungen.json → failedJobs)");
+          } else keep.push(j);
+          paths.forEach((p) => blocked.add(p));
+        }
       }
     }
-    return q.length;
+    this.data.queue = keep;
+    if (notes.length) this.blocked = [...new Set(notes)].join("; ") + " – wird später nachgeholt";
+    return keep.length;
   }
 
   runJob(j) {
@@ -109,11 +135,11 @@ class Speicher {
   }
 
   /** Neue Bestellung anlegen + Lieferschein + Protokoll */
-  create({ source, customer, items, info, email, messageId, formId, formTs, note }) {
+  create({ source, customer, items, info, email, messageId, formId, formTs, formStand, note }) {
     const no = this.newNo();
     const now = Date.now();
     const order = {
-      no, source, status: "offen", created: now, formId: formId || null, formTs: formTs || 0,
+      no, source, status: "offen", created: now, formId: formId || null, formTs: formTs || 0, formStand: formStand || 0,
       emails: email ? [String(email).toLowerCase()] : [], messageIds: messageId ? [messageId] : [],
       customer: cleanCustomer(customer), info: info || "",
       items: cleanItems(items), versions: [],
@@ -127,14 +153,15 @@ class Speicher {
   }
 
   /** Bestellung ändern: alter Lieferschein wandert nach "Ältere Versionen" */
-  update(order, { items, customer, info, messageId, note, source, formTs }) {
+  update(order, { items, customer, replaceCustomer, info, messageId, note, source, formTs, formStand }) {
     const v = order.versions.length + 1;
     const old = order.file || this.pdfPath(order);
     this.data.queue.push({ op: "move", from: old, to: path.join(this.dirs.alt, path.basename(old, ".pdf") + ` (Version ${v - 1}).pdf`) });
     order.items = cleanItems(items);
-    if (customer) order.customer = { ...order.customer, ...dropEmpty(cleanCustomer(customer)) };
+    if (customer) order.customer = replaceCustomer ? cleanCustomer(customer) : { ...order.customer, ...dropEmpty(cleanCustomer(customer)) };
     if (info !== undefined) order.info = info;
     if (formTs) order.formTs = formTs;
+    if (formStand) order.formStand = formStand;
     if (messageId && !order.messageIds.includes(messageId)) order.messageIds.push(messageId);
     order.versions.push({ v, ts: Date.now(), items: order.items, note: note || "Änderung", messageId: messageId || null });
     order.file = this.pdfPath(order);
@@ -221,6 +248,14 @@ class Speicher {
   }
 }
 
+/** Welche Dateien ein Auftrag berührt (für die Reihenfolge je Datei) */
+function jobPaths(sp, j) {
+  if (j.op === "pdf") return [j.file];
+  if (j.op === "move") return [j.from, j.to];
+  if (j.op === "csv") return [path.join(sp.ordner, j.file)];
+  return [];
+}
+
 function title(l) { return [l.name, l.variant, l.size].filter(Boolean).join(" "); }
 function cleanItems(items) {
   const out = [];
@@ -243,4 +278,4 @@ function uniquePath(p) {
   for (let i = 2; ; i++) { const q = `${base} (${i})${ext}`; if (!fs.existsSync(q)) return q; }
 }
 
-module.exports = { Speicher, cleanItems, csvCell };
+module.exports = { Speicher, cleanItems, cleanCustomer, csvCell };

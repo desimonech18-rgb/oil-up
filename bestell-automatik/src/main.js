@@ -24,29 +24,39 @@ function logZeile(ordner, text) {
   try { fs.appendFileSync(path.join(ordner, "_daten", "ablauf.log"), line + "\r\n"); } catch { /* egal */ }
 }
 
-/** Nur ein Programm gleichzeitig (Autostart + Doppelklick auf Start.bat) */
+/**
+ * Nur ein Programm gleichzeitig (Autostart + Doppelklick auf Start.bat).
+ * Die Sperre ist ein lokaler "Kanal" (Windows: Named Pipe), den das
+ * Betriebssystem beim Programmende selbst freigibt – auch nach Absturz,
+ * Abmelden oder Herunterfahren bleibt nichts hängen.
+ */
 function sperre(ordner) {
-  const f = path.join(ordner, "_daten", "laeuft.lock");
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  for (let i = 0; i < 2; i++) {
-    try {
-      const fd = fs.openSync(f, "wx");
-      fs.writeSync(fd, String(process.pid));
-      fs.closeSync(fd);
-      const weg = () => { try { if (fs.readFileSync(f, "utf8") === String(process.pid)) fs.unlinkSync(f); } catch { /* egal */ } };
-      process.on("exit", weg);
-      ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"].forEach((sig) => process.on(sig, () => process.exit(0)));
-      return true;
-    } catch (err) {
-      if (err.code !== "EEXIST") throw err;
-      const pid = Number(fs.readFileSync(f, "utf8"));
-      let lebt = false;
-      try { process.kill(pid, 0); lebt = true; } catch (e) { lebt = e.code === "EPERM"; }
-      if (lebt && pid !== process.pid) return false;
-      fs.unlinkSync(f); // Sperre von einem abgestürzten Lauf – übernehmen
+  const net = require("net");
+  const crypto = require("crypto");
+  const id = crypto.createHash("sha1").update(path.resolve(ordner).toLowerCase()).digest("hex").slice(0, 12);
+  const kanal = process.platform === "win32" ? `\\\\.\\pipe\\colline-bestell-${id}` : path.join(require("os").tmpdir(), `colline-bestell-${id}.sock`);
+  const versuch = () => new Promise((resolve) => {
+    const srv = net.createServer((c) => c.end());
+    srv.once("error", (err) => resolve({ err }));
+    srv.listen(kanal, () => { srv.unref(); resolve({ srv }); });
+  });
+  return (async () => {
+    let r = await versuch();
+    if (r.srv) return r.srv;
+    if (r.err.code !== "EADDRINUSE") throw r.err;
+    if (process.platform !== "win32") {
+      // Unix: alte Socket-Datei nach Absturz? Läuft dort niemand, übernehmen.
+      const lebt = await new Promise((res) => {
+        const c = net.connect(kanal, () => { c.end(); res(true); });
+        c.on("error", () => res(false));
+      });
+      if (lebt) return null;
+      try { fs.unlinkSync(kanal); } catch { /* egal */ }
+      r = await versuch();
+      return r.srv || null;
     }
-  }
-  return false;
+    return null;
+  })();
 }
 
 async function durchlauf(cfg, opts = {}) {
@@ -62,7 +72,7 @@ async function durchlauf(cfg, opts = {}) {
   }
   s.data.imap = { uidValidity: state.uidValidity, lastUid: state.lastUid };
   const ctx = {
-    speicher: s, token: cfg.token, eigeneAdressen: [String(cfg.imap.user).toLowerCase(), ...(cfg.eigeneAdressen || []).map((x) => x.toLowerCase())],
+    speicher: s, token: cfg.token, authservId: cfg.authservId || "", eigeneAdressen: [String(cfg.imap.user).toLowerCase(), ...(cfg.eigeneAdressen || []).map((x) => x.toLowerCase())],
     liest: opts.liest || ((mail, open) => claudeLiest({ mail, open, apiKey: cfg.anthropicKey })),
   };
   let n = 0;
@@ -95,7 +105,7 @@ async function main() {
     console.log("Noch nicht eingerichtet. Bitte zuerst Einrichten.bat ausführen.");
     process.exit(1);
   }
-  if (!sperre(cfg.ordner)) {
+  if (!(await sperre(cfg.ordner))) {
     console.log("Das Programm läuft schon (z. B. über den Autostart). Dieses Fenster kann geschlossen werden.");
     process.exit(0);
   }

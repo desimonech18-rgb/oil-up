@@ -21,7 +21,10 @@ async function toMail(uid, source, uidValidity = "") {
   const f = (p.from && p.from.value && p.from.value[0]) || {};
   const refs = [].concat(p.inReplyTo || [], p.references || []).flatMap((r) => String(r).split(/\s+/)).filter(Boolean);
   const headers = {};
-  for (const h of ["list-unsubscribe", "list-id", "auto-submitted", "authentication-results"]) if (p.headers.has(h)) headers[h] = String(p.headers.get(h));
+  for (const h of ["list-unsubscribe", "list-id", "auto-submitted"]) if (p.headers.has(h)) headers[h] = String(p.headers.get(h));
+  // Nur den obersten Authentication-Results-Kopf (vom eigenen Mailserver) übernehmen
+  const ar = (p.headerLines || []).find((l) => l.key === "authentication-results");
+  if (ar) headers["authentication-results"] = ar.line.replace(/^authentication-results:\s*/i, "").replace(/\r?\n[ \t]+/g, " ");
   const attachments = (p.attachments || []).filter((x) => x.contentDisposition !== "inline").map((x) => x.filename || x.contentType);
   return {
     id: `uid:${uidValidity}:${uid}`, uid, messageId: p.messageId || null, refs,

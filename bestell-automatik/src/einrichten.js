@@ -11,29 +11,37 @@ async function main() {
   const alt = laden() || {};
   // Eine Eingabe-Quelle für alles: Zeilen werden gesammelt, sichtbar oder verdeckt gelesen.
   const stdin = process.stdin;
-  let puffer = "", warten = null, verdeckt = false;
+  let puffer = "", warten = null, verdeckt = false, esc = false;
+  const fertigeZeilen = [];
   if (stdin.isTTY) stdin.setRawMode(true);
   stdin.setEncoding("utf8");
   stdin.on("data", (chunk) => {
     for (const ch of chunk) {
       if (ch === "\u0003") { if (stdin.isTTY) stdin.setRawMode(false); process.exit(1); }
+      if (esc) { if (/[A-Za-z~]/.test(ch)) esc = false; continue; } // Pfeiltasten u. Ä. ignorieren
+      if (ch === "\u001b") { esc = true; continue; }
+      if (ch === "\n" && puffer === "" && fertigeZeilen.lastWasCR) { fertigeZeilen.lastWasCR = false; continue; }
       if (ch === "\r" || ch === "\n") {
-        if (!warten) continue;
+        fertigeZeilen.lastWasCR = ch === "\r";
+        const z = puffer; puffer = "";
+        if (verdeckt && z) process.stdout.write(` (${z.length} Zeichen)`);
         process.stdout.write("\r\n");
-        const w = warten; warten = null; const z = puffer; puffer = ""; w(z); continue;
+        if (warten) { const w = warten; warten = null; w(z); } else fertigeZeilen.push(z);
+        continue;
       }
+      if (ch < " ") continue; // andere Steuerzeichen (z. B. Strg+V ohne Einfügen) ignorieren
       if (ch === "\b" || ch === "\u007f") {
-        if (puffer) { puffer = puffer.slice(0, -1); if (!verdeckt) process.stdout.write("\b \b"); }
+        if (puffer) { puffer = puffer.slice(0, -1); process.stdout.write("\b \b"); }
         continue;
       }
       puffer += ch;
-      if (!verdeckt && stdin.isTTY) process.stdout.write(ch);
+      if (stdin.isTTY) process.stdout.write(verdeckt ? "*" : ch);
     }
   });
   const zeile = (text, geheim) => new Promise((resolve) => {
     verdeckt = !!geheim;
     process.stdout.write(text);
-    warten = resolve;
+    if (fertigeZeilen.length) { process.stdout.write("\r\n"); resolve(fertigeZeilen.shift()); } else warten = resolve;
   });
   const geheim = (text) => zeile(text + ": ", true);
   const frage = async (text, def) => {

@@ -19,8 +19,8 @@ const TOKEN = "geheim123";
 const files = (sub) => fs.readdirSync(path.join(s.ordner, sub)).filter((f) => !fs.statSync(path.join(s.ordner, sub, f)).isDirectory());
 
 let formTs = 1000;
-function formMail(id, responseId, answers, token = TOKEN, ts = ++formTs) {
-  const payload = Buffer.from(JSON.stringify({ responseId, ts, answers, email: "kunde@example.org" })).toString("base64");
+function formMail(id, responseId, answers, token = TOKEN, ts = ++formTs, stand) {
+  const payload = Buffer.from(JSON.stringify({ responseId, ts, stand, answers, email: "kunde@example.org" })).toString("base64");
   return { id, messageId: `<${id}@x>`, refs: [], from: "office@colline-d-ulivi.com", subject: "[Colline-Formular] Neue Bestellung",
     text: `Automatisch\n\n${START}\nDATEN:\n${payload.replace(/(.{76})/g, "$1\n")}\nSIGNATUR:${sign(payload, token)}\n${END}\n` };
 }
@@ -187,11 +187,37 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
 
   // 25 Nur ein Programm gleichzeitig
   const lockDir = fs.mkdtempSync(path.join(os.tmpdir(), "colline-lock-"));
-  fs.mkdirSync(path.join(lockDir, "_daten"));
-  fs.writeFileSync(path.join(lockDir, "_daten", "laeuft.lock"), String(process.ppid));
-  ok(sperre(lockDir) === false, "Zweite Instanz startet nicht, wenn eine läuft");
-  fs.writeFileSync(path.join(lockDir, "_daten", "laeuft.lock"), "999999");
-  ok(sperre(lockDir) === true, "Sperre eines abgestürzten Laufs wird übernommen");
+  const l1 = await sperre(lockDir);
+  const l2 = await sperre(lockDir);
+  ok(!!l1 && l2 === null, "Zweite Instanz startet nicht, wenn eine läuft");
+  await new Promise((res) => l1.close(res));
+  const l3 = await sperre(lockDir);
+  ok(!!l3, "Nach Programmende ist die Sperre automatisch frei");
+  l3.close();
+
+  // 26 Gefälschter Zusatz-Prüfkopf: nur der oberste (eigener Server) zählt
+  const fake = Buffer.from("Authentication-Results: mx.office.example; dkim=none; dmarc=fail header.from=example.org\r\nAuthentication-Results: x; dmarc=pass\r\nFrom: Lisa <lisa@example.org>\r\nSubject: Storno\r\nMessage-ID: <f@x>\r\n\r\nStorno bitte");
+  const fm = await toMail(9, fake, "1");
+  const { senderVerified } = require("../src/verarbeiten");
+  ok(senderVerified(fm) === false, "Beigelegter falscher Prüfkopf wird ignoriert");
+  ok(senderVerified({ from: "a@gmx.at", headers: { "authentication-results": "mx; dmarc=pass header.from=evil.com" } }) === false, "dmarc=pass für fremde Domain zählt nicht");
+
+  // 27 Protokoll offen → Lieferschein-PDF entsteht trotzdem
+  fs.appendFileSync = (f, ...rest) => { if (String(f).endsWith("Protokoll.csv")) { const e = new Error("EBUSY"); e.code = "EBUSY"; e.path = f; throw e; } return realAppend(f, ...rest); };
+  antworten.m30 = A({ kunde_name: "Trotzdem PDF", positionen_gesamt: [{ id: "OEL-NATUR-1000", menge: 1 }] });
+  r = await verarbeite({ id: "m30", messageId: "<m30@x>", refs: [], from: "pdf@example.org", subject: "B", text: "..." }, ctx);
+  s.commit();
+  ok(files("Lieferscheine").some((f) => f.includes("Trotzdem PDF")) && s.data.queue.every((j) => j.op === "csv"), "Excel-Sperre am Protokoll hält den Lieferschein nicht auf");
+  fs.appendFileSync = realAppend; s.commit();
+
+  // 28 Formular: nur Telefonnummer geändert → Lieferschein wird neu gemacht
+  await verarbeite(formMail("f40", "R40", [{ q: "Name", a: "Tom" }, { q: "Telefon", a: "0664 1" }, { q: "Olivenöl 1 L – Menge", a: "1" }], TOKEN, undefined, 1), ctx);
+  r = await verarbeite(formMail("f41", "R40", [{ q: "Name", a: "Tom" }, { q: "Telefon", a: "0664 2" }, { q: "Olivenöl 1 L – Menge", a: "1" }], TOKEN, undefined, 2), ctx);
+  ok(/^Geändert/.test(r) && s.byFormId("R40").customer.phone === "0664 2", "Geänderte Kundendaten im Formular werden übernommen");
+  // Reihenfolge über Zähler: Stand 2 kommt nach Stand 3 an → ignoriert
+  await verarbeite(formMail("f42", "R40", [{ q: "Name", a: "Tom" }, { q: "Olivenöl 1 L – Menge", a: "5" }], TOKEN, 1, 3), ctx);
+  r = await verarbeite(formMail("f43", "R40", [{ q: "Name", a: "Tom" }, { q: "Olivenöl 1 L – Menge", a: "2" }], TOKEN, 999999, 2), ctx);
+  ok(/^Älterer/.test(r) && s.byFormId("R40").items[0].qty === 5, "Formular-Zähler: verspätete ältere Fassung überschreibt nicht");
 
   console.log(`\n${pass} PASS, ${fail} FAIL  (Testordner: ${dir})`);
   process.exit(fail ? 1 : 0);

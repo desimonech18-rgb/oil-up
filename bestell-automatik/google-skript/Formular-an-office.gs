@@ -33,12 +33,17 @@ function beiAntwort(e) {
   var antworten = r.getItemResponses().map(function (ir) {
     return { q: ir.getItem().getTitle(), a: ir.getResponse() };
   });
-  // Schon einmal gesehen = Kunde hat seine Antwort bearbeitet
-  var bearbeitet = props.getProperty("seen_" + r.getId()) === "1";
-  props.setProperty("seen_" + r.getId(), "1");
+  // Zähler je Antwort: 1 = neu, 2, 3 … = Kunde hat bearbeitet (Reihenfolge sicher)
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  var stand = Number(props.getProperty("n_" + r.getId()) || "0") + 1;
+  props.setProperty("n_" + r.getId(), String(stand));
+  lock.releaseLock();
+  var bearbeitet = stand > 1;
   var daten = {
     responseId: r.getId(),
     edit: bearbeitet,
+    stand: stand,
     ts: r.getTimestamp().getTime(),
     email: r.getRespondentEmail ? (r.getRespondentEmail() || "") : "",
     answers: antworten
