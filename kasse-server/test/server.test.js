@@ -123,3 +123,38 @@ test('Dateien: App und geteilte Bilder ja, sonst nichts (kein Zugriff auf Daten/
     assert.strictEqual((await t.req('GET', '/app.js')).status, 404);
   } finally { t.ende(); }
 });
+
+test('Prüfer-Punkt: kaputte Adresse beendet den Server nicht', async () => {
+  const t = await starte();
+  try {
+    for (const p of ['/%E0%A4%A', '/api/%ZZ']) assert.strictEqual((await t.req('GET', p)).status, 400);
+    assert.strictEqual((await t.req('GET', '/api/status')).status, 401); // läuft weiter
+  } finally { t.ende(); }
+});
+
+test('Prüfer-Punkt: Kopplung nur nach Freigabe, nach 10 Fehlversuchen gesperrt', async () => {
+  const t = await starte();
+  try {
+    await t.koppeln();
+    assert.strictEqual(t.s.code, null); // nach erfolgreicher Kopplung geschlossen
+    assert.match((await t.req('POST', '/api/koppeln', { code: '123456' }, false)).daten.fehler, /nicht offen/);
+    t.s.neuerCode(); // = Enter am PC
+    for (let i = 0; i < 10; i++) await t.req('POST', '/api/koppeln', { code: 'falsch!' }, false);
+    assert.strictEqual(t.s.code, null);
+    assert.match((await t.req('POST', '/api/koppeln', { code: '000000' }, false)).daten.fehler, /nicht offen/);
+  } finally { t.ende(); }
+});
+
+test('Prüfer-Punkt: lange Vorgang-ID bucht bei Wiederholung nicht doppelt', async () => {
+  const t = await starte();
+  try {
+    await t.koppeln();
+    await t.req('POST', '/api/start');
+    const p = t.s.produkte()[0];
+    const body = { vorgang: 'x'.repeat(100), warenkorb: [{ id: p.id, menge: 1 }] };
+    const a = await t.req('POST', '/api/verkauf', body);
+    const b = await t.req('POST', '/api/verkauf', body);
+    assert.strictEqual(a.daten.nr, b.daten.nr);
+    assert.ok(b.daten.wiederholt);
+  } finally { t.ende(); }
+});

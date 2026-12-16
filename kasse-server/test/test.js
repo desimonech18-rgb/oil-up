@@ -161,3 +161,28 @@ test('Sicherung: schreibgeschützte Dateien, Prüfsummen, nichts überschrieben'
   assert.strictEqual(sicherungsStand(kasse.ordner, new Date('2026-03-03T10:00:00Z')).stufe, 'ok');
   assert.strictEqual(sicherungsStand(kasse.ordner, new Date('2026-06-15T10:00:00Z')).stufe, 'pflicht-ueberschritten');
 });
+
+test('Prüfer-Punkt: zweites Programm auf demselben DEP wird abgelehnt', () => {
+  const { ordner, kasse } = neueKasse();
+  kasse.erstelle('start');
+  const { spawnSync } = require('node:child_process');
+  const skript = `const {Kasse}=require(${JSON.stringify(path.join(__dirname, '../src/kasse'))});const {testSignierer}=require(${JSON.stringify(path.join(__dirname, '../src/signatur-test'))});
+try{new Kasse({ordner:${JSON.stringify(ordner)},kassenId:'T-1',aesSchluessel:Buffer.alloc(32,7),signer:testSignierer()});console.log('OFFEN')}catch(e){console.log('GESPERRT '+e.message)}`;
+  const r = spawnSync(process.execPath, ['-e', skript], { encoding: 'utf8' });
+  assert.match(r.stdout, /GESPERRT .*anderen Fenster/);
+  // Sperre eines beendeten Programms wird übernommen
+  fs.writeFileSync(path.join(ordner, 'kasse.lock'), '999999');
+  const r2 = spawnSync(process.execPath, ['-e', skript], { encoding: 'utf8' });
+  assert.match(r2.stdout, /OFFEN/);
+});
+
+test('Prüfer-Punkt: Warnung "Jahresbeleg offen" verschwindet nach dem Nachholen', () => {
+  const { kasse, signer } = neueKasse();
+  kasse.erstelle('start', { zeit: new Date('2025-12-15T10:00:00Z') });
+  signer.setzeAusfall(true);
+  kasse.verkaufe([OEL], { zeit: new Date('2026-01-05T10:00:00Z') });
+  assert.strictEqual(kasse.jahresbelegOffen, '2025-12');
+  signer.setzeAusfall(false);
+  kasse.verkaufe([OEL], { zeit: new Date('2026-01-06T10:00:00Z') });
+  assert.strictEqual(kasse.jahresbelegOffen, null);
+});

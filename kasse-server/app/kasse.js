@@ -529,18 +529,29 @@ function notfallAnzeigen() {
   $("notfallHinweis").classList.toggle("hidden", !n);
   $("notfallHinweis").textContent = `${n} Ersatzbeleg(e) warten auf Nacherfassung`;
 }
+let nachtragenLaeuft = false;
 async function notfallNachtragen() {
-  const liste = notfallListe(); if (!liste.length) return;
-  const rest = [];
-  for (const e of liste) {
-    try { await api("POST", "verkauf", e); } catch (err) {
-      if (err instanceof Offline) { rest.push(...liste.slice(liste.indexOf(e))); break; }
-      rest.push(e); toast(`Ersatzbeleg ${e.notfallNr}: ${err.message}`, "error");
+  if (nachtragenLaeuft) return; // nie zwei Durchläufe gleichzeitig
+  nachtragenLaeuft = true;
+  try {
+    const liste = notfallListe(); if (!liste.length) return;
+    let gebucht = 0;
+    for (const e of liste) {
+      try {
+        await api("POST", "verkauf", e);
+        // Nur diesen Eintrag aus der AKTUELLEN Liste entfernen – neue Ersatzbelege bleiben erhalten
+        set(STORE.notfall, JSON.stringify(notfallListe().filter((x) => x.vorgang !== e.vorgang)));
+        gebucht++;
+      } catch (err) {
+        if (err instanceof Offline) break;
+        toast(`Ersatzbeleg ${e.notfallNr}: ${err.message}`, "error");
+      }
     }
+    if (gebucht) toast(`${gebucht} Ersatzbeleg(e) in der Kasse nacherfasst`);
+  } finally {
+    nachtragenLaeuft = false;
+    notfallAnzeigen();
   }
-  set(STORE.notfall, JSON.stringify(rest));
-  if (rest.length < liste.length) toast(`${liste.length - rest.length} Ersatzbeleg(e) in der Kasse nacherfasst`);
-  notfallAnzeigen();
 }
 
 /* ── Menü: Belege, Storno, Sicherung, Export ── */

@@ -45,6 +45,14 @@ function naechsterMonat(m) {
   return `${j}-${String(mo).padStart(2, '0')}`;
 }
 
+// Sperrdateien dieses Programms beim Beenden wieder freigeben
+const MEINE_SPERREN = new Set();
+process.once('exit', () => {
+  for (const datei of MEINE_SPERREN) {
+    try { if (fs.readFileSync(datei, 'utf8') === String(process.pid)) fs.unlinkSync(datei); } catch { /* schon weg */ }
+  }
+});
+
 class Kasse {
   /**
    * @param {object} o
@@ -65,7 +73,30 @@ class Kasse {
     this.zeitzone = o.zeitzone || 'Europe/Vienna';
     this.depDatei = path.join(this.ordner, 'dep.jsonl');
     fs.mkdirSync(this.ordner, { recursive: true });
+    this._sperren();
     this._laden();
+  }
+
+  // Nur EIN Programm darf gleichzeitig ins DEP schreiben (sonst doppelte Belegnummern).
+  // Sperrdatei mit Prozessnummer; eine Sperre eines beendeten Programms wird übernommen.
+  _sperren() {
+    const datei = path.join(this.ordner, 'kasse.lock');
+    for (let versuch = 0; versuch < 2; versuch++) {
+      try {
+        fs.writeFileSync(datei, String(process.pid), { flag: 'wx' });
+        MEINE_SPERREN.add(datei);
+        return;
+      } catch (err) {
+        if (err.code !== 'EEXIST') throw err;
+        const pid = Number(fs.readFileSync(datei, 'utf8'));
+        if (pid === process.pid) return; // dasselbe Programm (z. B. Neuladen im Test)
+        let laeuft = false;
+        try { process.kill(pid, 0); laeuft = true; } catch (e) { laeuft = e.code === 'EPERM'; }
+        if (laeuft) throw new KassenFehler('Die Kasse ist schon in einem anderen Fenster geöffnet (Kassen-Server läuft). Bitte dort bedienen oder den Server zuerst beenden.');
+        fs.unlinkSync(datei); // Sperre eines abgestürzten Programms
+      }
+    }
+    throw new KassenFehler('Sperrdatei kasse.lock konnte nicht angelegt werden');
   }
 
   _laden() {
@@ -102,6 +133,7 @@ class Kasse {
     if (e.ausgefallen) this.ausfallOffen = true;
     if (e.typ === 'sammel' && !e.ausgefallen) this.ausfallOffen = false;
     if (e.typ === 'monat' || e.typ === 'jahr') this.letzterNullMonat = e.fuerMonat;
+    if (e.typ === 'jahr' && !e.ausgefallen && this.jahresbelegOffen === e.fuerMonat) this.jahresbelegOffen = null;
     if (e.typ === 'start') this.letzterNullMonat = monatVon(e.zeit);
     if (e.typ === 'schluss') this.geschlossen = true;
   }

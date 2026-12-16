@@ -35,7 +35,7 @@ Selbst wiederholen (braucht Internet und Java): `npm run pruefung-bmf`
 - **Schutz gegen Doppelbelege:** Kommt eine Antwort wegen schlechtem Netz nicht an und man tippt nochmal, entsteht **kein** zweiter Beleg.
 - **Notfall:** Ist der PC nicht erreichbar, kann ein **Ersatzbeleg** gedruckt werden. Er wird **automatisch nacherfasst**, sobald die Verbindung wieder da ist. **(unsicher – Steuerberatung, Frage 3)**
 - **Trainingsmodus** (zählt nicht zum Umsatz) und **Sonnenmodus** im Menü.
-- **Gerät koppeln:** Beim ersten Öffnen fragt die App nach einem 6-stelligen Code. Er steht **nur im Fenster am PC**. Fremde Geräte haben so keinen Zugriff.
+- **Gerät koppeln:** Beim ersten Öffnen fragt die App nach einem 6-stelligen Code. Er steht **nur im Fenster am PC**. Fremde Geräte haben so keinen Zugriff. Der Code gilt 10 Minuten und nur für ein Gerät. Für ein weiteres Gerät im Kassen-Fenster **Enter** drücken. Nach 10 Fehlversuchen wird die Kopplung gesperrt, bis du am PC wieder Enter drückst.
 
 ### Offene technische Fragen (Christopher)
 
@@ -47,11 +47,11 @@ Selbst wiederholen (braucht Internet und Java): `npm run pruefung-bmf`
 Voraussetzung: Node.js 20 oder neuer (wie bei der Bestell-Automatik).
 
 1. **Selbsttest:** Doppelklick auf `Test.bat`. Wenn dort „fail 0“ steht, ist alles in Ordnung.
-2. **Kassen-Server starten:** Doppelklick auf `Start.bat`. Beim ersten Mal wird die Testkasse angelegt. Im Fenster stehen die Adresse und der **Kopplungscode**.
+2. **Kassen-Server starten:** Doppelklick auf `Start.bat`. Beim ersten Mal wird die Testkasse angelegt. Im Fenster stehen die Adresse und der **Kopplungscode**. Stürzt der Server einmal ab, startet `Start.bat` ihn nach 5 Sekunden neu.
    - Am PC: Browser öffnen, `http://localhost:8417`.
    - Am Handy im selben WLAN: `http://<PC-Adresse>:8417`. Die Adresse des PCs findet man mit `ipconfig`, z. B. 192.168.1.20.
    - Windows fragt beim ersten Start eventuell, ob das Programm ins Netzwerk darf: „Privates Netzwerk“ erlauben.
-3. **Nur über Befehle (ohne App):** Eingabeaufforderung in diesem Ordner öffnen, dann:
+3. **Nur über Befehle (ohne App):** Zuerst das Kassen-Fenster schließen, denn es darf immer nur ein Programm die Kasse bedienen (sonst kommt eine Fehlermeldung). Dann die Eingabeaufforderung in diesem Ordner öffnen:
    ```
    node src/cli.js einrichten
    node src/cli.js start
@@ -62,6 +62,8 @@ Voraussetzung: Node.js 20 oder neuer (wie bei der Bestell-Automatik).
    `E:\` ist der Laufwerksbuchstabe des USB-Sticks. Bitte bei dir nachschauen.
 
 Weitere Befehle: `storno NR`, `monat`, `export VON BIS ZIEL`, `pruefen`.
+
+**Handy verloren?** `node src/cli.js geraete` zeigt alle verbundenen Geräte. `node src/cli.js geraet-entfernen NR` meldet eines sofort ab. Das geht auch, während der Kassen-Server läuft.
 
 **Geheime Dateien:** In `kasse-daten/` liegen der AES-Schlüssel und der Test-Schlüssel. Sie werden nie angezeigt, nie verschickt und sind nicht im Git. **Den Ordner nicht löschen!**
 

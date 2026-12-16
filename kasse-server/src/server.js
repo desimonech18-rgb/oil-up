@@ -50,27 +50,38 @@ class KassenServer {
     this.neuerCode();
   }
 
+  // Kopplung ist nur offen, nachdem sie am PC freigegeben wurde (Start oder Enter im Fenster).
   neuerCode() {
     this.code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
     this.codeBis = Date.now() + 10 * 60 * 1000;
     this.codeVersuche = 0;
+    this.fehlversucheGesamt = 0;
     return this.code;
   }
+
+  kopplungSchliessen() { this.code = null; this.codeBis = 0; }
 
   geraete() { return fs.existsSync(this.geraeteDatei) ? JSON.parse(fs.readFileSync(this.geraeteDatei, 'utf8')) : []; }
 
   koppeln(code, name) {
-    if (Date.now() > this.codeBis) throw new KassenFehler('Kopplungscode abgelaufen – neuen Code am PC ablesen');
-    if (++this.codeVersuche > 5) { this.neuerCode(); throw new KassenFehler('Zu viele Versuche – neuer Code am PC'); }
+    if (!this.code || Date.now() > this.codeBis) throw new KassenFehler('Kopplung ist nicht offen – am PC im Kassen-Fenster Enter drücken');
     // Vergleich über Hashes: gleiche Länge, zeitkonstant
     if (typeof code !== 'string' || !crypto.timingSafeEqual(Buffer.from(sha(code), 'hex'), Buffer.from(sha(this.code), 'hex'))) {
+      this.fehlversucheGesamt++;
+      if (this.fehlversucheGesamt >= 10) {
+        this.kopplungSchliessen();
+        console.log('Kopplung GESPERRT nach 10 Fehlversuchen. Zum Freigeben im Fenster Enter drücken.');
+        throw new KassenFehler('Zu viele Fehlversuche – Kopplung gesperrt, am PC neu freigeben');
+      }
+      if (++this.codeVersuche >= 5) { this.neuerCode(); this.fehlversucheGesamt = 5; this.zeigeCode(); }
       throw new KassenFehler('Kopplungscode falsch');
     }
     const token = crypto.randomBytes(32).toString('base64url');
     const liste = this.geraete();
     liste.push({ id: crypto.randomUUID(), name: String(name || 'Gerät').slice(0, 40), tokenHash: sha(token), seit: new Date().toISOString() });
     fs.writeFileSync(this.geraeteDatei, JSON.stringify(liste, null, 2), { mode: 0o600 });
-    this.neuerCode(); // Code nur einmal gültig
+    this.kopplungSchliessen(); // Code nur einmal gültig; nächstes Gerät erst nach neuer Freigabe am PC
+    console.log(`Gerät "${String(name || 'Gerät').slice(0, 40)}" gekoppelt. Für ein weiteres Gerät Enter drücken.`);
     return token;
   }
 
@@ -144,8 +155,11 @@ class KassenServer {
   }
 
   // Doppelte Übermittlung (schlechtes Netz) darf keinen zweiten Beleg erzeugen
+  static vorgangId(v) { return typeof v === 'string' && v ? v.slice(0, 64) : null; }
+
   schonVerbucht(vorgang) {
-    return vorgang ? this.kasse.eintraege.find((e) => e.vorgang === vorgang) : null;
+    const v = KassenServer.vorgangId(vorgang);
+    return v ? this.kasse.eintraege.find((e) => e.vorgang === v) : null;
   }
 
   api(methode, teile, body, geraet) {
@@ -162,7 +176,7 @@ class KassenServer {
       const uebergabe = ['papier', 'bildschirm', 'geteilt'].includes(body.uebergabe) ? body.uebergabe : 'papier';
       const bel = k.verkaufe(this.positionen(body.warenkorb, body.rabattProzent), {
         zahlungsart, uebergabe, training: !!body.training,
-        ...(typeof body.vorgang === 'string' ? { vorgang: body.vorgang.slice(0, 64) } : {}),
+        ...(KassenServer.vorgangId(body.vorgang) ? { vorgang: KassenServer.vorgangId(body.vorgang) } : {}),
         ...(body.notfallNr ? { nachgetragen: { notfallNr: String(body.notfallNr).slice(0, 40), zeit: String(body.notfallZeit || '').slice(0, 30) } } : {}),
         geraet: geraet.name,
       });
@@ -171,7 +185,7 @@ class KassenServer {
     if (methode === 'POST' && a === 'storno') {
       const alt = this.schonVerbucht(body.vorgang);
       if (alt) return { ...this.belegAnsicht(alt), wiederholt: true };
-      return this.belegAnsicht(k.storniere(String(body.nr), { ...(body.vorgang ? { vorgang: String(body.vorgang).slice(0, 64) } : {}), geraet: geraet.name }));
+      return this.belegAnsicht(k.storniere(String(body.nr), { ...(KassenServer.vorgangId(body.vorgang) ? { vorgang: KassenServer.vorgangId(body.vorgang) } : {}), geraet: geraet.name }));
     }
     if (methode === 'GET' && a === 'belege') {
       const tag = b || R.zeitstempel(new Date()).slice(0, 10);
@@ -214,6 +228,17 @@ class KassenServer {
 
   handler() {
     return (req, res) => {
+      try { this.bearbeite(req, res); } catch (err) {
+        // Kaputte Anfrage (z. B. ungültige Adresse) darf die Kasse nie beenden
+        if (!(err instanceof URIError)) console.error(err);
+        if (!res.headersSent) res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Ungültige Anfrage');
+      }
+    };
+  }
+
+  bearbeite(req, res) {
+    {
       const url = new URL(req.url, 'http://x');
       const pfad = decodeURIComponent(url.pathname);
       const json = (status, obj) => {
@@ -221,11 +246,14 @@ class KassenServer {
         res.end(JSON.stringify(obj));
       };
       if (pfad.startsWith('/api/')) {
-        let roh = '';
-        req.on('data', (d) => { roh += d; if (roh.length > 200000) req.destroy(); });
+        const stuecke = []; let laenge = 0;
+        req.on('data', (d) => { laenge += d.length; if (laenge > 200000) req.destroy(); else stuecke.push(d); });
+        req.on('error', () => {});
         req.on('end', () => {
           try {
+            const roh = Buffer.concat(stuecke).toString('utf8');
             const body = roh ? JSON.parse(roh) : {};
+            if (!body || typeof body !== 'object' || Array.isArray(body)) throw new KassenFehler('Ungültige Anfrage');
             const teile = pfad.slice(5).split('/').filter(Boolean);
             if (req.method === 'POST' && teile[0] === 'koppeln') return json(200, { token: this.koppeln(body.code, body.name) });
             const g = this.geraetFuer(req);
@@ -250,7 +278,7 @@ class KassenServer {
       if (GETEILT.some((r) => r.test(rel)) && this.datei(res, this.repo, rel)) return;
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Nicht gefunden');
-    };
+    }
   }
 
   // Regelmäßig: fällige Monats-/Jahresbelege, tägliche Sicherung, Code erneuern
@@ -261,7 +289,7 @@ class KassenServer {
       if (this.e.sicherungsZiel && (st.tage === null || st.tage >= 1)) {
         try { const i = sichere(this.kasse, this.e.sicherungsZiel); console.log(`Sicherung erstellt: ${i.ziel}`); } catch (e) { console.error(`SICHERUNG FEHLGESCHLAGEN: ${e.message}`); }
       }
-      if (Date.now() > this.codeBis) { this.neuerCode(); this.zeigeCode(); }
+      if (this.code && Date.now() > this.codeBis) { this.kopplungSchliessen(); console.log('Kopplungscode abgelaufen. Für ein neues Gerät Enter drücken.'); }
     };
     lauf();
     return setInterval(lauf, 5 * 60 * 1000);
@@ -284,7 +312,14 @@ function main() {
   const s = new KassenServer({ kasse, signer, einstellungen: e, steuersaetze: ladeSteuersaetze(BASIS) });
   const port = Number(process.env.KASSE_PORT || e.port || 8417);
   const host = process.env.KASSE_HOST || e.host || '0.0.0.0';
-  http.createServer(s.handler()).listen(port, host, () => {
+  const srv = http.createServer(s.handler());
+  srv.on('clientError', (err, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch { /* egal */ } });
+  // Enter im Fenster = Kopplung für ein neues Gerät freigeben (10 Minuten)
+  if (process.stdin.isTTY) {
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', () => { s.neuerCode(); s.zeigeCode(); });
+  }
+  srv.listen(port, host, () => {
     console.log('=== Colline Registrierkasse – Kassen-Server (TESTMODUS) ===');
     console.log(`Kasse ${e.kassenId}: ${kasse.eintraege.length} Belege. Am PC öffnen: http://localhost:${port}`);
     console.log('Fenster offen lassen (minimieren ist ok).');

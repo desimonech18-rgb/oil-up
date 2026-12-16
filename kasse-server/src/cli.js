@@ -10,6 +10,10 @@
 //   node src/cli.js export [VON] [BIS] [ZIEL] DEP-Export (Datum JJJJ-MM-TT) für Finanzamt/Finanzpolizei
 //   node src/cli.js sicherung [ZIEL]         Sicherung auf USB-Stick (z. B. E:\)
 //   node src/cli.js pruefen                  Prüfsummen und Signaturen des DEP kontrollieren
+//   node src/cli.js geraete                  gekoppelte Geräte anzeigen
+//   node src/cli.js geraet-entfernen NR      Gerät NR abmelden (z. B. Handy verloren) – wirkt sofort
+//
+// Belege erstellen (start, testverkauf, storno, monat) geht nur, wenn der Kassen-Server NICHT läuft.
 //
 // Es werden nie Schlüssel oder Passwörter angezeigt.
 
@@ -39,7 +43,27 @@ function zeigeBeleg(b) {
   console.log(`  Beträge 20 % / 10 % / 13 % / 0 % / besonders: ${qr.slice(5, 10).join(' / ')}`);
 }
 
+function geraeteDatei() {
+  if (!E.lade(BASIS)) throw new Error('Noch nicht eingerichtet');
+  return path.join(E.datenOrdner(BASIS), 'geraete.json');
+}
+function geraeteListe() { const p = geraeteDatei(); return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : []; }
+
 const befehle = {
+  geraete() {
+    const l = geraeteListe();
+    if (!l.length) { console.log('Keine Geräte gekoppelt.'); return; }
+    l.forEach((g, i) => console.log(`${i + 1}. ${g.name}  (gekoppelt seit ${g.seit.slice(0, 10)})`));
+  },
+  'geraet-entfernen'([nr]) {
+    const l = geraeteListe();
+    const i = Number(nr) - 1;
+    if (!Number.isInteger(i) || !l[i]) throw new Error('Nummer aus "geraete" angeben, z. B.: geraet-entfernen 2');
+    const [weg] = l.splice(i, 1);
+    // Das Gerät wird nur abgemeldet (Liste der Kopplungen), Belege bleiben unverändert.
+    fs.writeFileSync(geraeteDatei(), JSON.stringify(l, null, 2), { mode: 0o600 });
+    console.log(`Gerät "${weg.name}" abgemeldet. Es muss sich neu koppeln, um wieder zu kassieren.`);
+  },
   einrichten([id = 'COLLINE-TEST-1']) {
     if (E.lade(BASIS)) throw new Error('Schon eingerichtet. Zum Neuanfang den Ordner kasse-daten umbenennen (nicht löschen).');
     if (!/^[A-Za-z0-9-]+$/.test(id)) throw new Error('Kassen-ID: nur Buchstaben, Ziffern und "-"');
