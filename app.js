@@ -1095,7 +1095,8 @@ const STORE = {
     favs: "colline.favs.v1",               // mit Stern markierte Produkte (oben bei „Häufig“)
     theme: "colline.theme.v1",             // "hell" = Sonnenmodus
     steps: "colline.steps.v1",             // Zurück/Vorwärts-Verlauf des offenen Lieferscheins
-    textSize: "colline.textSize.v1"        // "gross" = größere Schrift (A+)
+    textSize: "colline.textSize.v1",       // "gross" = größere Schrift (A+)
+    wake: "colline.wake.v1"                // "an" = Bildschirm bleibt an
 };
 
 function storeGet(key) {
@@ -2810,6 +2811,8 @@ function updateDayReportButton(orders) {
     const day = reportDay(orders);
     btn.disabled = !day;
     document.getElementById("btnSendOffice").disabled = !day;
+    document.getElementById("btnSendOfficeLabel").textContent =
+        !day || day === dayKey(Date.now()) ? "Tag ans Büro senden" : `Tag ${dayLabel(day)} ans Büro senden`;
     document.getElementById("btnDayReportLabel").textContent =
         !day ? "Tagesübersicht als PDF"
         : day === dayKey(Date.now()) ? "Tagesübersicht heute als PDF"
@@ -2906,16 +2909,21 @@ document.getElementById("btnDayReport").onclick = () => {
    beides dann automatisch in einen Ordner. Keine Cloud – nur die eigene Mail. ── */
 const OFFICE_MAIL = "office@colline-d-ulivi.com";
 
-function sendDayToOffice() {
+function sendDayToOffice(dayWanted) {
     const orders = readOrders();
-    const day = reportDay(orders);
+    const day = (typeof dayWanted === "string" && orders.some(o => o.day === dayWanted)) ? dayWanted : reportDay(orders);
     if (!day) { toast("Noch keine Lieferscheine", "warn"); return; }
     let files;
     try {
-        files = [
-            new File([buildDayReportDoc(day, orders).output("blob")], `Colline_Tagesuebersicht_${day}.pdf`, { type: "application/pdf" }),
-            new File([backupBlob(orders)], `Colline_Sicherung_${day}.json`, { type: "application/json" })
-        ];
+        const pdf = new File([buildDayReportDoc(day, orders).output("blob")], `Colline_Tagesuebersicht_${day}.pdf`, { type: "application/pdf" });
+        const backup = backupBlob(orders);
+        files = [pdf, new File([backup], `Colline_Sicherung_${day}.json`, { type: "application/json" })];
+        // Android/Windows (Chrome) teilen keine .json-Dateien: dann dieselbe Sicherung als .txt
+        // („Sicherung laden“ und das Büro-Programm nehmen beides)
+        if (navigator.canShare && !navigator.canShare({ files })) {
+            const alt = [pdf, new File([backup], `Colline_Sicherung_${day}.txt`, { type: "text/plain" })];
+            if (navigator.canShare({ files: alt })) files = alt;
+        }
     } catch {
         toast("Dateien konnten nicht erstellt werden", "error");
         return;
@@ -2945,7 +2953,7 @@ function sendDayToOffice() {
     toast(`2 Dateien gespeichert – bitte per Mail an ${OFFICE_MAIL} schicken`, "warn");
 }
 
-document.getElementById("btnSendOffice").onclick = sendDayToOffice;
+document.getElementById("btnSendOffice").onclick = () => sendDayToOffice();
 
 /** Beim Öffnen: offener Tagesabschluss von früher? Lange keine Sicherung? (höchstens eine Frage) */
 function startupChecks() {
@@ -2956,11 +2964,12 @@ function startupChecks() {
 
     if (open.length) {
         const last = open[open.length - 1];
-        if (confirm(`Für den ${dayLabel(last)} gibt es noch keine Tagesübersicht.\n\nJetzt als PDF erstellen?`)) {
-            createDayReport(last);
-        }
-        // Ältere offene Tage nicht jedes Mal wieder fragen
-        open.forEach(markDayClosed);
+        // Ältere offene Tage nicht jedes Mal wieder fragen; der letzte bleibt offen,
+        // bis er geschickt (oder als PDF erstellt) ist – stört nicht, ist nur eine Meldung.
+        open.slice(0, -1).forEach(markDayClosed);
+        // Knopf in der Meldung = echtes Antippen → Teilen-Menü darf aufgehen
+        toast(`Der ${dayLabel(last)} ist noch nicht ans Büro geschickt.`, "warn",
+            { label: "Jetzt senden", fn: () => sendDayToOffice(last), ms: 60000 });
         return;
     }
 
@@ -3370,6 +3379,35 @@ document.getElementById("btnTextSize").onclick = () => {
     storeSet(STORE.textSize, big ? "gross" : "normal");
     applyTextSize(big);
 };
+
+/* ── Bildschirm bleibt an (am Markt): nur solange die App offen ist ── */
+let wakeLock = null;
+function wakeWanted() { return storeGet(STORE.wake) === "an"; }
+async function applyWake() {
+    const l = document.getElementById("btnWakeLabel");
+    if (l) l.textContent = `Bildschirm bleibt an: ${wakeWanted() ? "EIN" : "AUS"}`;
+    if (!("wakeLock" in navigator)) return;
+    if (wakeWanted() && document.visibilityState === "visible" && !wakeLock) {
+        try {
+            wakeLock = await navigator.wakeLock.request("screen");
+            wakeLock.addEventListener("release", () => { wakeLock = null; });
+        } catch { wakeLock = null; }
+    } else if (!wakeWanted() && wakeLock) {
+        try { await wakeLock.release(); } catch {}
+        wakeLock = null;
+    }
+}
+if ("wakeLock" in navigator) {
+    document.getElementById("btnWake").hidden = false;
+    document.getElementById("btnWake").onclick = () => {
+        storeSet(STORE.wake, wakeWanted() ? "aus" : "an");
+        applyWake();
+        toast(wakeWanted() ? "Bildschirm bleibt an, solange die App offen ist" : "Bildschirm geht wieder normal aus");
+    };
+    // nach dem Zurückkehren in die App neu anfordern (das System gibt die Sperre beim Wechseln frei)
+    document.addEventListener("visibilitychange", applyWake);
+    applyWake();
+}
 
 /* ── Gerätebuchstabe ändern, Stand der Preisliste ── */
 document.getElementById("btnDeviceLetter").onclick = () => {

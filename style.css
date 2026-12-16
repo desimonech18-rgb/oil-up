@@ -1200,6 +1200,13 @@ body.cart-is-empty .cart-empty { display: block; }
 }
 
 .storage-note strong { display: block; color: var(--gold); margin-bottom: 0.2rem; }
+.storage-note summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.storage-note summary::-webkit-details-marker { display: none; }
+.storage-note summary strong { display: inline; margin: 0; }
+.storage-more { font-size: 0.78rem; color: var(--muted); }
+.storage-more::after { content: " ▸"; }
+.storage-note[open] .storage-more::after { content: " ▾"; }
+.storage-note[open] summary { margin-bottom: 0.4rem; }
 
 .order-stats {
   display: grid;

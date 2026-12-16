@@ -57,7 +57,8 @@
     </div>
 
     <div id="menuListView" class="side-menu-body">
-      <div class="storage-note">
+      <details class="storage-note">
+        <summary><strong>Wichtig zum Speichern</strong> <span class="storage-more">antippen</span></summary>
         <strong>Nur auf diesem Gerät gespeichert.</strong>
         Die Lieferscheine liegen im Speicher dieses Browsers. Sie verschwinden, wenn du
         die Browserdaten löschst, einen anderen Browser oder ein anderes Gerät
@@ -68,7 +69,8 @@
         „App installieren“). Vor allem auf iPhone/iPad kann der Browser die Daten
         sonst nach einiger Zeit ohne Benutzung löschen. Sichere regelmäßig mit
         „Sicherung speichern“ – die App erinnert alle paar Tage daran.
-      </div>
+        Am einfachsten: abends „Tag ans Büro senden“ – dann liegt alles auch im Büro.
+      </details>
 
       <div class="order-stats">
         <div class="order-stat">
@@ -98,7 +100,7 @@
       </button>
       <button id="btnSendOffice" class="btn-secondary btn-send-office" type="button" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
-        <span>Tag ans Büro senden</span>
+        <span id="btnSendOfficeLabel">Tag ans Büro senden</span>
       </button>
       <p class="menu-hint">Schickt Tagesübersicht und Sicherung per Mail an office@ – der Computer im Büro legt beides automatisch ab.</p>
 
@@ -126,7 +128,7 @@
           </svg>
           Sicherung laden
         </button>
-        <input id="restoreFile" type="file" accept=".json,application/json" hidden />
+        <input id="restoreFile" type="file" accept=".json,application/json,.txt,text/plain" hidden />
         <button id="btnClearOrders" class="btn-danger" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/>
@@ -144,6 +146,10 @@
         <button id="btnTextSize" class="btn-secondary btn-theme" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h8"/><path d="M18 8v6M15 11h6"/></svg>
           <span id="btnTextSizeLabel">Schrift größer (A+)</span>
+        </button>
+        <button id="btnWake" class="btn-secondary btn-theme" type="button" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="M12 6v4M10 8h4"/></svg>
+          <span id="btnWakeLabel">Bildschirm bleibt an: AUS</span>
         </button>
         <div class="menu-setting-row">
           <span>Gerätebuchstabe in der Nummer: <strong id="deviceLetter">noch keiner</strong></span>
