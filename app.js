@@ -3277,7 +3277,7 @@ var favChips = {};
 
 /* Feste Favoriten (Wunsch von Daniele): kommen einmalig dazu, auch auf Geräten mit
    eigenen Sternen. Wer einen davon später mit dem Stern entfernt, bekommt ihn nicht wieder. */
-const FAV_DEFAULTS = ["OEL-NATUR-1000", "OEL-ZITRONE-750", "BALS-WEISS-500"];
+const FAV_DEFAULTS = ["OEL-NATUR-1000", "OEL-ZITRONE-750", "BALS-WEISS-500", "NEKTAR-BERGAMOTTO-3000"];
 function ensureFavDefaults() {
     if (storeGet(STORE.favDefaults) === "1") return;
     const f = readFavs();
