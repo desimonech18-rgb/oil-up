@@ -219,6 +219,42 @@ const ctx = { speicher: s, token: TOKEN, eigeneAdressen: ["office@colline-d-uliv
   r = await verarbeite(formMail("f43", "R40", [{ q: "Name", a: "Tom" }, { q: "Olivenöl 1 L – Menge", a: "2" }], TOKEN, 1, 2), ctx);
   ok(/^Älterer/.test(r) && s.byFormId("R40").items[0].qty === 5, "Formular-Zähler: verspätete ältere Fassung überschreibt nicht");
 
+  // 29 Tagesabschluss aus der Lieferschein-App
+  {
+    const PDFB = Buffer.from("%PDF-1.3\n% Test\n");
+    const JSONB = Buffer.from(JSON.stringify({ app: "colline-lieferschein", version: 1, orders: [] }));
+    const tctx = { ...ctx, appAdressen: ["papa@example.org"] };
+    const tm = (id, from, fl, headers = {}) => ({ id, messageId: `<${id}@x>`, refs: [], from, subject: "Tagesabschluss", text: "", headers, attachments: fl.map((f) => f.name), files: fl });
+    const fl = () => [{ name: "Colline_Tagesuebersicht_2026-12-16.pdf", content: PDFB }, { name: "Colline_Sicherung_2026-12-16.json", content: JSONB }];
+    r = await verarbeite(tm("t1", "papa@example.org", fl()), tctx); s.commit();
+    const tdir = path.join(s.ordner, "Tagesabschluss", "2026-12-16");
+    ok(/^Tagesabschluss abgelegt/.test(r) && fs.readdirSync(tdir).length === 2, "Tagesabschluss von Papa → 2 Dateien im Ordner (" + r + ")");
+    ok(fs.readFileSync(path.join(tdir, "Colline_Sicherung_2026-12-16.json")).equals(JSONB), "Inhalt unverändert abgelegt");
+    r = await verarbeite(tm("t2", "papa@example.org", fl()), tctx); s.commit();
+    ok(fs.readdirSync(tdir).length === 4 && fs.readdirSync(tdir).includes("Colline_Sicherung_2026-12-16 (2).json"), "Zweites Senden überschreibt nichts (2)");
+    r = await verarbeite(tm("t3", "office@colline-d-ulivi.com", fl()), tctx); s.commit();
+    ok(/^Tagesabschluss abgelegt/.test(r), "Von office@ selbst geschickt → abgelegt");
+    const vorher = fs.readdirSync(tdir).length;
+    r = await verarbeite(tm("t4", "fremd@example.org", fl()), tctx); s.commit();
+    ok(/fremder Adresse/.test(r) && fs.readdirSync(tdir).length === vorher, "Fremde Adresse → nicht abgelegt, Bitte prüfen");
+    r = await verarbeite(tm("t5", "papa@example.org", fl(), { "authentication-results": "mx.example.net; spf=fail smtp.mailfrom=example.org; dkim=fail; dmarc=fail header.from=example.org" }), { ...tctx, authservId: "mx.example.net" }); s.commit();
+    ok(/nicht bestätigt/.test(r) && fs.readdirSync(tdir).length === vorher, "Absender-Prüfung fehlgeschlagen → nicht abgelegt");
+    r = await verarbeite(tm("t5b", "papa@example.org", fl()), { ...tctx, authservId: "mx.example.net" }); s.commit();
+    ok(/nicht bestätigt/.test(r), "Mailserver-Name eingerichtet, aber kein Prüfkopf → nicht abgelegt");
+    r = await verarbeite(tm("t6", "papa@example.org", [{ name: "Colline_Tagesuebersicht_2026-12-17.pdf", content: Buffer.from("<html>") }, { name: "Colline_Sicherung_2026-12-17.json", content: JSONB }]), tctx); s.commit();
+    const t17 = path.join(s.ordner, "Tagesabschluss", "2026-12-17");
+    ok(fs.readdirSync(t17).length === 1 && fs.readdirSync(t17)[0].endsWith(".json"), "Kaputtes PDF wird nicht abgelegt, die Sicherung schon");
+    // MIME: nur passende Anhänge werden mit Inhalt übernommen
+    const raw = ["From: Papa <papa@example.org>", "To: office@colline-d-ulivi.com", "Subject: Tag", "Message-ID: <mime1@x>", "MIME-Version: 1.0",
+      'Content-Type: multipart/mixed; boundary="B"', "", "--B", "Content-Type: text/plain", "", "Hallo", "--B",
+      'Content-Type: application/json; name="Colline_Sicherung_2026-12-16.json"', 'Content-Disposition: attachment; filename="Colline_Sicherung_2026-12-16.json"', "Content-Transfer-Encoding: base64", "", JSONB.toString("base64"), "--B",
+      'Content-Type: application/pdf; name="Rechnung.pdf"', 'Content-Disposition: attachment; filename="Rechnung.pdf"', "Content-Transfer-Encoding: base64", "", PDFB.toString("base64"), "--B--", ""].join("\r\n");
+    const mm = await toMail(77, Buffer.from(raw), "9");
+    ok(mm.files.length === 1 && mm.files[0].name === "Colline_Sicherung_2026-12-16.json" && mm.files[0].content.equals(JSONB) && mm.attachments.length === 2, "MIME: nur der App-Anhang wird übernommen");
+    const plain = await toMail(78, Buffer.from("From: a@b.c\r\nSubject: x\r\n\r\nBestellung 2 Flaschen\r\n"), "9");
+    ok(Array.isArray(plain.files) && plain.files.length === 0, "Normale Mail ohne Anhang: keine Tagesdateien");
+  }
+
   console.log(`\n${pass} PASS, ${fail} FAIL  (Testordner: ${dir})`);
   process.exit(fail ? 1 : 0);
 })();

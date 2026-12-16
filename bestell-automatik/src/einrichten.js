@@ -68,6 +68,7 @@ async function main() {
   console.log("\nOptional (für Fortgeschrittene): Name des eigenen Mailservers, wie er vorne im Mailkopf");
   console.log("'Authentication-Results' steht (z. B. mx.world4you.com). Leer lassen, wenn unbekannt.");
   const authservId = await frage("Mailserver-Name für Absender-Prüfung", alt.authservId || "");
+  const app = await frage("Adressen, von denen Papa den Tagesabschluss aus der App schickt (mit Komma, sonst leer)", (alt.appAdressen || []).join(", "));
   const eigene = await frage("Eigene Adressen, von denen ihr Kundenmails WEITERLEITET (mit Komma, sonst leer)", (alt.eigeneAdressen || []).join(", "));
   if (stdin.isTTY) stdin.setRawMode(false);
   stdin.pause();
@@ -79,6 +80,7 @@ async function main() {
     token: alt.token || crypto.randomBytes(12).toString("base64url"),
     // Mails von diesen Adressen werden nicht als Kundenbestellung behandelt
     eigeneAdressen: eigene.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.includes("@")),
+    appAdressen: app.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.includes("@")),
   };
   speichern(cfg);
   console.log("\nGespeichert.");

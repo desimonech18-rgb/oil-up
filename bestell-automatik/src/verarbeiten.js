@@ -39,6 +39,33 @@ function senderVerified(mail, authservId) {
   return false;
 }
 
+/** Inhalt prüfen: echtes PDF bzw. Sicherung dieser App */
+function tagesDateiOk(f) {
+  if (/\.pdf$/.test(f.name)) return f.content.slice(0, 5).toString("latin1") === "%PDF-";
+  try { const d = JSON.parse(f.content.toString("utf8")); return d && d.app === "colline-lieferschein" && Array.isArray(d.orders); }
+  catch { return false; }
+}
+
+function tagesabschluss(mail, ctx, from) {
+  const s = ctx.speicher;
+  const erlaubt = [...(ctx.eigeneAdressen || []), ...(ctx.appAdressen || [])];
+  if (!erlaubt.includes(from)) {
+    s.toCheck(mail, "Tagesabschluss-Dateien von einer Adresse, die nicht als App-Absender eingetragen ist – NICHT abgelegt");
+    return "Bitte prüfen: Tagesabschluss von fremder Adresse";
+  }
+  // Absender-Prüfung des Mailservers: wenn eingerichtet, muss sie bestätigen; fehlgeschlagen → nie ablegen
+  const echt = senderVerified(mail, ctx.authservId);
+  if (echt === false || (ctx.authservId && echt !== true)) {
+    s.toCheck(mail, "Tagesabschluss NICHT abgelegt: Absender-Prüfung des Mailservers fehlgeschlagen (möglicherweise gefälscht)");
+    return "Bitte prüfen: Tagesabschluss nicht bestätigt";
+  }
+  const gut = mail.files.filter(tagesDateiOk);
+  const schlecht = mail.files.filter((f) => !gut.includes(f));
+  gut.forEach((f) => s.tagesDatei(f.name, f.content));
+  if (schlecht.length) s.toCheck(mail, `Tagesabschluss: ${schlecht.map((f) => f.name).join(", ")} ist beschädigt oder keine Datei der App – nicht abgelegt`);
+  return gut.length ? `Tagesabschluss abgelegt: ${gut.map((f) => f.name).join(", ")}` : "Bitte prüfen: Tagesabschluss ohne gültige Dateien";
+}
+
 function sameItems(a, b) {
   const k = (x) => x.map((i) => `${i.id}:${i.qty}`).sort().join("|");
   return k(a) === k(b);
@@ -91,8 +118,15 @@ async function verarbeite(mail, ctx) {
     return res;
   }
 
-  // ── normale Mail ──
+  // ── Tagesabschluss aus der Lieferschein-App (Tagesübersicht + Sicherung) ──
   const from = String(mail.from || "").toLowerCase();
+  if ((mail.files || []).length) {
+    const res = tagesabschluss(mail, ctx, from);
+    s.markSeen(key, res);
+    return res;
+  }
+
+  // ── normale Mail ──
   if ((ctx.eigeneAdressen || []).includes(from)) { s.markSeen(key, "eigene Mail"); return "übersprungen: eigene Mail"; }
   const bulk = isBulk(mail);
   if (bulk) { s.ignored(mail, bulk); s.markSeen(key, "übersprungen"); return "übersprungen: " + bulk; }

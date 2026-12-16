@@ -16,6 +16,8 @@ function htmlToText(html) {
     .replace(/\n{3,}/g, "\n\n").trim();
 }
 
+const TAGES_DATEI = /^Colline_(Tagesuebersicht|Sicherung)_\d{4}-\d\d-\d\d\.(pdf|json)$/;
+
 async function toMail(uid, source, uidValidity = "") {
   const p = await simpleParser(source);
   const f = (p.from && p.from.value && p.from.value[0]) || {};
@@ -25,12 +27,16 @@ async function toMail(uid, source, uidValidity = "") {
   // Nur den obersten Authentication-Results-Kopf (vom eigenen Mailserver) übernehmen
   const ar = (p.headerLines || []).find((l) => l.key === "authentication-results");
   if (ar) headers["authentication-results"] = ar.line.replace(/^authentication-results:\s*/i, "").replace(/\r?\n[ \t]+/g, " ");
-  const attachments = (p.attachments || []).filter((x) => x.contentDisposition !== "inline").map((x) => x.filename || x.contentType);
+  const att = (p.attachments || []).filter((x) => x.contentDisposition !== "inline");
+  const attachments = att.map((x) => x.filename || x.contentType);
+  // Tagesabschluss aus der Lieferschein-App: nur diese Anhänge (Name genau geprüft) mit Inhalt behalten
+  const files = att.filter((x) => TAGES_DATEI.test(x.filename || "") && x.content && x.content.length <= 20 * 1024 * 1024)
+    .map((x) => ({ name: x.filename, content: x.content }));
   return {
     id: `uid:${uidValidity}:${uid}`, uid, messageId: p.messageId || null, refs,
     from: String(f.address || "").toLowerCase(), fromName: f.name || "",
     date: p.date ? p.date.toLocaleString("de-AT") : "", subject: p.subject || "",
-    text: String(p.text || htmlToText(p.html)).replace(/\u00a0/g, " "), headers, attachments,
+    text: String(p.text || htmlToText(p.html)).replace(/\u00a0/g, " "), headers, attachments, files,
   };
 }
 
@@ -62,4 +68,4 @@ async function holeNeueMails(cfg, state, seit) {
   return { mails, state: newState };
 }
 
-module.exports = { holeNeueMails, toMail, htmlToText };
+module.exports = { holeNeueMails, toMail, htmlToText, TAGES_DATEI };

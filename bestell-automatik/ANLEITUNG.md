@@ -14,6 +14,7 @@ Lieferscheine. Diese landen in einem Ordner **nur auf deinem PC**.
 | **Nachmail** („noch 2 dazu“, „doch nur 1“, „bitte stornieren“) | Gleicher Absender **oder** Antwort im selben Mail-Verlauf → Claude ordnet sie der offenen Bestellung zu. Die Änderung wird **automatisch übernommen**. |
 | **Werbung, Newsletter, Rechnungen, Fragen** | werden ignoriert. Es wird nichts angelegt. |
 | **Nicht eindeutig** (Größe fehlt, unbekanntes Produkt, unklare Menge, unklar welche Bestellung) | Es wird **nichts geraten** und nichts geändert. Die Mail landet als Text-Datei in „Bitte prüfen“. Bei einer Formular-Bestellung wird das Eindeutige angelegt; was fehlt, steht als ACHTUNG auf dem Lieferschein und zusätzlich in „Bitte prüfen“. |
+| **Tagesabschluss aus der Lieferschein-App** (Papa tippt im Menü „Tag ans Büro senden“ und schickt die Mail an office@) | Tagesübersicht (PDF) und Sicherung (alle Lieferscheine) landen automatisch in `Tagesabschluss\<Datum>\`. Nur von eingetragenen Adressen; nichts wird überschrieben. |
 | **Gefälschter Absender** (der Mailserver meldet, dass die Absenderadresse nicht echt ist) | Änderungen und Stornos werden **nicht** übernommen, sondern landen in „Bitte prüfen“. |
 
 Das Postfach wird **nur gelesen**. Keine Mail wird gelöscht, verschoben oder als gelesen markiert.
@@ -26,6 +27,7 @@ Bestellungen 2027\
   Lieferscheine\Ältere Versionen\   vorige Stände nach Änderungen
   Storniert\                  stornierte Lieferscheine
   Bitte prüfen\               unklare Mails zum Nachsehen
+  Tagesabschluss\2027-05-14\  Tagesübersicht + Sicherung aus der App (Papas Handy)
   Protokoll.csv               jede Aktion mit Uhrzeit (öffnet sich in Excel)
   Übersicht.csv               alle Bestellungen mit aktuellem Stand und Warenwert
   Ignorierte Mails.csv        Mails, die keine Bestellung waren – zur Kontrolle
@@ -59,7 +61,7 @@ Am einfachsten: auf https://platform.claude.com ein Konto anlegen, unter „API 
 
 ### 5. Einrichten
 1. Im Ordner `bestell-automatik` auf **Einrichten.bat** doppelklicken.
-2. Die Fragen beantworten.
+2. Die Fragen beantworten. Bei „Adressen, von denen Papa den Tagesabschluss schickt“ Papas Mail-Adresse eintragen (die, mit der er am Handy Mails verschickt).
 3. Am Ende zeigt das Programm ein **KENNWORT** an. Dieses aufschreiben, du brauchst es gleich für das Google-Skript.
 4. Danach testet das Programm die Verbindung zum Postfach.
 

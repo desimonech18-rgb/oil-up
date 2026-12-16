@@ -73,6 +73,7 @@ async function durchlauf(cfg, opts = {}) {
   s.data.imap = { uidValidity: state.uidValidity, lastUid: state.lastUid };
   const ctx = {
     speicher: s, token: cfg.token, authservId: cfg.authservId || "", eigeneAdressen: [String(cfg.imap.user).toLowerCase(), ...(cfg.eigeneAdressen || []).map((x) => x.toLowerCase())],
+    appAdressen: (cfg.appAdressen || []).map((x) => String(x).toLowerCase()),
     liest: opts.liest || ((mail, open) => claudeLiest({ mail, open, apiKey: cfg.anthropicKey })),
   };
   let n = 0;

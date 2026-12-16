@@ -5,6 +5,7 @@
  *   Lieferscheine/Ältere Versionen/   vorige Stände nach Änderungen (nichts wird gelöscht)
  *   Storniert/                stornierte Lieferscheine
  *   Bitte prüfen/             Mails, die nicht eindeutig waren
+ *   Tagesabschluss/<Tag>/     Tagesübersicht (PDF) + Sicherung (JSON) aus der Lieferschein-App
  *   Protokoll.csv             jede Aktion mit Zeit (für Excel)
  *   Übersicht.csv             alle Bestellungen mit aktuellem Stand
  *   Ignorierte Mails.csv      Mails, die keine Bestellung waren (zur Kontrolle)
@@ -40,6 +41,7 @@ class Speicher {
       storno: path.join(ordner, "Storniert"),
       pruefen: path.join(ordner, "Bitte prüfen"),
       daten: path.join(ordner, "_daten"),
+      tag: path.join(ordner, "Tagesabschluss"),
     };
     Object.values(this.dirs).forEach((d) => fs.mkdirSync(d, { recursive: true }));
     this.file = path.join(this.dirs.daten, "bestellungen.json");
@@ -119,9 +121,19 @@ class Speicher {
       const f = path.join(this.ordner, j.file);
       const head = !fs.existsSync(f) ? BOM + j.head.map(csvCell).join(";") + "\r\n" : "";
       fs.appendFileSync(f, head + j.row.map(csvCell).join(";") + "\r\n");
+    } else if (j.op === "datei") {
+      const ziel = path.join(this.dirs.tag, j.tag);
+      fs.mkdirSync(ziel, { recursive: true });
+      fs.writeFileSync(uniquePath(path.join(ziel, j.name)), Buffer.from(j.b64, "base64"));
     } else if (j.op === "txt") {
       fs.writeFileSync(uniquePath(path.join(this.dirs.pruefen, j.name)), j.body);
     }
+  }
+
+  /** Tagesabschluss-Datei aus der App ablegen (wird nie überschrieben: gleicher Name → „(2)“) */
+  tagesDatei(name, content) {
+    const tag = (name.match(/\d{4}-\d\d-\d\d/) || ["ohne Datum"])[0];
+    this.data.queue.push({ op: "datei", tag, name, b64: Buffer.from(content).toString("base64") });
   }
 
   seen(id) { return !!this.data.seen[id]; }
@@ -259,6 +271,7 @@ function jobPaths(sp, j) {
   if (j.op === "pdf") return [j.file];
   if (j.op === "move") return [j.from, j.to];
   if (j.op === "csv") return [path.join(sp.ordner, j.file)];
+  if (j.op === "datei") return [path.join(sp.dirs.tag, j.tag, j.name)];
   return [];
 }
 
