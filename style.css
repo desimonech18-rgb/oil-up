@@ -2046,3 +2046,8 @@ html.theme-sun .product-info-btn { color: var(--text); }
   .cart-actions { grid-template-columns: 1.4fr 1fr 1fr; }
   .cart-actions .btn-main { grid-column: auto; }
 }
+
+/* Drucken: zweite Ausfertigung „KOPIE“ immer auf neuer Seite */
+@media print {
+  .ps-frame--copy { break-before: page; page-break-before: always; }
+}

@@ -184,9 +184,18 @@ function newPdfDoc() {
   return doc;
 }
 
-function buildPDFDoc(order) {
+/** Lieferschein-PDF. Mit { withCopy: true } (zum Drucken) folgt ab einer neuen
+    Seite eine zweite Ausfertigung mit dem Vermerk „KOPIE“. */
+function buildPDFDoc(order, opts = {}) {
   const o = order || snapshotOrder();
   const doc = newPdfDoc();
+  drawLieferschein(doc, o, "");
+  if (opts.withCopy) { doc.addPage(); drawLieferschein(doc, o, "KOPIE"); }
+  return doc;
+}
+
+function drawLieferschein(doc, o, mark) {
+  const firstPage = doc.getNumberOfPages();
 
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -214,7 +223,7 @@ function buildPDFDoc(order) {
   doc.text("di Daniele De Simone · Bio-Olivenöl · Balsamico · Feinkost", x0, 80);
 
   font("helvetica", "bold", 17); color(TERRA);
-  doc.text("LIEFERSCHEIN", R, 56, { align: "right" });
+  doc.text(mark ? `LIEFERSCHEIN – ${mark}` : "LIEFERSCHEIN", R, 56, { align: "right" });
   font("helvetica", "normal", 10); color(TEXT);
   let hy = 74;
   if (o.no && o.no !== "—") { doc.text(`Nr. ${o.no}`, R, hy, { align: "right" }); hy += 14; }
@@ -354,10 +363,12 @@ function buildPDFDoc(order) {
     noteLines.forEach(t => { doc.text(t, M, y); y += 13; });
   }
 
-  // ── Fuß auf jeder Seite ──
-  const pages = doc.getNumberOfPages();
-  for (let i = 1; i <= pages; i++) {
-    doc.setPage(i);
+  // ── Fuß auf jeder Seite (dieser Ausfertigung) ──
+  const lastPage = doc.getNumberOfPages();
+  const pages = lastPage - firstPage + 1;
+  for (let p = firstPage; p <= lastPage; p++) {
+    const i = p - firstPage + 1;
+    doc.setPage(p);
     doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]); doc.setLineWidth(0.6);
     doc.line(W / 2 - 60, H - 58, W / 2 + 60, H - 58);
     font("times", "italic", 12); color(OLIVE);
@@ -366,8 +377,7 @@ function buildPDFDoc(order) {
     doc.text(SENDER_LINE, W / 2, H - 26, { align: "center" });
     if (pages > 1) doc.text(`Seite ${i} von ${pages}`, R, H - 14, { align: "right" });
   }
-
-  return doc;
+  doc.setPage(lastPage);
 }
 
 function pdfFileName(order) {
@@ -515,6 +525,17 @@ function buildPrintSheet(o) {
   printSheet.appendChild(frame);
 }
 
+/** Zweite Ausfertigung „KOPIE“ ans Druckblatt hängen (beginnt auf neuer Seite) */
+function addPrintCopy() {
+  const orig = printSheet.querySelector(".ps-frame");
+  if (!orig) return;
+  const copy = orig.cloneNode(true);
+  copy.classList.add("ps-frame--copy");
+  const title = copy.querySelector(".ps-title");
+  if (title) title.textContent = "LIEFERSCHEIN – KOPIE";
+  printSheet.appendChild(copy);
+}
+
 /* iPhone/iPad (auch iPad mit „Desktop-Ansicht“): Safari druckt bei
    window.print() IMMER eine eigene Kopf-/Fußzeile mit der Internet-Adresse
    der App und dem Datum – das lässt sich per CSS nicht abschalten.
@@ -527,7 +548,7 @@ function printOrderIOS(order) {
   const fileName = pdfFileName(order);
   let file = null;
   try {
-    const blob = buildPDFDoc(order).output("blob");
+    const blob = buildPDFDoc(order, { withCopy: true }).output("blob");   // Original + Kopie
     file = new File([blob], fileName, { type: "application/pdf" });
   } catch {
     toast("PDF konnte nicht erstellt werden – im Archiv erneut versuchen", "error");
@@ -550,6 +571,7 @@ function printOrderIOS(order) {
 function printOrder(order) {
   if (IS_IOS) { printOrderIOS(order); return; }
   buildPrintSheet(order);
+  addPrintCopy();   // pro Lieferschein immer 2 Zettel: Original + Kopie
   try { window.print(); } catch { toast("Drucken nicht möglich – im Archiv als PDF speichern", "error"); }
 }
 
@@ -761,7 +783,9 @@ function cleanOrder(o) {
     lines, discountLines: dlines,
     items: lines.reduce((n, l) => n + l.qty, 0),
     subtotal: Number(o.subtotal), discountAmount: Number(o.discountAmount) || 0, total: Number(o.total),
-    isOverridden: !!o.isOverridden, given: Number(o.given) || 0, change: Number.isFinite(Number(o.change)) ? Number(o.change) : 0
+    isOverridden: !!o.isOverridden,
+    // Bargeld nur bei alten Lieferscheinen vorhanden – sonst nichts dazuerfinden
+    ...(o.given !== undefined ? { given: Number(o.given) || 0, change: Number.isFinite(Number(o.change)) ? Number(o.change) : 0 } : {})
   };
 }
 
@@ -800,7 +824,10 @@ function restoreOrders(text) {
   if (!isNaN(seq) && seq > last && seq < 1e12) storeSet(STORE.seq, String(seq));
   if (data.closedDays && typeof data.closedDays === "object" && !Array.isArray(data.closedDays)) {
     const days = readClosedDays();
-    Object.keys(data.closedDays).forEach(d => { if (/^\d{4}-\d\d-\d\d$/.test(d)) days[d] = days[d] || data.closedDays[d]; });
+    Object.keys(data.closedDays).forEach(d => {
+      const v = data.closedDays[d];
+      if (/^\d{4}-\d\d-\d\d$/.test(d) && (typeof v === "number" || (typeof v === "string" && v.length < 40))) days[d] = days[d] || v;
+    });
     storeSet(STORE.closedDays, JSON.stringify(days));
   }
   // Ab jetzt nach der höchsten Nummer weiterzählen
@@ -1118,7 +1145,6 @@ function saveSale() {
         })),
         global_discount,
         override: lblTotal.dataset.override ?? null,
-        given: givenInput.value,
         savedKey,
         editKey,
         customer: {
@@ -1173,7 +1199,7 @@ function restoreSale() {
         if (ids.length) lastAddedProduct = cart[ids[ids.length - 1]].product;
 
         global_discount = data.global_discount || 0;
-        givenInput.value = data.given || "";
+        givenInput.value = "";   // „Bar gegeben“ ist nur ein Rechner und wird nicht gespeichert
         savedKey = data.savedKey || null;
         editKey = data.editKey || null;
 
@@ -1372,7 +1398,6 @@ function saveOrder(opts = {}) {
         return null;
     }
 
-
     const orders = readOrders();
     // Bearbeitung eines gespeicherten Lieferscheins: dieser wird ersetzt
     let idx = editKey ? orders.findIndex(o => o.key === editKey) : -1;
@@ -1401,6 +1426,8 @@ function saveOrder(opts = {}) {
         order.ts = original.ts;
         order.day = original.day;
         order.edited = Date.now();
+        // Bargeld-Angaben alter Lieferscheine nicht verlieren (werden nicht mehr angezeigt)
+        if (original.given !== undefined) { order.given = original.given; order.change = original.change; }
         orders[idx] = order;
         replaced = true;
     } else {
@@ -1531,7 +1558,7 @@ function renderOrders() {
     if (orders.length === 0) {
         const empty = document.createElement("p");
         empty.className = "order-empty";
-        empty.textContent = "Noch keine Bestellung gespeichert.";
+        empty.textContent = "Noch kein Lieferschein gespeichert.";
         orderList.appendChild(empty);
         return;
     }
@@ -1628,7 +1655,7 @@ function renderOrderDetail(order) {
         orderDetail.appendChild(row);
     };
 
-    orderDetail.appendChild(el("div", "detail-section-title", "Einkauf"));
+    orderDetail.appendChild(el("div", "detail-section-title", "Waren"));
     (order.lines || []).forEach(l => addLine(l, false));
 
     const hasDiscounts = (order.discountLines || []).length > 0 || order.globalDiscount > 0;
@@ -1657,7 +1684,7 @@ function renderOrderDetail(order) {
     totals.appendChild(totalRow("Produkte", String(order.items)));
     totals.appendChild(totalRow("Zwischensumme", euro(order.subtotal)));
     if (order.discountAmount > 0) totals.appendChild(totalRow("Abzug", "−" + euro(order.discountAmount)));
-    totals.appendChild(totalRow("Summe", euro(order.total), "detail-total-row--sum"));
+    totals.appendChild(totalRow("Warenwert", euro(order.total), "detail-total-row--sum"));
     orderDetail.appendChild(totals);
 
     if (order.isOverridden) {
@@ -2628,10 +2655,10 @@ function buildDayReportDoc(day, orders) {
     const adj = round2(sum("total") - (sum("subtotal") - sum("discountAmount")));
     if (adj !== 0) row([[adj < 0 ? "Nachlass (vereinbarte Preise)" : "Aufschlag (vereinbarte Preise)", L], [(adj < 0 ? "- " : "+ ") + euro(Math.abs(adj)), R, "right"]]);
     rule();
-    row([["Summe des Tages", L], [euro(sum("total")), R, "right"]], { bold: true, size: 12, gap: 28 });
+    row([["Warenwert des Tages", L], [euro(sum("total")), R, "right"]], { bold: true, size: 12, gap: 28 });
 
     row([["Lieferscheine", L]], { bold: true, size: 12, gap: 18 });
-    row([["Zeit", L], ["Nr.", L + 42], ["Kunde", L + 132], ["Stück", R - 90, "right"], ["Summe", R, "right"]], { bold: true });
+    row([["Zeit", L], ["Nr.", L + 42], ["Kunde", L + 132], ["Stück", R - 90, "right"], ["Warenwert", R, "right"]], { bold: true });
     rule();
     list.forEach(o => {
         const name = (o.customer && o.customer.name) || "–";
