@@ -1093,6 +1093,7 @@ const STORE = {
     daySeq: "colline.daySeq.v1",           // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
     device: "colline.device.v1",           // Gerätebuchstabe A–Z für die Nummer
     favs: "colline.favs.v1",               // mit Stern markierte Produkte (oben bei „Häufig“)
+    favDefaults: "colline.favDefaults.v1", // feste Favoriten schon einmal eingetragen
     theme: "colline.theme.v1",             // "hell" = Sonnenmodus
     steps: "colline.steps.v1",             // Zurück/Vorwärts-Verlauf des offenen Lieferscheins
     textSize: "colline.textSize.v1",       // "gross" = größere Schrift (A+)
@@ -3274,6 +3275,16 @@ function editQty(id, el) {
 var FAV_MAX = 8;
 var favChips = {};
 
+/* Feste Favoriten (Wunsch von Daniele): kommen einmalig dazu, auch auf Geräten mit
+   eigenen Sternen. Wer einen davon später mit dem Stern entfernt, bekommt ihn nicht wieder. */
+const FAV_DEFAULTS = ["OEL-NATUR-1000", "OEL-ZITRONE-750", "BALS-WEISS-500"];
+function ensureFavDefaults() {
+    if (storeGet(STORE.favDefaults) === "1") return;
+    const f = readFavs();
+    const add = FAV_DEFAULTS.filter(id => !f.includes(id));
+    if (storeSet(STORE.favs, JSON.stringify(add.concat(f)))) storeSet(STORE.favDefaults, "1");
+}
+
 function readFavs() {
     try {
         const v = JSON.parse(storeGet(STORE.favs) || "[]");
@@ -3301,12 +3312,21 @@ function favLabel(p) {
 function renderFavs(orders) {
     const row = document.getElementById("favRow");
     if (!row || !Object.keys(productsById).length) return;
+    ensureFavDefaults();
     const favs = readFavs().filter(id => productsById[id]);
+    // Lernt mit: zählt, in wie vielen Lieferscheinen ein Produkt vorkommt (nicht die Stückzahl –
+    // eine Großbestellung soll nicht alles verdrängen). Was zuletzt oft verkauft wurde, zählt mehr:
+    // ein Lieferschein von heute zählt 1, einer von vor 60 Tagen nur noch halb so viel.
     const count = {};
-    (orders || readOrders()).forEach(o => (o.lines || []).forEach(l => {
-        const p = l && productsById[l.id];
-        if (p && !p.gift) count[l.id] = (count[l.id] || 0) + (Number(l.qty) || 0);
-    }));
+    const now = Date.now();
+    (orders || readOrders()).forEach(o => {
+        const age = Math.max(0, (now - (Number(o.ts) || now)) / 86400000);
+        const w = Math.pow(0.5, age / 60);
+        new Set((o.lines || []).map(l => l && l.id)).forEach(id => {
+            const p = id && productsById[id];
+            if (p && !p.gift) count[id] = (count[id] || 0) + w;
+        });
+    });
     const top = Object.keys(count).filter(id => !favs.includes(id)).sort((a, b) => count[b] - count[a]);
     const list = favs.concat(top).slice(0, Math.max(FAV_MAX, favs.length));
 
