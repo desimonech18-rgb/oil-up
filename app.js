@@ -1246,6 +1246,7 @@ function renderStepBack() {
     // Fokus nicht verlieren, wenn „Vorwärts“ verschwindet
     if (f === 0 && !fw.hidden && document.activeElement === fw && n) b.focus();
     fw.hidden = f === 0;
+    document.getElementById("stepFwdCount").textContent = f ? String(f) : "";
     fw.setAttribute("aria-label", f ? `Wieder vorwärts, noch ${f} möglich` : "Wieder vorwärts");
     // untere Leiste am Handy
     document.getElementById("cartUndo").disabled = n === 0;
@@ -1310,14 +1311,19 @@ function applyStep(json) {
 }
 
 /** Kurze Meldung, was sich getan hat */
+let stepToastClose = null;   // nur EINE Zurück/Vorwärts-Meldung gleichzeitig
+
 function stepToast(before, beforeCust, word) {
     const diff = cartItemCount() - before;
     const p = n => `${n} ${n === 1 ? "Produkt" : "Produkte"}`;
     const cust = [customername.value, customernumber.value, customeraddress.value, info.value].join("\n");
-    toast(diff > 0 ? `${word}: ${p(diff)} wieder da`
+    const msg = diff > 0 ? `${word}: ${p(diff)} wieder da`
         : diff < 0 ? `${word}: ${p(-diff)} weniger`
         : cust !== beforeCust ? `${word}: Kundendaten geändert`
-        : word === "Zurück" ? "Einen Schritt zurück" : "Einen Schritt vorwärts");
+        : word === "Zurück" ? "Einen Schritt zurück" : "Einen Schritt vorwärts";
+    if (stepToastClose) stepToastClose();
+    // Nach „Zurück“ sagen, wie es wieder vorwärts geht
+    stepToastClose = toast(word === "Zurück" ? `${msg} – „Vorwärts“ holt es wieder` : msg);
 }
 
 function stepMove(from, to, word) {

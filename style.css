@@ -778,6 +778,10 @@ body.searching .cat.hidden-by-search { display: none; }
 .stepback-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--accent, #6b8e23); color: #fff; font-size: 0.7rem; line-height: 18px; text-align: center; font-weight: 700; }
 .stepback-count:empty { display: none; }
+/* „Vorwärts“ fällt auf, sobald es erscheint */
+.btn-step-fwd { border-color: var(--olive) !important; color: var(--olive-strong) !important; box-shadow: 0 0 0 1px var(--olive) inset; }
+/* untere Leiste ist immer dunkel → feste helle Farbe, auch im Sonnenmodus */
+.cart-bar-redo { color: #c9d98a !important; box-shadow: 0 0 0 2px #9bad62 inset; border-radius: 12px; }
 .btn-ghost:disabled .stepback-count { display: none; }
 
 .btn-ghost {
