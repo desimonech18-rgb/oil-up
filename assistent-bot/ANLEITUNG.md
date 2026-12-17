@@ -88,6 +88,13 @@ wird, steht in der Console.
   - `/stimme`: jede Antwort auch vorlesen (an/aus)
   - `/bericht`: Morgenbericht sofort
   - `/kosten`: geschätzte Kosten diesen Monat
+  - `/pause` und `/weiter`: Morgenbericht aus- und wieder einschalten (Erinnerungen laufen weiter)
+  - `/version`: Selbsttest. Zeigt die Version und prüft Claude, Stimme und Spracherkennung
+- **Websuche:** Für Aktuelles (Wetter, Nachrichten, Öffnungszeiten) sucht er selbst im Internet,
+  höchstens 3 Suchen pro Frage. Jede Suche kostet ca. 1 Cent plus Text, das zählt zur Kostenbremse.
+- **Dateien:** Fotos auch als Datei (JPG, PNG) und **PDFs** (z. B. Arztbrief, Bescheid) schicken.
+  Ohne Bildunterschrift fasst er ein PDF zusammen: worum es geht, was zu tun ist, bis wann.
+  Ein langes PDF kostet mehr (grob 1 Cent pro Seite, Schätzung).
   - `/erinnerungen`: offene Erinnerungen anzeigen
   - `/gedaechtnis`: zeigt, was er sich gemerkt hat
   - `/neu`: Gesprächsverlauf löschen (das Gedächtnis bleibt)
