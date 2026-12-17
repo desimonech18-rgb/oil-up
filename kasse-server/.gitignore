@@ -1,0 +1,5 @@
+node_modules/
+# Kassendaten, DEP und geheime Schlüssel bleiben NUR am PC
+kasse-daten/
+# heruntergeladene BMF-Prüfwerkzeuge
+.bmf-cache/

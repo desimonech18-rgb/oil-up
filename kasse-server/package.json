@@ -1,0 +1,17 @@
+{
+  "name": "colline-kasse-server",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Registrierkasse (RKSV) für Colline degli Ulivi – Kassen-Server am PC. TESTSTAND: nur Software-Schlüssel, keine echte Signaturkarte.",
+  "main": "src/cli.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/test.js test/server.test.js test/aufgaben.test.js",
+    "pruefung-bmf": "node test/bmf-pruefung.js",
+    "kasse": "node src/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {}
+}
