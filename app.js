@@ -552,11 +552,15 @@ function addPrintCopy() {
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
+/* Zweite Ausfertigung „KOPIE“ beim Drucken. Derzeit aus (Wunsch: bis zur
+   Bestell-Saison Oktober 2027 nur 1 Seite). Zum Einschalten auf true setzen. */
+const PRINT_WITH_COPY = false;
+
 function printOrderIOS(order) {
   const fileName = pdfFileName(order);
   let file = null;
   try {
-    const blob = buildPDFDoc(order, { withCopy: true }).output("blob");   // Original + Kopie
+    const blob = buildPDFDoc(order, { withCopy: PRINT_WITH_COPY }).output("blob");
     file = new File([blob], fileName, { type: "application/pdf" });
   } catch {
     toast("PDF konnte nicht erstellt werden – im Archiv erneut versuchen", "error");
@@ -579,7 +583,7 @@ function printOrderIOS(order) {
 function printOrder(order) {
   if (IS_IOS) { printOrderIOS(order); return; }
   buildPrintSheet(order);
-  addPrintCopy();   // pro Lieferschein immer 2 Zettel: Original + Kopie
+  if (PRINT_WITH_COPY) addPrintCopy();   // Original + Kopie
   try { window.print(); } catch { toast("Drucken nicht möglich – im Archiv als PDF speichern", "error"); }
 }
 
