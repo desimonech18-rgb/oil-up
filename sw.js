@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v21";
+const CACHE = "lieferschein-v23";
 const CORE = [
   "./",
   "index.html",
@@ -28,6 +28,8 @@ const CORE = [
   "fonts/lora-600.woff2",
   "fonts/lora-700.woff2",
   "img/icons/icon-192-baum.png",
+  "img/icons/icon-512-baum.png",
+  "img/icons/icon-maskable-512-baum.png",
   "img/icons/apple-touch-icon-baum.png",
   "img/icons/favicon-32-baum.png"
 ];

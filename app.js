@@ -192,7 +192,7 @@ function newPdfDoc() {
   return doc;
 }
 
-/** Lieferschein-PDF. Mit { withCopy: true } (zum Drucken) folgt ab einer neuen
+/** Lieferschein-PDF. Mit { withCopy: true } (Drucken, wenn PRINT_WITH_COPY an ist) folgt ab einer neuen
     Seite eine zweite Ausfertigung mit dem Vermerk „KOPIE“. */
 function buildPDFDoc(order, opts = {}) {
   const o = order || snapshotOrder();
@@ -552,11 +552,15 @@ function addPrintCopy() {
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
+/* Zweite Ausfertigung „KOPIE“ beim Drucken. Derzeit aus (Wunsch: bis zur
+   Bestell-Saison Oktober 2027 nur 1 Seite). Zum Einschalten auf true setzen. */
+const PRINT_WITH_COPY = false;
+
 function printOrderIOS(order) {
   const fileName = pdfFileName(order);
   let file = null;
   try {
-    const blob = buildPDFDoc(order, { withCopy: true }).output("blob");   // Original + Kopie
+    const blob = buildPDFDoc(order, { withCopy: PRINT_WITH_COPY }).output("blob");
     file = new File([blob], fileName, { type: "application/pdf" });
   } catch {
     toast("PDF konnte nicht erstellt werden – im Archiv erneut versuchen", "error");
@@ -579,7 +583,7 @@ function printOrderIOS(order) {
 function printOrder(order) {
   if (IS_IOS) { printOrderIOS(order); return; }
   buildPrintSheet(order);
-  addPrintCopy();   // pro Lieferschein immer 2 Zettel: Original + Kopie
+  if (PRINT_WITH_COPY) addPrintCopy();   // Original + Kopie
   try { window.print(); } catch { toast("Drucken nicht möglich – im Archiv als PDF speichern", "error"); }
 }
 
@@ -595,7 +599,7 @@ btnPrintPDF.onclick = () => {
   const order = saveOrder({ quiet: true });
   if (!order) return;
   printOrder(order);
-  finishSale(order, IS_IOS ? "gespeichert – zum Drucken im Menü auf „Drucken“ tippen" : "gespeichert und gedruckt");
+  finishSale(order, IS_IOS ? "gespeichert – zum Drucken im Menü auf „Drucken“ tippen" : "gespeichert (nochmal drucken: im Archiv)");
 };
 
 btnSaveOrder.onclick = () => {
@@ -1090,6 +1094,7 @@ const STORE = {
     orders: "colline.orders.v1",
     closedDays: "colline.closedDays.v1",   // Tage, für die ein Tagesabschluss erstellt wurde
     lastBackup: "colline.lastBackup.v1",   // Zeitpunkt der letzten Sicherung
+    backupAsked: "colline.backupAsked.v1", // Zeitpunkt der letzten Sicherungs-Frage („Nein“ gedrückt)
     daySeq: "colline.daySeq.v1",           // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
     device: "colline.device.v1",           // Gerätebuchstabe A–Z für die Nummer
     favs: "colline.favs.v1",               // mit Stern markierte Produkte (oben bei „Häufig“)
@@ -1241,6 +1246,7 @@ function renderStepBack() {
     // Fokus nicht verlieren, wenn „Vorwärts“ verschwindet
     if (f === 0 && !fw.hidden && document.activeElement === fw && n) b.focus();
     fw.hidden = f === 0;
+    document.getElementById("stepFwdCount").textContent = f ? String(f) : "";
     fw.setAttribute("aria-label", f ? `Wieder vorwärts, noch ${f} möglich` : "Wieder vorwärts");
     // untere Leiste am Handy
     document.getElementById("cartUndo").disabled = n === 0;
@@ -1305,14 +1311,19 @@ function applyStep(json) {
 }
 
 /** Kurze Meldung, was sich getan hat */
+let stepToastClose = null;   // nur EINE Zurück/Vorwärts-Meldung gleichzeitig
+
 function stepToast(before, beforeCust, word) {
     const diff = cartItemCount() - before;
     const p = n => `${n} ${n === 1 ? "Produkt" : "Produkte"}`;
     const cust = [customername.value, customernumber.value, customeraddress.value, info.value].join("\n");
-    toast(diff > 0 ? `${word}: ${p(diff)} wieder da`
+    const msg = diff > 0 ? `${word}: ${p(diff)} wieder da`
         : diff < 0 ? `${word}: ${p(-diff)} weniger`
         : cust !== beforeCust ? `${word}: Kundendaten geändert`
-        : word === "Zurück" ? "Einen Schritt zurück" : "Einen Schritt vorwärts");
+        : word === "Zurück" ? "Einen Schritt zurück" : "Einen Schritt vorwärts";
+    if (stepToastClose) stepToastClose();
+    // Nach „Zurück“ sagen, wie es wieder vorwärts geht
+    stepToastClose = toast(word === "Zurück" ? `${msg} – „Vorwärts“ holt es wieder` : msg);
 }
 
 function stepMove(from, to, word) {
@@ -1575,13 +1586,21 @@ function readOrders() {
     const rescueKey = STORE.orders + ".beschaedigt";
     if (storeGet(rescueKey) !== raw && !rescueWarned) {
         rescueWarned = true;
-        storeSet(rescueKey, raw);
-        toast("Archiv war beschädigt – alte Daten wurden extra aufgehoben. Bitte Sicherung machen.", "error");
+        if (storeSet(rescueKey, raw)) {
+            toast("Archiv war beschädigt – alte Daten wurden extra aufgehoben. Bitte Sicherung machen.", "error");
+        } else {
+            // Aufheben ging nicht (Speicher voll): nichts überschreiben, Speichern sperren
+            archiveLocked = true;
+            toast("Archiv ist beschädigt und der Speicher ist voll – bitte nichts löschen und Hilfe holen.", "error");
+        }
     }
     return [];
 }
 
+let archiveLocked = false;   // beschädigtes Archiv, das nicht aufgehoben werden konnte
+
 function writeOrders(orders) {
+    if (archiveLocked) return false;
     return storeSet(STORE.orders, JSON.stringify(orders));
 }
 
@@ -2991,7 +3010,8 @@ function startupChecks() {
     const oldest = Math.min(...orders.map(o => o.ts));
     // Alle 5 Tage erinnern (Safari löscht Daten unbenutzter Seiten nach ca. 7 Tagen)
     const WEEK = 5 * 24 * 3600 * 1000;
-    if (Date.now() - Math.max(lastBackup, oldest) > WEEK) {
+    const asked = Number(storeGet(STORE.backupAsked)) || 0;
+    if (Date.now() - Math.max(lastBackup, oldest, asked) > WEEK) {
         const since = lastBackup ? `Die letzte Sicherung ist ${Math.floor((Date.now() - lastBackup) / 86400000)} Tage her.` : "Es wurde noch nie gesichert.";
         if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt eine Sicherungsdatei speichern?\n\nTipp: Die Datei gut aufheben (z. B. auf dem Computer oder einem USB-Stick). Mit „Sicherung laden“ kommt alles wieder zurück.`)) {
             if (IS_IOS) {
@@ -3002,8 +3022,8 @@ function startupChecks() {
                 backupOrders();
             }
         } else {
-            // In einer Woche wieder erinnern
-            storeSet(STORE.lastBackup, String(Date.now()));
+            // In 5 Tagen wieder erinnern (ohne so zu tun, als wäre gesichert worden)
+            storeSet(STORE.backupAsked, String(Date.now()));
         }
     }
 }
