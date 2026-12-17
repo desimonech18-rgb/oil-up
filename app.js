@@ -192,7 +192,7 @@ function newPdfDoc() {
   return doc;
 }
 
-/** Lieferschein-PDF. Mit { withCopy: true } (zum Drucken) folgt ab einer neuen
+/** Lieferschein-PDF. Mit { withCopy: true } (Drucken, wenn PRINT_WITH_COPY an ist) folgt ab einer neuen
     Seite eine zweite Ausfertigung mit dem Vermerk „KOPIE“. */
 function buildPDFDoc(order, opts = {}) {
   const o = order || snapshotOrder();
@@ -599,7 +599,7 @@ btnPrintPDF.onclick = () => {
   const order = saveOrder({ quiet: true });
   if (!order) return;
   printOrder(order);
-  finishSale(order, IS_IOS ? "gespeichert – zum Drucken im Menü auf „Drucken“ tippen" : "gespeichert und gedruckt");
+  finishSale(order, IS_IOS ? "gespeichert – zum Drucken im Menü auf „Drucken“ tippen" : "gespeichert (nochmal drucken: im Archiv)");
 };
 
 btnSaveOrder.onclick = () => {
@@ -1094,6 +1094,7 @@ const STORE = {
     orders: "colline.orders.v1",
     closedDays: "colline.closedDays.v1",   // Tage, für die ein Tagesabschluss erstellt wurde
     lastBackup: "colline.lastBackup.v1",   // Zeitpunkt der letzten Sicherung
+    backupAsked: "colline.backupAsked.v1", // Zeitpunkt der letzten Sicherungs-Frage („Nein“ gedrückt)
     daySeq: "colline.daySeq.v1",           // Tageszähler der Lieferscheinnummer: "JJJJ-MM-TT:n"
     device: "colline.device.v1",           // Gerätebuchstabe A–Z für die Nummer
     favs: "colline.favs.v1",               // mit Stern markierte Produkte (oben bei „Häufig“)
@@ -1579,13 +1580,21 @@ function readOrders() {
     const rescueKey = STORE.orders + ".beschaedigt";
     if (storeGet(rescueKey) !== raw && !rescueWarned) {
         rescueWarned = true;
-        storeSet(rescueKey, raw);
-        toast("Archiv war beschädigt – alte Daten wurden extra aufgehoben. Bitte Sicherung machen.", "error");
+        if (storeSet(rescueKey, raw)) {
+            toast("Archiv war beschädigt – alte Daten wurden extra aufgehoben. Bitte Sicherung machen.", "error");
+        } else {
+            // Aufheben ging nicht (Speicher voll): nichts überschreiben, Speichern sperren
+            archiveLocked = true;
+            toast("Archiv ist beschädigt und der Speicher ist voll – bitte nichts löschen und Hilfe holen.", "error");
+        }
     }
     return [];
 }
 
+let archiveLocked = false;   // beschädigtes Archiv, das nicht aufgehoben werden konnte
+
 function writeOrders(orders) {
+    if (archiveLocked) return false;
     return storeSet(STORE.orders, JSON.stringify(orders));
 }
 
@@ -2995,7 +3004,8 @@ function startupChecks() {
     const oldest = Math.min(...orders.map(o => o.ts));
     // Alle 5 Tage erinnern (Safari löscht Daten unbenutzter Seiten nach ca. 7 Tagen)
     const WEEK = 5 * 24 * 3600 * 1000;
-    if (Date.now() - Math.max(lastBackup, oldest) > WEEK) {
+    const asked = Number(storeGet(STORE.backupAsked)) || 0;
+    if (Date.now() - Math.max(lastBackup, oldest, asked) > WEEK) {
         const since = lastBackup ? `Die letzte Sicherung ist ${Math.floor((Date.now() - lastBackup) / 86400000)} Tage her.` : "Es wurde noch nie gesichert.";
         if (confirm(`${since}\n\nDie Lieferscheine sind nur auf diesem Gerät gespeichert. Jetzt eine Sicherungsdatei speichern?\n\nTipp: Die Datei gut aufheben (z. B. auf dem Computer oder einem USB-Stick). Mit „Sicherung laden“ kommt alles wieder zurück.`)) {
             if (IS_IOS) {
@@ -3006,8 +3016,8 @@ function startupChecks() {
                 backupOrders();
             }
         } else {
-            // In einer Woche wieder erinnern
-            storeSet(STORE.lastBackup, String(Date.now()));
+            // In 5 Tagen wieder erinnern (ohne so zu tun, als wäre gesichert worden)
+            storeSet(STORE.backupAsked, String(Date.now()));
         }
     }
 }

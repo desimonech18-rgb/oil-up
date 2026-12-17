@@ -28,6 +28,8 @@ const CORE = [
   "fonts/lora-600.woff2",
   "fonts/lora-700.woff2",
   "img/icons/icon-192-baum.png",
+  "img/icons/icon-512-baum.png",
+  "img/icons/icon-maskable-512-baum.png",
   "img/icons/apple-touch-icon-baum.png",
   "img/icons/favicon-32-baum.png"
 ];
