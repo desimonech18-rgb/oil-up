@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <!-- Sicherheit: nur Dateien dieser App dürfen laden/ausführen (Schutz gegen eingeschleusten Code) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yulwXVL105AYueqZD5/evXSpA5NwjXOaxjRKipUhym8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yulwXVL105AYueqZD5/evXSpA5NwjXOaxjRKipUhym8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Colline degli Ulivi – Lieferschein</title>
@@ -329,5 +329,6 @@
 
 <script src="./produkt-info.js"></script>
 <script src="./app.js"></script>
+<script src="./bestellungen.js"></script>
 </body>
 </html>
