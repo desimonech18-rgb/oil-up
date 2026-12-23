@@ -305,7 +305,7 @@ const PRODUCT_INFO_GROUPS = {
     kurz: "3er-Geschenkkarton mit Balsamico und Olivenöl.",
     abschnitte: [
       ["Inhalt", "Aceto Balsamico Gold, Aceto Balsamico Silber und Olivenöl (normal), je 0,10 Liter."],
-      ["Gut zu wissen", "Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
+      ["Gut zu wissen", "Das Bild ist ein Symbolfoto. Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
       ["Allergene", "Öl: keine Hauptallergene. Balsamico kann Sulfite enthalten – bitte am Etikett prüfen (unsicher)."]
     ]
   },
@@ -313,7 +313,7 @@ const PRODUCT_INFO_GROUPS = {
     kurz: "2er-Geschenkkarton mit Balsamico und Olivenöl.",
     abschnitte: [
       ["Inhalt", "Aceto Balsamico Gold und Olivenöl (normal), je 0,10 Liter."],
-      ["Gut zu wissen", "Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
+      ["Gut zu wissen", "Das Bild ist ein Symbolfoto. Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
       ["Allergene", "Öl: keine Hauptallergene. Balsamico kann Sulfite enthalten – bitte am Etikett prüfen (unsicher)."]
     ]
   },
