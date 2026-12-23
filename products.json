@@ -390,7 +390,7 @@
       "Oregano",
       "Olivenöl",
       "Rosmarin",
-      "Bergamotte"
+      "Knoblauch & Chili"
     ]
   },
   {
@@ -416,7 +416,11 @@
     "size": null,
     "price": 22.0,
     "category": "gift",
-    "image": "img/frei/geschenk-2er.png"
+    "image": "img/frei/geschenk-2er.png",
+    "contents": [
+      "Balsamico Gold",
+      "Olivenöl"
+    ]
   },
   {
     "id": "GIFT-E",
@@ -425,7 +429,12 @@
     "size": null,
     "price": 32.0,
     "category": "gift",
-    "image": "img/frei/geschenk-3er.png"
+    "image": "img/frei/geschenk-3er.png",
+    "contents": [
+      "Balsamico Gold",
+      "Balsamico Silber",
+      "Olivenöl"
+    ]
   },
   {
     "id": "GIFT-D",

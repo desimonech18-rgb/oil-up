@@ -278,7 +278,7 @@ const PRODUCT_INFO_GROUPS = {
   "GIFT-A": {
     kurz: "5er-Geschenkkarton mit 100-ml-Fläschchen.",
     abschnitte: [
-      ["Inhalt", "Zitrone, Oregano, Olivenöl (normal), Rosmarin, Bergamotte."],
+      ["Inhalt", "Zitrone, Oregano, Olivenöl (normal), Rosmarin, Knoblauch & Chili."],
       ["Gut zu wissen", INFO_GESCHENK_BASIS + " Zu jeder Sorte: beim jeweiligen Öl auf „i“ tippen."],
       ["Erhitzen", "Alle Öle darin kann man erhitzen. Die Aromaöle am besten zum Schluss über das Gericht."],
       ["Allergene", INFO_OEL_ALLERGENE]
@@ -299,6 +299,22 @@ const PRODUCT_INFO_GROUPS = {
       ["Inhalt", "Rosmarin, Basilikum, Balsamico weiß, Mandarine, Olivenöl (normal, ¼ Liter)."],
       ["Gut zu wissen", "Schönes Geschenk zum Aufstellen in der Küche. Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
       ["Allergene", "Öle: keine Hauptallergene. Balsamico kann Sulfite enthalten – bitte am Etikett prüfen (unsicher)."]
+    ]
+  },
+  "GIFT-E": {
+    kurz: "3er-Geschenkkarton mit Balsamico und Olivenöl.",
+    abschnitte: [
+      ["Inhalt", "Aceto Balsamico Gold, Aceto Balsamico Silber und Olivenöl (normal), je 0,10 Liter."],
+      ["Gut zu wissen", "Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
+      ["Allergene", "Öl: keine Hauptallergene. Balsamico kann Sulfite enthalten – bitte am Etikett prüfen (unsicher)."]
+    ]
+  },
+  "GIFT-F": {
+    kurz: "2er-Geschenkkarton mit Balsamico und Olivenöl.",
+    abschnitte: [
+      ["Inhalt", "Aceto Balsamico Gold und Olivenöl (normal), je 0,10 Liter."],
+      ["Gut zu wissen", "Zu jeder Sorte: beim jeweiligen Produkt auf „i“ tippen."],
+      ["Allergene", "Öl: keine Hauptallergene. Balsamico kann Sulfite enthalten – bitte am Etikett prüfen (unsicher)."]
     ]
   },
   "GIFT-3ER": {
@@ -434,8 +450,8 @@ const PRODUCT_INFO_GROUPS = {
 
 /* Welche Gruppe gehört zu welcher Produkt-ID (längster passender Anfang gewinnt) */
 const PRODUCT_INFO_ALIAS = {
-  "GIFT-C": "GIFT-3ER", "GIFT-E": "GIFT-3ER",
-  "GIFT-D": "GIFT-2ER", "GIFT-F": "GIFT-2ER", "GIFT-G": "GIFT-2ER"
+  "GIFT-C": "GIFT-3ER",
+  "GIFT-D": "GIFT-2ER", "GIFT-G": "GIFT-2ER"
 };
 
 function productInfoFor(id) {
