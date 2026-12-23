@@ -136,7 +136,12 @@
   const postenText = l => l.map(x => x.menge + "× " + x.p + (x.g ? " " + x.g : "")).join(" · ");
 
   /* ---------- Warenkorb füllen ---------- */
-  let offeneNr = null;   // Bestellung, die gerade im Lieferschein ist
+  // Bestellung, die gerade im Lieferschein ist. Am Gerät gemerkt: das Handy lädt die Seite
+  // manchmal neu, danach soll „als abgeholt markieren“ trotzdem noch gefragt werden.
+  const NR_KEY = "colline.bestell.offen.v1";
+  let offeneNr = null;
+  try { offeneNr = localStorage.getItem(NR_KEY) || null; } catch {}
+  function merkeNr(nr) { offeneNr = nr; try { if (nr) localStorage.setItem(NR_KEY, nr); else localStorage.removeItem(NR_KEY); } catch {} }
 
   function inWarenkorb(o, adr) {
     resetSale();
@@ -176,7 +181,12 @@
           () => {
             hg.remove();
             const fehlt = inWarenkorb(o, "");
-            offeneNr = o.nr;
+            merkeNr(o.nr);
+            // Preise kommen aus der Preisliste der App: weicht die Summe von der Bestellung ab, sofort sagen
+            if (!fehlt.length && Number(o.summe) > 0 && Math.abs(total() - Number(o.summe)) > 0.004) {
+              toast("⚠ Preis prüfen: bestellt um " + euro(o.summe) + ", hier " + euro(total()), "warn");
+              return;
+            }
             toast(fehlt.length ? "Geladen – ⚠ " + fehlt.length + " Produkt(e) bitte selbst hinzufügen (siehe Notiz)" : "Bestellung " + o.nr + " geladen – bitte kontrollieren", fehlt.length ? "warn" : "ok");
           },
           (o.tel ? "📞 " + o.tel + " · " : "") + (o.bezahlt ? "bezahlt" : "noch nicht bezahlt"))));
@@ -191,7 +201,7 @@
     const nr = offeneNr;
     const order = altSpeichern(opts);
     if (order && nr && String(order.customer && order.customer.info || "").includes("Vorbestellung Nr. " + nr)) {
-      offeneNr = null;
+      merkeNr(null);
       if (confirm("Bestellung " + nr + " in der Liste als abgeholt markieren?")) {
         api("abgeholt", { nr }).then(() => toast("Bestellung " + nr + " ist als abgeholt markiert"))
           .catch(() => toast("Abgeholt-Häkchen konnte nicht gesetzt werden – bitte in der Colline-App setzen", "error"));
