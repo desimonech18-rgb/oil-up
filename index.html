@@ -22,6 +22,8 @@
   <script>try{if(localStorage.getItem("colline.theme.v1")==="hell"){document.documentElement.classList.add("theme-sun");var m=document.querySelector("meta[name=theme-color]");if(m)m.content="#f4efe2"}if(localStorage.getItem("colline.textSize.v1")==="gross")document.documentElement.classList.add("text-big")}catch(e){}</script>
   <!-- jsPDF liegt im Projekt, damit PDF auch ohne Internet funktioniert -->
   <script src="vendor/jspdf.umd.min.js"></script>
+  <!-- Erzeugt den QR-Code zum Bezahlen, ebenfalls ohne Internet -->
+  <script src="vendor/qrcode.js"></script>
 </head>
 <body>
 
@@ -155,6 +157,10 @@
           <span>Gerätebuchstabe in der Nummer: <strong id="deviceLetter">noch keiner</strong></span>
           <button id="btnDeviceLetter" class="btn-link" type="button">ändern</button>
         </div>
+        <div class="menu-setting-row">
+          <span>Konto für den QR-Code: <strong id="bankShort">noch keines</strong></span>
+          <button id="btnBank" class="btn-link" type="button">ändern</button>
+        </div>
         <p class="menu-meta">Preisliste Stand: <span id="priceDate"></span></p>
       </div>
     </div>
@@ -272,6 +278,12 @@
           <input id="customername" type="text" placeholder="Name des Kunden" autocomplete="off" />
         </div>
 
+        <div class="pay-choice" role="group" aria-label="Lieferschein mit oder ohne QR-Code zum Bezahlen">
+          <button id="btnPayNone" class="btn-chip toggleOn" type="button" aria-pressed="true">Ohne QR-Code<small>zahlt bar</small></button>
+          <button id="btnPayQr" class="btn-chip" type="button" aria-pressed="false">Mit QR-Code<small>zahlt per Überweisung</small></button>
+          <p id="payAccount" class="pay-account hidden"></p>
+        </div>
+
         <details class="extras" id="extras">
           <summary>
             <span>Rabatt, Adresse &amp; mehr</span>
@@ -328,6 +340,7 @@
   </footer>
 
 <script src="./produkt-info.js"></script>
+<script src="./zahlen.js"></script>
 <script src="./app.js"></script>
 <script src="./bestellungen.js"></script>
 </body>

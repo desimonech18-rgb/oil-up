@@ -1833,6 +1833,13 @@ body.cart-is-empty .cart-empty { display: block; }
   .ps-note { text-align: right; font-size: 8.5pt; font-style: italic; color: #767266; padding: 2pt 6pt; }
   .ps-info { margin-top: 18pt; break-inside: avoid; white-space: pre-line; }
   .ps-sender { margin-top: 8pt; break-before: avoid; page-break-before: avoid; text-align: center; font-size: 8.5pt; color: #767266; }
+  .ps-pay { display: flex; gap: 12pt; align-items: center; margin-top: 12pt; padding: 8pt; border: 1pt solid #c4a05c; break-inside: avoid; }
+  .ps-pay-qr { flex: 0 0 47mm; }
+  .ps-pay-qr svg { display: block; width: 47mm; height: 47mm; }
+  .ps-pay-title { font-family: "Times New Roman", Times, serif; font-weight: 700; font-size: 14pt; color: #3a4820; margin-bottom: 4pt; }
+  .ps-pay-row { display: flex; gap: 8pt; line-height: 1.45; }
+  .ps-pay-key { flex: 0 0 88pt; font-size: 9pt; color: #767266; }
+  .ps-pay-hint { margin-top: 5pt; font-size: 8.5pt; color: #767266; }
   .ps-notice { break-before: avoid; page-break-before: avoid; text-align: right; font-size: 9.5pt; font-weight: 700; color: #222; margin-top: 6pt; }
   .ps-foot { break-after: avoid; page-break-after: avoid; margin: 36pt auto 0; width: 90%; text-align: center; font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 12pt; color: #3a4820; border-top: 0.6pt solid #c4a05c; padding-top: 8pt; }
 }
@@ -2147,3 +2154,22 @@ html.theme-sun .product-info-btn { color: var(--text); }
 html.theme-sun .btn-menu { color: #f1e9d6; }
 /* „Tag ans Büro senden“: runde Ecken wie die anderen Knöpfe */
 .btn-send-office { border-radius: 14px; border: 1px solid var(--line-strong); }
+
+/* ── Bezahlen per Überweisung: Auswahl, Konto, QR-Code am Bildschirm ── */
+.pay-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
+.pay-choice small { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 500; opacity: 0.85; }
+.theme-sun .pay-choice .btn-chip.toggleOn { color: var(--text); }
+.pay-account { grid-column: 1 / -1; margin: 0; font-size: 0.88rem; color: var(--text-2); overflow-wrap: anywhere; }
+/* Bar-Rechner braucht man bei Überweisung nicht */
+body.pay-qr .cash-row, body.pay-qr .change-row { display: none; }
+.pay-note { margin: 0.5rem 0 0.9rem; color: var(--text-2); line-height: 1.45; }
+.pay-field { margin-bottom: 0.75rem; }
+.pay-error { min-height: 1.4em; margin: 0 0 0.6rem; color: var(--danger); font-weight: 600; }
+.pay-wide { display: block; width: 100%; min-height: 48px; margin-top: 0.6rem; border-radius: 12px; }
+.pay-card { margin-top: 0.8rem; padding: 0.8rem; border-radius: 12px; background: #fff; color: #222; }
+.pay-card-qr svg { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto; }
+.pay-card-title { font-family: var(--serif); font-weight: 700; font-size: 1.15rem; color: #3a4820; margin: 0.4rem 0; }
+.pay-card-row { padding: 0.2rem 0; }
+.pay-card-key { display: block; font-size: 0.85rem; color: #6a665a; }
+.pay-card-val { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.pay-card-hint { margin-top: 0.5rem; font-size: 0.88rem; color: #6a665a; }

@@ -73,6 +73,8 @@ function resetSale() {
     customeraddress.value = "";
     recipt.value = "";
     info.value = "";
+    payMode = "";   // jeder neue Lieferschein beginnt ohne QR-Code
+    renderPay();
     savedKey = null;
     editKey = null;
     givenInput.value = "";
@@ -360,6 +362,9 @@ function drawLieferschein(doc, o, mark) {
   doc.text(NOT_INVOICE_LINE, R, y, { align: "right" });
   y += 16;
 
+  // ── Bezahlen per Überweisung (nur bei „mit QR-Code“) ──
+  if (o.pay === "qr") y = drawPayBlock(doc, o, M, R, y, H - footerSpace, () => { doc.addPage(); return 56; });
+
   // ── Hinweis ──
   if (c.info) {
     font("helvetica", "normal", 9.5);
@@ -499,6 +504,8 @@ function buildPrintSheet(o) {
   // Summen, Hinweis, Dank und Absender bleiben zusammen – nie allein auf einer neuen Seite
   const end = el("div", "ps-end");
   end.append(sums, el("div", "ps-notice", NOT_INVOICE_LINE));
+  const pay = payBlock(o, "ps-pay");
+  if (pay) end.append(pay);
   if (c.info) {
     const n = el("div", "ps-info");
     n.append(el("div", "ps-label", "HINWEIS"), el("div", null, c.info));
@@ -581,6 +588,7 @@ function printOrderIOS(order) {
 }
 
 function printOrder(order) {
+  if (!payReady(order)) return;
   if (IS_IOS) { printOrderIOS(order); return; }
   buildPrintSheet(order);
   if (PRINT_WITH_COPY) addPrintCopy();   // Original + Kopie
@@ -606,11 +614,14 @@ btnSaveOrder.onclick = () => {
   const order = saveOrder({ quiet: true });
   if (!order) return;
   finishSale(order, "gespeichert");
+  // Sonst bekäme der Kunde den Code nicht zu sehen
+  if (order.pay === "qr") showPayCode(order);
 };
 
 /** PDF über das Teilen-Menü des Geräts verschicken (WhatsApp, Mail, …).
     Läuft direkt über das Gerät – nichts wird in eine Cloud geladen. */
 function shareOrder(order) {
+  if (!payReady(order)) return;
   const fileName = pdfFileName(order);
   let doc, file = null;
   try {
@@ -649,6 +660,8 @@ btnShareOrder.onclick = () => {
   if (!order) return;
   shareOrder(order);
   finishSale(order, "gespeichert");
+  if (order.pay === "qr") toast("Zahlt der Kunde am selben Handy? Dann auch den QR-Code als Bild schicken.", "ok",
+    { label: "Bild senden", fn: () => sharePayImage(order), ms: 60000 });
 };
 
 /* ── Export und Massenlöschung ── */
@@ -668,6 +681,9 @@ function exportOrdersCSV() {
     "Datum", "Zeit", "Lieferscheinnummer", "Kunde", "Telefon", "Adresse", "Notiz", "Produkte",
     "Zwischensumme", "Abzug", "Warenwert", "Positionen", "Gratis"
   ]];
+  // Spalte „Zahlung“ nur, wenn es Lieferscheine mit QR-Code gibt
+  const withPay = orders.some(o => o.pay === "qr");
+  if (withPay) rows[0].push("Zahlung");
 
   const num = v => (Number(v) || 0).toFixed(2).replace(".", ",");
 
@@ -683,7 +699,8 @@ function exportOrdersCSV() {
       d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }),
       String(o.no ?? ""), c.name || "", c.number || "", c.address || "", c.info || "", o.items,
       num(o.subtotal), num(o.discountAmount), num(o.total),
-      positions, free
+      positions, free,
+      ...(withPay ? [o.pay === "qr" ? "Überweisung (QR-Code)" : ""] : [])
     ]);
   });
 
@@ -801,6 +818,7 @@ function cleanOrder(o) {
     items: lines.reduce((n, l) => n + l.qty, 0),
     subtotal: Number(o.subtotal), discountAmount: Number(o.discountAmount) || 0, total: Number(o.total),
     isOverridden: !!o.isOverridden,
+    ...(o.pay === "qr" ? { pay: "qr" } : {}),
     // Bargeld nur bei alten Lieferscheinen vorhanden – sonst nichts dazuerfinden
     ...(o.given !== undefined ? { given: Number(o.given) || 0, change: Number.isFinite(Number(o.change)) ? Number(o.change) : 0 } : {})
   };
@@ -1175,7 +1193,8 @@ function stepState() {
         discounts: Object.keys(discounts).map(id => [id, discounts[id].qty, discounts[id].price]),
         g: global_discount,
         o: lblTotal.dataset.override ?? null,
-        c: [customername.value, customernumber.value, customeraddress.value, info.value]
+        c: [customername.value, customernumber.value, customeraddress.value, info.value],
+        p: payMode
     });
 }
 
@@ -1292,6 +1311,8 @@ function applyStep(json) {
             customeraddress.value = s(data.c[2]);
             info.value = s(data.c[3]);
         }
+        payMode = data.p === "qr" ? "qr" : "";
+        renderPay();
         // Summe von Hand genau so wiederherstellen (sonst verwirft renderCart sie als „veraltet“)
         delete lblTotal.dataset.calc;
         if (data.o !== null && data.o !== undefined) {
@@ -1365,6 +1386,7 @@ function saveSale() {
         override: lblTotal.dataset.override ?? null,
         savedKey,
         editKey,
+        pay: payMode,
         customer: {
             name: customername.value,
             number: customernumber.value,
@@ -1420,6 +1442,8 @@ function restoreSale() {
         givenInput.value = "";   // „Bar gegeben“ ist nur ein Rechner und wird nicht gespeichert
         savedKey = data.savedKey || null;
         editKey = data.editKey || null;
+        payMode = data.pay === "qr" ? "qr" : "";
+        renderPay();
 
         const c = data.customer || {};
         customername.value = c.name || "";
@@ -1612,6 +1636,8 @@ function saveOrder(opts = {}) {
         toast("Warenkorb ist leer", "warn");
         return null;
     }
+    // „mit QR-Code“ ohne Konto oder ohne Betrag: nicht speichern, sondern nachfragen
+    if (!payReady({ pay: payMode, total: getEffectiveTotal() })) return null;
 
     recipt.value = normalizeNo(recipt.value);
 
@@ -1827,7 +1853,7 @@ function renderOrders() {
             const meta = document.createElement("div");
             meta.className = "order-row-meta";
             const time = new Date(o.ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
-            meta.textContent = [time, `${o.items} ${o.items === 1 ? "Produkt" : "Produkte"}`, o.customer && o.customer.name]
+            meta.textContent = [time, `${o.items} ${o.items === 1 ? "Produkt" : "Produkte"}`, o.customer && o.customer.name, o.pay === "qr" && "Überweisung"]
                 .filter(Boolean).join(" · ");
 
             left.appendChild(no);
@@ -1917,6 +1943,9 @@ function renderOrderDetail(order) {
     if (order.isOverridden) {
         orderDetail.appendChild(el("div", "detail-flag", "Summe manuell angepasst"));
     }
+    if (order.pay === "qr") {
+        orderDetail.appendChild(el("div", "detail-flag", "Zu zahlen per Überweisung (QR-Code). Ob das Geld da ist, sieht man nur am Konto."));
+    }
     if (order.edited) {
         orderDetail.appendChild(el("div", "detail-flag", `Nachträglich bearbeitet am ${stampFrom(order.edited)} Uhr`));
     }
@@ -1926,6 +1955,7 @@ function renderOrderDetail(order) {
 
     const pdfBtn = el("button", "btn-primary", "PDF speichern");
     pdfBtn.onclick = () => {
+        if (!payReady(order)) return;
         downloadPDF(buildPDFDoc(order), pdfFileName(order));
         toast("PDF gespeichert");
     };
@@ -1948,6 +1978,7 @@ function renderOrderDetail(order) {
     actions.appendChild(pdfBtn);
     actions.appendChild(printBtn);
     actions.appendChild(shareBtn);
+    if (order.pay === "qr") actions.appendChild(payButton("QR-Code zeigen", () => showPayCode(order)));
     actions.appendChild(delBtn);
     orderDetail.appendChild(actions);
 }
@@ -1990,6 +2021,8 @@ function loadOrderForEdit(order) {
         recipt.value = order.no && order.no !== "—" ? order.no : "";
         givenInput.value = "";
         editKey = order.key;
+        payMode = order.pay === "qr" ? "qr" : "";
+        renderPay();
         delete lblTotal.dataset.calc;
         if (order.isOverridden) {
             lblTotal.dataset.override = Number(order.total);
@@ -2253,7 +2286,8 @@ function snapshotOrder() {
         subtotal: subtotal(),
         discountAmount: discountAmount(),
         total: effectiveTotal,
-        isOverridden: !isNaN(parseFloat(lblTotal.dataset.override))
+        isOverridden: !isNaN(parseFloat(lblTotal.dataset.override)),
+        ...(payMode === "qr" ? { pay: "qr" } : {})
         // „Bar gegeben“/Rückgeld ist nur ein Rechner und wird bewusst NICHT
         // gespeichert: Bezahlt und aufgezeichnet wird über die Registrierkasse.
     };
@@ -2873,6 +2907,8 @@ function buildDayReportDoc(day, orders) {
     row([["Abzüge / Gratis", L], ["- " + euro(sum("discountAmount")), R, "right"]]);
     const adj = round2(sum("total") - (sum("subtotal") - sum("discountAmount")));
     if (adj !== 0) row([[adj < 0 ? "Nachlass (vereinbarte Preise)" : "Aufschlag (vereinbarte Preise)", L], [(adj < 0 ? "- " : "+ ") + euro(Math.abs(adj)), R, "right"]]);
+    const transfer = list.filter(o => o.pay === "qr");
+    if (transfer.length) row([[`davon per Überweisung zu zahlen (${transfer.length})`, L], [euro(transfer.reduce((s, o) => s + (Number(o.total) || 0), 0)), R, "right"]]);
     rule();
     row([["Warenwert des Tages", L], [euro(sum("total")), R, "right"]], { bold: true, size: 12, gap: 28 });
 
@@ -3513,4 +3549,5 @@ document.getElementById("btnDeviceLetter").onclick = () => {
     toast(`Gerätebuchstabe: ${l}`);
 };
 renderDeviceLetter();
+renderPay();
 document.getElementById("priceDate").textContent = PRICE_LIST_DATE;
