@@ -1950,6 +1950,9 @@ function renderOrderDetail(order) {
         orderDetail.appendChild(el("div", "detail-flag", `Nachträglich bearbeitet am ${stampFrom(order.edited)} Uhr`));
     }
 
+    // QR-Code jederzeit dazu- oder wegschalten
+    orderDetail.appendChild(orderPayChoice(order));
+
     // Aktionen
     const actions = el("div", "detail-actions");
 

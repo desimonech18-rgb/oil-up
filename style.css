@@ -2158,6 +2158,7 @@ html.theme-sun .btn-menu { color: #f1e9d6; }
 /* ── Bezahlen per Überweisung: Auswahl, Konto, QR-Code am Bildschirm ── */
 .pay-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
 .pay-choice small { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 500; opacity: 0.85; }
+.pay-choice--saved { margin: 1rem 0 0.75rem; }
 .theme-sun .pay-choice .btn-chip.toggleOn { color: var(--text); }
 .pay-account { grid-column: 1 / -1; margin: 0; font-size: 0.88rem; color: var(--text-2); overflow-wrap: anywhere; }
 /* Bar-Rechner braucht man bei Überweisung nicht */
