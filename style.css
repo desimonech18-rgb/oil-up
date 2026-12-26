@@ -2178,3 +2178,54 @@ body.pay-qr .cash-row, body.pay-qr .change-row { display: none; }
 /* ── Überweisungen (Bereich mit Kennwort) ── */
 .btn-transfers { width: 100%; min-height: 48px; margin-bottom: 1rem; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 700; }
 .btn-transfers svg { width: 20px; height: 20px; }
+
+
+/* ── Leichter lesen und antippen (Durchsicht 26.12.2026) ── */
+/* Kontrast mindestens 4,5:1 */
+:root { --muted: #b5ad97; --terra: #b3552e; }
+html.theme-sun { --muted: #545042; --terra: #a4461d; }
+.stepback-count { background: #55731c; }
+html.theme-sun .btn-chip.toggleOn { color: var(--text); }
+html.theme-sun .cart-bar-count { color: #cfc5ad; }
+html.theme-sun .product-info-btn { background: #fff; border-color: var(--line-strong); }
+
+/* Tippflächen mindestens 44 px */
+.qty--edit, .qty-input { min-height: 44px; }
+.qty--edit { min-width: 44px; }
+.btn-icon { width: 46px; height: 46px; }
+.btn-clear-search { width: 44px; height: 44px; right: 3px; }
+.btn-back, .btn-link, .order-day-report, .toast-action, .info-star { min-height: 44px; }
+.storage-note { padding: 0 0.9rem; }
+.storage-note summary { min-height: 46px; }
+.storage-note[open] { padding-bottom: 0.75rem; }
+.product-info-btn::after { content: ""; position: absolute; inset: -6px; }
+
+/* Größe gut lesbar: Viele Öle heißen gleich */
+@media (max-width: 899px) {
+  .product-size { font-size: 0.9rem; color: var(--text); }
+  .product-side { flex-wrap: wrap; justify-content: center; }
+}
+#btnDiscountZ, #btnDiscountF { white-space: nowrap; padding-left: 0.4rem; padding-right: 0.4rem; }
+.cash-row .summary-label { display: flex; flex-direction: column; line-height: 1.2; }
+.btn-menu-label, .btn-cap { font-size: 11px; }
+
+/* „Alle löschen“ mit Abstand, nicht neben „Sicherung laden“ */
+#btnRestore, .menu-actions .btn-danger { grid-column: 1 / -1; }
+.menu-actions .btn-danger { margin-top: 1.25rem; }
+
+@media (max-width: 899px) {
+  /* Beim Suchen Platz für die Treffer */
+  body.searching .cat-tiles { display: none; }
+  body.searching .search-wrap { margin-bottom: 0; }
+  /* Meldungen nicht über „Drucken & speichern“ */
+  body.cart-open .toast-host { bottom: calc(8.6rem + env(safe-area-inset-bottom)); }
+}
+/* Große Schrift mit „Vorwärts“-Knopf: Summe nicht abschneiden */
+@media (max-width: 420px) {
+  html.text-big .cart-bar.has-redo .cart-bar-total { font-size: 1rem; }
+  html.text-big .cart-bar.has-redo .cart-bar-go { padding: 0.7rem 0.5rem; }
+}
+@media (max-width: 389px) {
+  .cart-bar.has-redo .cart-bar-total { font-size: 0.95rem; }
+  html.text-big .cart-bar.has-redo .cart-bar-info { display: none; }
+}

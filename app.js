@@ -615,7 +615,7 @@ btnSaveOrder.onclick = () => {
   if (!order) return;
   finishSale(order, "gespeichert");
   // Sonst bekäme der Kunde den Code nicht zu sehen
-  if (order.pay === "qr") showPayCode(order);
+  if (order.pay === "qr") showPayCode(order, true);
 };
 
 /** PDF über das Teilen-Menü des Geräts verschicken (WhatsApp, Mail, …).
@@ -835,6 +835,8 @@ function restoreOrders(text) {
     return;
   }
   const valid = data.orders.map(cleanOrder).filter(Boolean);
+  const broken = data.orders.length - valid.length;
+  if (broken) toast(`${broken} Lieferscheine in der Sicherung sind beschädigt und werden ausgelassen`, "warn");
   const orders = readOrders();
   const have = new Set(orders.map(o => o.key));
   const add = valid.filter(o => !have.has(o.key));
@@ -905,6 +907,13 @@ restoreFile.onchange = () => {
 btnClearOrders.onclick = () => {
   const orders = readOrders();
   if (orders.length === 0) return;
+  // Etwas noch nicht gesichert? Dann zuerst dazu raten
+  const saved = Number(storeGet(STORE.lastBackup)) || 0;
+  const open = orders.filter(o => Math.max(o.ts, Number(o.edited) || 0) > saved).length;
+  if (open && !confirm(
+    `ACHTUNG: ${open} von ${orders.length} Lieferscheinen sind noch nicht gesichert.\n\n` +
+    `Abbrechen = nichts löschen (dann zuerst „Sicherung speichern“ antippen)\nOK = trotzdem weiter zum Löschen`
+  )) return;
   if (!confirm(
     `${orders.length} gespeicherte Lieferscheine endgültig löschen?\n\n` +
     `Das lässt sich nicht rückgängig machen. Speichere vorher eine Sicherung, wenn du die Daten behalten willst.`
@@ -1181,9 +1190,9 @@ function toast(message, type = "ok", action = null) {
         el.appendChild(b);
     }
     if (type !== "ok" || action) el.addEventListener("click", close);
-    // höchstens 3 Meldungen gleichzeitig – die älteste geht zuerst
+    // höchstens 2 Meldungen gleichzeitig – die älteste geht zuerst
     const shown = toastHost.querySelectorAll(".toast:not(.toast--out)");
-    for (let i = 0; i <= shown.length - 3; i++) shown[i].remove();
+    for (let i = 0; i <= shown.length - 2; i++) shown[i].remove();
     toastHost.appendChild(el);
 
     setTimeout(close, action ? (action.ms || 7000) : type === "ok" ? 2200 : 5000);
@@ -1592,6 +1601,7 @@ function commitReceiptNumber(no, ts) {
     if (m[1] && m[1] !== deviceLetter()) return;   // Nummer eines anderen Geräts
     const day = dayKey(ts);
     const stored = String(storeGet(STORE.daySeq) || "").split(":");
+    if (stored[0] > day) return;   // Lieferschein von früher bearbeitet: Zähler von heute behalten
     const cur = stored[0] === day ? parseInt(stored[1], 10) || 0 : 0;
     const n = parseInt(m[2], 10);
     if (n > cur) storeSet(STORE.daySeq, `${day}:${n}`);
@@ -1734,7 +1744,7 @@ function showStorageNotice() {
     if (storageNoticeShown) return;
     storageNoticeShown = true;
     setTimeout(() => {
-        toast("Gespeichert nur in diesem Browser – kein Backup", "warn");
+        toast("Nur auf diesem Gerät gespeichert – am Abend „Tag ans Büro senden“", "warn");
     }, 2400);
 }
 
@@ -1743,19 +1753,42 @@ function showStorageNotice() {
    Seitenmenü
    ══════════════════════════════════════════════════════════════════ */
 
-/* Verlaufseinträge für Fenster, damit die Zurück-Taste sie schließt */
-let skipPop = 0;
-function pushLayer(name) {
-    history.pushState({ layer: name }, "");
+/* Zurück-Taste schließt immer das oberste offene Fenster statt die App zu verlassen.
+   Dafür gibt es je offenem Fenster genau einen Verlaufseintrag; syncLayers() gleicht
+   das nach jedem Öffnen und Schließen ab (verzögert, damit „eines zu, anderes auf“
+   zusammen zählt – history.back() wirkt erst später). */
+let infoModal = null;          // Info-Fenster zu einem Produkt
+let extraWindowClose = null;   // Auswahl-Fenster aus bestellungen.js: schließt es
+let layerTimer = null, ownBack = false;
+const openLayers = () => [
+    payCloseWindow,
+    extraWindowClose,
+    infoModal && !infoModal.classList.contains("hidden") ? closeProductInfo : null,
+    sideMenu.classList.contains("open") ? closeMenu : null,
+    document.body.classList.contains("cart-open") ? closeCart : null
+].filter(Boolean);   // oberstes zuerst
+const historyLayers = () => Number(history.state && history.state.layer) || 0;
+
+function syncLayers() {
+    clearTimeout(layerTimer);
+    layerTimer = setTimeout(() => {
+        if (ownBack) return;   // läuft noch, popstate gleicht danach noch einmal ab
+        const want = openLayers().length;
+        let have = historyLayers();
+        while (have < want) history.pushState({ layer: ++have }, "");
+        if (have > want) { ownBack = true; history.go(want - have); }
+    }, 0);
 }
-function popLayer(name) {
-    // Selbst geschlossen: den eigenen Verlaufseintrag wieder entfernen
-    if (history.state && history.state.layer === name) { skipPop++; history.back(); }
-}
+if (historyLayers()) history.replaceState(null, "");   // nach Neuladen ist kein Fenster offen
+
+window.addEventListener("popstate", () => {
+    if (ownBack) ownBack = false;
+    else for (let n = openLayers().length - historyLayers(); n > 0; n--) openLayers()[0]();
+    syncLayers();
+});
 
 function openMenu() {
     sideMenu.inert = false;
-    pushLayer("menu");
     renderOrders();
     showOrderList();
     sideMenu.classList.add("open");
@@ -1763,18 +1796,19 @@ function openMenu() {
     sideMenu.setAttribute("aria-hidden", "false");
     btnMenu.setAttribute("aria-expanded", "true");
     document.body.style.overflow = "hidden";
+    syncLayers();
 }
 
-function closeMenu(fromHistory) {
+function closeMenu() {
     if (!sideMenu.classList.contains("open")) return;
     sideMenu.inert = true;   // geschlossen: per Tab nicht erreichbar
-    if (!fromHistory) popLayer("menu");
     lockTransfers();
     sideMenu.classList.remove("open");
     menuOverlay.classList.add("hidden");
     sideMenu.setAttribute("aria-hidden", "true");
     btnMenu.setAttribute("aria-expanded", "false");
     document.body.style.overflow = "";
+    syncLayers();
 }
 
 function showOrderList() {
@@ -1818,12 +1852,13 @@ function orderRow(o, open, withDate = false) {
     const left = document.createElement("div");
     const no = document.createElement("div");
     no.className = "order-row-no";
-    no.textContent = `Nr. ${o.no}`;
+    const who = o.customer && o.customer.name;
+    no.textContent = who || `Nr. ${o.no}`;
 
     const meta = document.createElement("div");
     meta.className = "order-row-meta";
     const time = new Date(o.ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
-    meta.textContent = [withDate && new Date(o.ts).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit", year: "numeric" }), time, `${o.items} ${o.items === 1 ? "Produkt" : "Produkte"}`, o.customer && o.customer.name, o.pay === "qr" && "Überweisung"]
+    meta.textContent = [withDate && new Date(o.ts).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit", year: "numeric" }), time, `${o.items} ${o.items === 1 ? "Produkt" : "Produkte"}`, who && `Nr. ${o.no}`, o.pay === "qr" && "Überweisung"]
         .filter(Boolean).join(" · ");
 
     left.appendChild(no);
@@ -2771,7 +2806,14 @@ function clearSearch() {
   productSearch.focus();
 }
 
-productSearch.addEventListener("input", filterProducts);
+productSearch.addEventListener("input", () => {
+  filterProducts();
+  if (!document.body.classList.contains("searching")) return;
+  // Weiter unten gesucht: ersten Treffer unter der festen Suchleiste zeigen
+  const first = document.querySelector(".cat:not(.hidden-by-search) .product-btn:not(.hidden-by-search)") || noResults;
+  const gap = first.getBoundingClientRect().top - document.querySelector(".shop-top").getBoundingClientRect().bottom - 56;
+  if (gap < 0) window.scrollBy(0, gap);
+});
 
 productSearch.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
@@ -3202,29 +3244,20 @@ function openCart() {
     document.body.classList.add("cart-open");
     cartPanel.setAttribute("aria-modal", "true");
     cartPanel.querySelector(".cart-body").scrollTop = 0;
-    pushLayer("cart");
+    syncLayers();
 }
 
-function closeCart(fromHistory) {
+function closeCart() {
     if (!document.body.classList.contains("cart-open")) return;
     document.body.classList.remove("cart-open");
     cartPanel.removeAttribute("aria-modal");
-    if (!fromHistory) popLayer("cart");
+    syncLayers();
 }
 
 document.getElementById("btnCloseCart").onclick = () => closeCart();
-// Zurück-Taste (Android/Browser) schließt das oberste Fenster (Info, Menü,
-// Lieferschein-Blatt) statt die Seite zu verlassen
-window.addEventListener("popstate", () => {
-    if (skipPop > 0) { skipPop--; return; }
-    if (infoModal && !infoModal.classList.contains("hidden")) closeProductInfo(true);
-    else if (sideMenu.classList.contains("open")) closeMenu(true);
-    else closeCart(true);
-});
 sheetQuery.addEventListener("change", () => { if (!sheetQuery.matches) closeCart(); });
 
 // ── Info-Fenster zu einem Produkt ──
-let infoModal = null;
 let infoReturnFocus = null;
 function openProductInfo(product, info) {
   if (!infoModal) {
@@ -3291,15 +3324,15 @@ function openProductInfo(product, info) {
     body.appendChild(sec);
   });
   infoReturnFocus = document.activeElement;
-  if (infoModal.classList.contains("hidden")) pushLayer("info");
   infoModal.classList.remove("hidden");
+  syncLayers();
   body.scrollTop = 0;
   infoModal.querySelector(".info-close").focus();
 }
-function closeProductInfo(fromHistory) {
+function closeProductInfo() {
   if (!infoModal || infoModal.classList.contains("hidden")) return;
   infoModal.classList.add("hidden");
-  if (fromHistory !== true) popLayer("info");
+  syncLayers();
   if (infoReturnFocus && document.contains(infoReturnFocus)) infoReturnFocus.focus({ preventScroll: true });
   infoReturnFocus = null;
 }
