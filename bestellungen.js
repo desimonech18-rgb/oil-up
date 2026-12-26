@@ -76,7 +76,7 @@
   function verbinden() {
     return new Promise(fertig => {
       let ok = false;
-      const { body, close } = payWindow("Mit den Bestellungen verbinden", () => fertig(ok));
+      const { body, close } = payWindow("Mit dem Office verbinden", () => fertig(ok));
       const feld = (id, text, type, hinweis) => {
         const f = document.createElement("div"); f.className = "field pay-field";
         const l = document.createElement("label"); l.htmlFor = id; l.textContent = text;
@@ -115,7 +115,7 @@
         schreiben({ url, k: m[2], t: d.t });
         ok = true;
         close();
-        toast("Mit den Bestellungen verbunden");
+        toast("Mit dem Office verbunden");
         zeigeStatus();
       };
       [link, pin].forEach(i => { i.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); knopf.click(); } }; });
@@ -304,16 +304,99 @@
     toast("Tour " + t.nr + ": " + fertig.length + " Lieferscheine bereit, davon " + neuZahl + " neu angelegt" + (fehlerZahl ? " – ⚠ bei " + fehlerZahl + " fehlt ein Produkt (siehe Notiz)" : ""), fehlerZahl ? "warn" : "ok");
   }
 
+  /* ---------- 3) Verkäufe ans Office senden (nur auf Knopfdruck) ----------
+     Geschickt werden Datum, Nummer und Ware, keine Kundendaten. Jeder Lieferschein hat im
+     Office genau eine Zeile: noch einmal geschickt heißt ersetzt, nie doppelt gezählt. */
+  const SENT_KEY = "colline.verkauf.gesendet.v1";
+  const KARTON = {   // Kartons zählen im Lager als einzelne Flaschen
+    "KISTE-OEL-1L-12": ["OEL-NATUR-1000", 12],
+    "KISTE-BALS-WEISS-500-6": ["BALS-WEISS-500", 6],
+    "KISTE-OEL-ZITRONE-750-6": ["OEL-ZITRONE-750", 6]
+  };
+  const OFFICE_NAME = {};
+  Object.keys(ZUORDNUNG).forEach(k => { const [p, g] = k.split("|"); OFFICE_NAME[ZUORDNUNG[k]] = { p, g }; });
+
+  // { Schlüssel des Lieferscheins: { s: geschickter Stand, w: gelöscht, muss noch gemeldet werden } }
+  function gesendet() { try { return JSON.parse(localStorage.getItem(SENT_KEY) || "{}") || {}; } catch { return {}; } }
+  function merkeGesendet(g) { try { localStorage.setItem(SENT_KEY, JSON.stringify(g)); } catch {} }
+  const standVon = o => String(o.edited || o.ts);
+  const idVon = (key, ts) => (/^\d{13}-/.test(key) ? key : ts + "-" + key).replace(/\s+/g, "_").slice(0, 54);
+
+  function verkaufVon(o) {
+    const menge = {};
+    (o.lines || []).forEach(l => {
+      const [id, mal] = KARTON[l.id] || [l.id, 1];
+      const n = OFFICE_NAME[id] || { p: [l.name, l.variant].filter(Boolean).join(" "), g: l.size || "" };
+      const k = n.p + "|" + n.g;
+      (menge[k] = menge[k] || { p: n.p, g: n.g, menge: 0 }).menge += (Number(l.qty) || 0) * mal;
+    });
+    const vb = String(o.customer && o.customer.info || "").match(/^Vorbestellung Nr\. (C\d\d-\d{3,5})/);
+    return { id: idVon(o.key, o.ts), ts: o.ts, nr: o.no, vorbestellung: vb ? vb[1] : "", posten: Object.values(menge) };
+  }
+
+  /** Was noch nicht (oder seit dem Senden geändert) im Office ist */
+  function verkaufOffen() {
+    const g = gesendet(), seit = Date.now() - 200 * 86400000, orders = readOrders(), da = new Set(orders.map(o => o.key));
+    return orders.filter(o => o.ts > seit && (!g[o.key] || g[o.key].s !== standVon(o)))
+      .map(o => ({ key: o.key, s: standVon(o), v: verkaufVon(o) }))
+      .concat(Object.keys(g).filter(k => g[k].w && !da.has(k)).map(k => ({ key: k, weg: true, v: { id: idVon(k, g[k].ts), ts: g[k].ts, geloescht: true } })));
+  }
+
+  let sendet = false;
+  async function verkaufSenden() {
+    if (sendet) return;
+    if (!verkaufOffen().length) { toast("Alles ist schon im Office"); return; }
+    sendet = true; zeigeStatus();
+    try {
+      await mitVerbindung(async () => {
+        let n = 0, weg = 0;
+        for (let l = verkaufOffen(); l.length; l = verkaufOffen()) {
+          const teil = l.slice(0, 50);
+          await api("verkauf", { liste: teil.map(x => x.v) });
+          const g = gesendet();
+          teil.forEach(x => { if (x.weg) { delete g[x.key]; weg++; } else { g[x.key] = { s: x.s, ts: x.v.ts }; n++; } });
+          merkeGesendet(g);
+          if (verkaufOffen().length >= l.length) break;   // Speicher voll: nicht endlos senden
+        }
+        toast([n && (n === 1 ? "1 Verkauf ist" : n + " Verkäufe sind") + " im Office", weg && weg + " gelöschte abgezogen"].filter(Boolean).join(", "));
+      });
+    } finally { sendet = false; zeigeStatus(); }
+  }
+
+  // Einzeln gelöschte Lieferscheine beim nächsten Senden abziehen („Alle löschen“ räumt nur das Handy auf)
+  const altLoeschen = deleteOrder;
+  deleteOrder = function (key) {
+    altLoeschen(key);
+    const g = gesendet();
+    if (g[key] && !readOrders().some(o => o.key === key)) { g[key].w = true; merkeGesendet(g); }
+    zeigeStatus();
+  };
+  const altListe = renderOrders;
+  renderOrders = function () {
+    altListe();
+    // Gelöscht und wieder zurückgeholt: doch nicht abziehen
+    const g = gesendet(), weg = Object.keys(g).filter(k => g[k].w);
+    if (weg.length) {
+      const da = new Set(readOrders().map(o => o.key)), zurueck = weg.filter(k => da.has(k));
+      if (zurueck.length) { zurueck.forEach(k => { delete g[k].w; }); merkeGesendet(g); }
+    }
+    zeigeStatus();
+  };
+
   /* ---------- Knöpfe im Menü ---------- */
-  let statusEl = null;
+  let statusEl = null, sendKnopf = null;
   function zeigeStatus() {
     if (!statusEl) return;
+    const n = verkaufOffen().length;
+    sendKnopf.disabled = sendet || !n;
+    sendKnopf.textContent = sendet ? "Wird gesendet …" : n ? "📤 Verkäufe ans Office senden (" + n + ")" : "✓ Alle Verkäufe sind im Office";
+    sendKnopf.hidden = !n && !Object.keys(gesendet()).length;
     statusEl.replaceChildren();
     const v = lesen();
-    statusEl.append(document.createTextNode(v ? "Verbunden mit den Bestellungen 2027. " : "Noch nicht verbunden. "));
+    statusEl.append(document.createTextNode(v ? "Mit dem Office verbunden. " : "Noch nicht mit dem Office verbunden. "));
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn-link"; b.textContent = v ? "trennen" : "verbinden";
-    b.onclick = () => { if (v) { if (confirm("Verbindung zu den Bestellungen auf diesem Gerät trennen?")) { schreiben(null); zeigeStatus(); } } else verbinden(); };
+    b.onclick = () => { if (v) { if (confirm("Verbindung zum Office auf diesem Gerät trennen?")) { schreiben(null); zeigeStatus(); } } else verbinden(); };
     statusEl.append(b);
   }
 
@@ -323,15 +406,17 @@
     const block = document.createElement("div");
     block.className = "bestell-block";
     block.style.cssText = "margin:0 0 14px;padding:12px;border:1px solid var(--line-strong,#56644a);border-radius:14px;";
-    const h = document.createElement("strong"); h.textContent = "Vorbestellungen 2027";
+    const h = document.createElement("strong"); h.textContent = "Office";
     const r = document.createElement("div"); r.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;";
     const b1 = document.createElement("button"); b1.type = "button"; b1.className = "btn-secondary"; b1.textContent = "📋 Bestellung holen";
     const b2 = document.createElement("button"); b2.type = "button"; b2.className = "btn-secondary"; b2.textContent = "🚐 Tour drucken";
     [b1, b2].forEach(b => b.style.cssText = "flex:1 1 140px;padding:10px;border-radius:12px;");
     b1.onclick = () => { closeMenu(); bestellungHolen(); };
     b2.onclick = () => { closeMenu(); tourDrucken(); };
+    sendKnopf = document.createElement("button");
+    sendKnopf.type = "button"; sendKnopf.className = "btn-secondary btn-verkauf"; sendKnopf.onclick = verkaufSenden;
     statusEl = document.createElement("p"); statusEl.className = "menu-hint"; statusEl.style.margin = "8px 0 0";
-    r.append(b1, b2); block.append(h, r, statusEl);
+    r.append(b1, b2); block.append(h, r, sendKnopf, statusEl);
     ziel.parentNode.insertBefore(block, ziel);
     zeigeStatus();
   }

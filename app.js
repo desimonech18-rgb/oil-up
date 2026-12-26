@@ -1730,12 +1730,25 @@ function saveOrder(opts = {}) {
 }
 
 function deleteOrder(key) {
-    const orders = readOrders().filter(o => o.key !== key);
+    const before = readOrders();
+    const gone = before.find(o => o.key === key);
+    const orders = before.filter(o => o.key !== key);
     if (!writeOrders(orders)) { toast("Löschen hat nicht geklappt – Speicher voll?", "error"); return; }
     renderOrders();
     renderEditBanner();
     backToList();
-    toast("Lieferschein gelöscht", "warn");
+    toast(gone ? `Lieferschein ${gone.no} gelöscht` : "Lieferschein gelöscht", "warn",
+        gone ? { label: "Rückgängig", fn: () => restoreDeleted(gone), ms: 15000 } : null);
+}
+
+/** Gerade gelöschten Lieferschein wieder hineingeben */
+function restoreDeleted(order) {
+    const orders = readOrders();
+    if (orders.some(o => o.key === order.key)) return;
+    if (orders.some(o => sameNo(o.no, order.no))) { toast(`Die Nr. ${order.no} ist inzwischen neu vergeben`, "error"); return; }
+    if (!writeOrders([...orders, order])) { toast("Zurückholen hat nicht geklappt – Speicher voll?", "error"); return; }
+    renderOrders();
+    toast(`Lieferschein ${order.no} ist wieder da`);
 }
 
 /** Einmaliger, deutlicher Hinweis nach dem ersten Speichern einer Sitzung. */
@@ -1874,6 +1887,8 @@ function orderRow(o, open, withDate = false) {
     return row;
 }
 
+let showOlder = false;   // ältere Tage in der Belegliste aufgeklappt
+
 function renderOrders() {
     const orders = readOrders();
     const today = dayKey(Date.now());
@@ -1907,7 +1922,10 @@ function renderOrders() {
     const byDay = {};
     orders.forEach(o => (byDay[o.day] = byDay[o.day] || []).push(o));
 
-    Object.keys(byDay).sort().reverse().forEach(day => {
+    // Nur die letzten Tage zeigen, sonst sind die Knöpfe darunter weit weg
+    const allDays = Object.keys(byDay).sort().reverse();
+    const days = showOlder ? allDays : allDays.slice(0, 2);
+    days.forEach(day => {
         const heading = document.createElement("div");
         heading.className = "order-day";
         const dayName = document.createElement("span");
@@ -1931,6 +1949,16 @@ function renderOrders() {
             orderList.appendChild(orderRow(o, () => showOrderDetail(o)));
         });
     });
+
+    if (allDays.length > 2) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "btn-secondary btn-older";
+        const n = allDays.slice(2).reduce((s, d) => s + byDay[d].length, 0);
+        more.textContent = showOlder ? "Ältere ausblenden" : `Ältere Lieferscheine zeigen (${n})`;
+        more.onclick = () => { showOlder = !showOlder; renderOrders(); };
+        orderList.appendChild(more);
+    }
 }
 
 function renderOrderDetail(order) {
@@ -2036,7 +2064,7 @@ function renderOrderDetail(order) {
 
     const delBtn = el("button", "btn-danger", "Lieferschein löschen");
     delBtn.onclick = () => {
-        if (confirm(`Lieferschein ${order.no} endgültig löschen?`)) deleteOrder(order.key);
+        if (confirm(`Lieferschein ${order.no} löschen?`)) deleteOrder(order.key);
     };
 
     actions.appendChild(editBtn);
@@ -3125,6 +3153,7 @@ function startupChecks() {
             if (IS_IOS) {
                 // iPhone: Teilen geht nur direkt nach einem Tippen – darum Menü öffnen
                 openMenu();
+                document.getElementById("menuMore").open = true;
                 toast("Bitte unten auf „Sicherung speichern“ tippen", "warn");
             } else {
                 backupOrders();
