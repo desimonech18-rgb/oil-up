@@ -146,10 +146,12 @@
     const h = document.createElement("strong"); h.textContent = titel; h.style.fontSize = "1.15rem";
     const zu = document.createElement("button"); zu.type = "button"; zu.className = "btn-secondary"; zu.textContent = "Schließen";
     zu.style.cssText = "padding:8px 14px;border-radius:10px;";
-    zu.onclick = () => hg.remove();
-    hg.onclick = e => { if (e.target === hg) hg.remove(); };
+    const weg = () => { hg.remove(); extraWindowClose = null; syncLayers(); };
+    zu.onclick = weg;
+    hg.onclick = e => { if (e.target === hg) weg(); };
     kopf.append(h, zu); box.append(kopf); hg.append(box); document.body.append(hg);
-    return { hg, box };
+    extraWindowClose = weg; syncLayers();
+    return { weg, box };
   }
   function zeile(haupt, neben, onClick, extra) {
     const b = document.createElement("button");
@@ -177,7 +179,7 @@
     const fehlt = [];
     o.posten.forEach(x => {
       const id = produktId(x.p, x.g);
-      if (id && productsById[id]) addToCart(id, x.menge);
+      if (id && productsById[id]) addToCart(id, Number(x.menge) || 1);
       else fehlt.push(x.menge + "× " + x.p + " " + x.g);
     });
     customername.value = o.name || "";
@@ -195,7 +197,7 @@
     await mitVerbindung(async () => {
       toast("Bestellungen werden geladen …");
       const d = await api("offen");
-      const { hg, box } = fenster("Vorbestellung holen");
+      const { weg, box } = fenster("Vorbestellung holen");
       const such = document.createElement("input");
       such.type = "search"; such.placeholder = "Name, Telefon oder Nummer …";
       such.style.cssText = "width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-strong,#56644a);background:var(--bg,#20281b);color:inherit;font-size:1rem;margin-bottom:6px;";
@@ -208,7 +210,7 @@
         if (!l.length) { const p = document.createElement("p"); p.textContent = d.liste.length ? "Nichts gefunden." : "Keine offenen Bestellungen."; p.style.opacity = ".8"; liste.append(p); return; }
         l.slice(0, 60).forEach(o => liste.append(zeile(o.nr + " · " + o.name, postenText(o.posten),
           () => {
-            hg.remove();
+            weg();
             const fehlt = inWarenkorb(o, "");
             merkeNr(o.nr);
             // Preise kommen aus der Preisliste der App: weicht die Summe von der Bestellung ab, sofort sagen
@@ -245,13 +247,13 @@
     await mitVerbindung(async () => {
       toast("Touren werden geladen …");
       const d = await api("touren");
-      const { hg, box } = fenster("Tour drucken");
+      const { weg, box } = fenster("Tour drucken");
       if (!d.touren.length) { const p = document.createElement("p"); p.textContent = "Keine geplanten Touren. Touren werden in der Colline-Tabelle angelegt."; box.append(p); return; }
       d.touren.forEach(t => {
         const offen = t.stopps.filter(s => !s.erledigt);
         box.append(zeile("Tour " + t.nr + " · " + t.ziel + (t.datum ? " · " + t.datum : ""),
           offen.length + " Stopp(s)" + (t.fahrer ? " · " + t.fahrer : ""),
-          () => { hg.remove(); tourErstellen(t, offen); }));
+          () => { weg(); tourErstellen(t, offen); }));
       });
     });
   }
@@ -259,9 +261,10 @@
   /** Schon gespeicherter Lieferschein zu dieser Vorbestellung (steht am Anfang der Notiz) */
   function schonAngelegt(orders, nr) {
     const kennung = "Vorbestellung Nr. " + nr;
+    const seit = Date.now() - 200 * 86400000;   // nur diese Saison: Nummern können nächstes Jahr neu beginnen
     return orders.find(o => {
       const notiz = String(o.customer && o.customer.info || "");
-      return notiz === kennung || notiz.startsWith(kennung + " – ");
+      return o.ts > seit && (notiz === kennung || notiz.startsWith(kennung + " – "));
     });
   }
 

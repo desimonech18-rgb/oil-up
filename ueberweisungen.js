@@ -54,7 +54,7 @@ function transferPwWindow(title, text, labels, isNew, submit, extra) {
     try { problem = await submit(inputs.map(i => i.value)); }
     catch { problem = "Das Kennwort lässt sich in diesem Browser nicht prüfen."; }
     ok.disabled = false;
-    if (!body.isConnected) return;   // inzwischen geschlossen
+    if (!body.isConnected) { if (transferView.classList.contains("hidden")) transferOpen = false; return; }   // inzwischen geschlossen: gesperrt lassen
     if (problem) { err.textContent = problem; inputs[0].select(); return; }
     close();
     showTransfers();

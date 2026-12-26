@@ -236,11 +236,13 @@ function payWindow(title, onClose) {
     document.removeEventListener("keydown", onKey, true);
     if (back && back.isConnected) back.focus();
     if (onClose) onClose();
+    syncLayers();
   };
   x.onclick = close;
   document.addEventListener("keydown", onKey, true);
   document.body.append(modal);
   payCloseWindow = close;
+  syncLayers();
   return { body, close };
 }
 
@@ -304,9 +306,9 @@ function editBank(done) {
 }
 
 /** Code groß am Bildschirm: Der Kunde kann ihn gleich hier abscannen */
-function showPayCode(order) {
+function showPayCode(order, justSaved) {
   if (!payReady(order)) return;
-  const { body } = payWindow(`Lieferschein ${order.no}`);
+  const { body } = payWindow(`${justSaved ? "✓ Gespeichert – " : ""}Lieferschein ${order.no}`);
   body.append(payBlock(order, "pay-card"));
   const note = document.createElement("p");
   note.className = "pay-note";

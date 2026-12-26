@@ -1,7 +1,7 @@
 /* Offline-Betrieb: Beim ersten Öffnen (mit Internet) wird alles gespeichert,
    danach startet die App auch ohne Internet.
    Mit Internet wird immer zuerst die neueste Version geladen. */
-const CACHE = "lieferschein-v33";
+const CACHE = "lieferschein-v34";
 const CORE = [
   "./",
   "index.html",
@@ -19,12 +19,9 @@ const CORE = [
   "img/header.jpg",
   "img/logo-baum.png",
   "img/logo-voll-hell.png",
-  "img/kueste.jpg",
   "img/kueste-warm.jpg",
   "img/ernte.jpg",
   "img/karte.png",
-  "img/kat-oele.jpg",
-  "img/kat-balsamico.jpg",
   "img/frei/kat-oele.png",
   "img/frei/kat-balsamico.png",
   "img/kat-fruechte.jpg",
@@ -56,7 +53,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k.startsWith("lieferschein-") && k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
