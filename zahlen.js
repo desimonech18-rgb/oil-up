@@ -331,6 +331,44 @@ function payReady(order) {
   return false;
 }
 
+/* ── QR-Code bei einem gespeicherten Lieferschein dazu- oder wegschalten ──
+   Ändert nur „pay“: Waren, Summe, Nummer und Datum bleiben, wie sie sind. */
+function setOrderPay(key, mode) {
+  const orders = readOrders();
+  const order = orders.find(o => o.key === key);
+  if (!order) { toast("Lieferschein nicht gefunden", "error"); return; }
+  if (mode === "qr") {
+    if (!payAmountOk(order.total)) { payReady({ ...order, pay: "qr" }); return; }
+    if (!readBank()) { editBank(saved => { if (saved) setOrderPay(key, "qr"); }); return; }
+    order.pay = "qr";
+  } else delete order.pay;
+  if (!writeOrders(orders)) { toast("Speichern fehlgeschlagen – Speicher voll oder gesperrt", "error"); return; }
+  // Wird er gerade bearbeitet, dort gleich mitschalten – sonst gilt beim Speichern wieder das Alte
+  if (editKey === key) setPayMode(mode);
+  renderOrders();
+  renderOrderDetail(order);
+  document.querySelector("#orderDetail .pay-choice .toggleOn").focus({ preventScroll: true });
+  toast(mode === "qr" ? `Lieferschein ${order.no}: jetzt mit QR-Code` : `Lieferschein ${order.no}: jetzt ohne QR-Code`);
+}
+
+function orderPayChoice(order) {
+  const box = document.createElement("div");
+  box.className = "pay-choice pay-choice--saved";
+  box.setAttribute("role", "group"); box.setAttribute("aria-label", "Mit oder ohne QR-Code zum Bezahlen");
+  [["", "Ohne QR-Code", "zahlt bar"], ["qr", "Mit QR-Code", "zahlt per Überweisung"]].forEach(([mode, label, sub]) => {
+    const on = (order.pay === "qr") === (mode === "qr");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn-chip" + (on ? " toggleOn" : "");
+    b.setAttribute("aria-pressed", String(on));
+    const s = document.createElement("small");
+    s.textContent = sub;
+    b.append(label, s);
+    b.onclick = () => { if (!on) setOrderPay(order.key, mode); };
+    box.append(b);
+  });
+  return box;
+}
+
 /* ── Auswahl im Lieferschein ── */
 const btnPayNone = document.getElementById("btnPayNone");
 const btnPayQr = document.getElementById("btnPayQr");
