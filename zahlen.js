@@ -332,7 +332,7 @@ function payReady(order) {
 }
 
 /* ── QR-Code bei einem gespeicherten Lieferschein dazu- oder wegschalten ──
-   Ändert nur „pay“: Waren, Summe, Nummer und Datum bleiben, wie sie sind. */
+   Ändert nur „pay“ (und die Bearbeitungszeit): Waren, Summe, Nummer und Datum bleiben, wie sie sind. */
 function setOrderPay(key, mode) {
   const orders = readOrders();
   const order = orders.find(o => o.key === key);
@@ -342,6 +342,8 @@ function setOrderPay(key, mode) {
     if (!readBank()) { editBank(saved => { if (saved) setOrderPay(key, "qr"); }); return; }
     order.pay = "qr";
   } else delete order.pay;
+  // Zählt als Änderung: Ein schon ans Büro geschickter Tag wird damit wieder offen
+  order.edited = Date.now();
   if (!writeOrders(orders)) { toast("Speichern fehlgeschlagen – Speicher voll oder gesperrt", "error"); return; }
   // Wird er gerade bearbeitet, dort gleich mitschalten – sonst gilt beim Speichern wieder das Alte
   if (editKey === key) setPayMode(mode);

@@ -818,13 +818,15 @@ function cleanOrder(o) {
     items: lines.reduce((n, l) => n + l.qty, 0),
     subtotal: Number(o.subtotal), discountAmount: Number(o.discountAmount) || 0, total: Number(o.total),
     isOverridden: !!o.isOverridden,
+    ...(Number.isFinite(o.edited) && o.edited > 0 && o.edited <= Date.now() + 86400000 ? { edited: o.edited } : {}),
     ...(o.pay === "qr" ? { pay: "qr" } : {}),
     // Bargeld nur bei alten Lieferscheinen vorhanden – sonst nichts dazuerfinden
     ...(o.given !== undefined ? { given: Number(o.given) || 0, change: Number.isFinite(Number(o.change)) ? Number(o.change) : 0 } : {})
   };
 }
 
-/** Liest eine Sicherung ein. Vorhandene Lieferscheine bleiben, fehlende kommen dazu. */
+/** Liest eine Sicherung ein. Fehlende Lieferscheine kommen dazu; ein vorhandener
+    wird nur ersetzt, wenn er in der Sicherung später bearbeitet wurde. */
 function restoreOrders(text) {
   let data;
   try { data = JSON.parse(text); } catch { data = null; }
@@ -836,21 +838,32 @@ function restoreOrders(text) {
   const orders = readOrders();
   const have = new Set(orders.map(o => o.key));
   const add = valid.filter(o => !have.has(o.key));
-  if (add.length === 0) {
+  const changedAt = o => Number(o.edited) || 0;
+  const newer = new Map(valid.filter(o => orders.some(x => x.key === o.key && changedAt(o) > changedAt(x))).map(o => [o.key, o]));
+  if (editKey && newer.has(editKey)) {
+    toast("Der Lieferschein, den du gerade bearbeitest, ist in der Sicherung neuer. Bitte zuerst speichern oder abbrechen.", "warn");
+    return;
+  }
+  const count = n => `${n} ${n === 1 ? "Lieferschein" : "Lieferscheine"}`;
+  if (add.length === 0 && newer.size === 0) {
     toast("Alle Lieferscheine aus der Sicherung sind schon da");
     return;
   }
   // Nummern, die es hier schon gibt (z. B. zweites Gerät oder neu angefangen)
-  const clash = add.filter(o => orders.some(x => sameNo(x.no, o.no)));
-  let msg = `${add.length} Lieferscheine aus der Sicherung übernehmen?\n\nVorhandene Lieferscheine bleiben unverändert.`;
+  const clash = [...add, ...newer.values()].filter(o => orders.some(x => x.key !== o.key && sameNo(x.no, o.no)));
+  const what = [
+    add.length ? `${count(add.length)} ${add.length === 1 ? "kommt" : "kommen"} dazu.` : "",
+    newer.size ? `${count(newer.size)} ${newer.size === 1 ? "wurde" : "wurden"} in der Sicherung später geändert und ${newer.size === 1 ? "wird" : "werden"} hier ersetzt.` : ""
+  ].filter(Boolean).join("\n");
+  let msg = `Sicherung übernehmen?\n\n${what}\n\nAlle anderen Lieferscheine bleiben unverändert.`;
   if (clash.length) {
     const list = clash.slice(0, 8).map(o => `Nr. ${o.no} (${o.customer.name || "ohne Name"}, ${euro(o.total)})`).join("\n");
-    msg = `ACHTUNG: ${clash.length} davon haben eine Nummer, die es hier schon gibt:\n${list}${clash.length > 8 ? "\n…" : ""}\n\n` +
+    msg = `ACHTUNG: ${clash.length} davon haben eine Nummer, die es hier schon gibt:\n${list}${clash.length > 8 ? "\n…" : ""}\n\n${what}\n\n` +
           `OK = trotzdem alle übernehmen (diese Nummern gibt es dann doppelt)\n` +
           `Abbrechen = nichts übernehmen`;
   }
   if (!confirm(msg)) return;
-  if (!writeOrders(orders.concat(add))) {
+  if (!writeOrders(orders.map(o => newer.get(o.key) || o).concat(add))) {
     toast("Einlesen fehlgeschlagen – Speicher voll oder gesperrt", "error");
     return;
   }
@@ -861,7 +874,10 @@ function restoreOrders(text) {
     const days = readClosedDays();
     Object.keys(data.closedDays).forEach(d => {
       const v = data.closedDays[d];
-      if (/^\d{4}-\d\d-\d\d$/.test(d) && (typeof v === "number" || (typeof v === "string" && v.length < 40))) days[d] = days[d] || v;
+      if (/^\d{4}-\d\d-\d\d$/.test(d) && (typeof v === "number" || (typeof v === "string" && v.length < 40))) {
+        // Passt der Tag jetzt genau zu dem, was laut Sicherung schon ans Büro ging, gilt er auch hier als erledigt
+        if (!days[d] || v === daySignature(d)) days[d] = v;
+      }
     });
     storeSet(STORE.closedDays, JSON.stringify(days));
   }
@@ -869,7 +885,8 @@ function restoreOrders(text) {
   const maxNo = readOrders().reduce((m, o) => Math.max(m, parseInt(o.no, 10) || 0), 0);
   if (maxNo > (parseInt(storeGet(STORE.seq) || "0", 10) || 0) && maxNo < 1e12) storeSet(STORE.seq, String(maxNo));
   renderOrders();
-  toast(clash.length ? `${add.length} eingelesen – ${clash.length} Nummern doppelt` : `${add.length} ${add.length === 1 ? "Lieferschein" : "Lieferscheine"} eingelesen`, clash.length ? "warn" : "ok");
+  const done = [add.length ? `${add.length} neu` : "", newer.size ? `${newer.size} aktualisiert` : ""].filter(Boolean).join(", ");
+  toast(clash.length ? `Sicherung geladen: ${done} – ${clash.length} Nummern doppelt` : `Sicherung geladen: ${done}`, clash.length ? "warn" : "ok");
 }
 
 const btnBackup = document.getElementById("btnBackup");
