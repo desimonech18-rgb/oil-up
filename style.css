@@ -1839,6 +1839,7 @@ body.cart-is-empty .cart-empty { display: block; }
   .ps-pay-title { font-family: "Times New Roman", Times, serif; font-weight: 700; font-size: 14pt; color: #3a4820; margin-bottom: 4pt; }
   .ps-pay-row { display: flex; gap: 8pt; line-height: 1.45; }
   .ps-pay-key { flex: 0 0 88pt; font-size: 9pt; color: #767266; }
+  .ps-pay-instant { margin-top: 5pt; font-size: 9.5pt; font-weight: 700; color: #222; }
   .ps-pay-hint { margin-top: 5pt; font-size: 8.5pt; color: #767266; }
   .ps-notice { break-before: avoid; page-break-before: avoid; text-align: right; font-size: 9.5pt; font-weight: 700; color: #222; margin-top: 6pt; }
   .ps-foot { break-after: avoid; page-break-after: avoid; margin: 36pt auto 0; width: 90%; text-align: center; font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 12pt; color: #3a4820; border-top: 0.6pt solid #c4a05c; padding-top: 8pt; }
@@ -2159,6 +2160,7 @@ html.theme-sun .btn-menu { color: #f1e9d6; }
 .pay-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
 .pay-choice small { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 500; opacity: 0.85; }
 .theme-sun .pay-choice .btn-chip.toggleOn { color: var(--text); }
+.pay-instant { grid-column: 1 / -1; }
 .pay-account { grid-column: 1 / -1; margin: 0; font-size: 0.88rem; color: var(--text-2); overflow-wrap: anywhere; }
 /* Bar-Rechner braucht man bei Überweisung nicht */
 body.pay-qr .cash-row, body.pay-qr .change-row { display: none; }
@@ -2172,4 +2174,5 @@ body.pay-qr .cash-row, body.pay-qr .change-row { display: none; }
 .pay-card-row { padding: 0.2rem 0; }
 .pay-card-key { display: block; font-size: 0.85rem; color: #6a665a; }
 .pay-card-val { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.pay-card-instant { margin-top: 0.6rem; font-weight: 700; }
 .pay-card-hint { margin-top: 0.5rem; font-size: 0.88rem; color: #6a665a; }
