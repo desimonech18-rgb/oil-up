@@ -7,7 +7,6 @@
    Der Code ist nur eine ausgefüllte Überweisung. Ob bezahlt wurde, weiß die App nicht. */
 
 const BANK_KEY = "colline.bank.v1";
-const INSTANT_KEY = "colline.echtzeit.v1";   // "1" = Versuch „Echtzeitüberweisung“ ist an
 let payMode = "";   // "" = ohne QR-Code (wie immer), "qr" = mit QR-Code
 
 /* ── Bankdaten ── */
@@ -47,9 +46,6 @@ function readBank() {
 /* ── Inhalt des Codes ── */
 const payAmountOk = v => Number(v) >= 0.01 && Number(v) < 1e7;
 
-/** Schalter „Echtzeitüberweisung“ (nur auf diesem Gerät, anfangs aus) */
-const instantOn = () => storeGet(INSTANT_KEY) === "1";
-
 /** Alles, was zum Bezahlen eines Lieferscheins nötig ist – oder null */
 function payInfo(order) {
   const bank = readBank();
@@ -58,9 +54,7 @@ function payInfo(order) {
   const rows = [["Empfänger", bank.name], ["IBAN", prettyIban(bank.iban)]];
   if (bank.bic) rows.push(["BIC", bank.bic]);
   rows.push(["Betrag", euro(order.total)], ["Verwendungszweck", purpose]);
-  // Der Standard kennt hier nur "SCT". "INST" ist ein Versuch: Ob eine Bank damit die
-  // Echtzeitüberweisung einstellt oder den Code ablehnt, zeigt erst das Scannen.
-  const code = ["BCD", "002", "1", instantOn() ? "INST" : "SCT", bank.bic, bank.name, bank.iban,
+  const code = ["BCD", "002", "1", "SCT", bank.bic, bank.name, bank.iban,
     "EUR" + round2(Number(order.total)).toFixed(2), "", "", purpose].join("\n");
   return { rows, code };
 }
@@ -89,7 +83,6 @@ function eachRun(qr, draw) {
 const PAY_TITLE = "Bitte überweisen";
 const PAY_HINT = "Zahlen mit Code: In der Banking-App den QR-Code scannen, dann ist alles ausgefüllt. " +
   "Ohne Scanner die Daten bitte abtippen.";
-const PAY_INSTANT = "Bitte bei Ausführung „Echtzeitüberweisung“ wählen.";
 const QUIET = 4;   // vorgeschriebener weißer Rand in Modulen
 
 /** Code als SVG (Anzeige und Druckblatt) */
@@ -120,9 +113,7 @@ function drawPayBlock(doc, order, M, R, y, limit, newPage) {
   const rows = p.rows.map(([k, v]) => [k, doc.splitTextToSize(v, R - PAD - vx)]);
   doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
   const hint = doc.splitTextToSize(PAY_HINT, R - PAD - tx);
-  doc.setFont("helvetica", "bold"); doc.setFontSize(9);
-  const instant = doc.splitTextToSize(PAY_INSTANT, R - PAD - tx);
-  const textH = 26 + rows.reduce((n, [, v]) => n + 3 + v.length * 13, 0) + 6 + instant.length * 12 + 2 + hint.length * 11;
+  const textH = 26 + rows.reduce((n, [, v]) => n + 3 + v.length * 13, 0) + 6 + hint.length * 11;
   const h = Math.max(QR, textH) + 2 * PAD;
   if (y + 8 + h > limit) y = newPage();
   y += 8;
@@ -147,9 +138,6 @@ function drawPayBlock(doc, order, M, R, y, limit, newPage) {
     ty += 3 + v.length * 13;
   });
   ty += 6;
-  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(40, 40, 36);
-  instant.forEach((t, i) => doc.text(t, tx, ty + i * 12));
-  ty += instant.length * 12 + 2;
   doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(118, 114, 102);
   hint.forEach((t, i) => doc.text(t, tx, ty + i * 11));
   return y + h + 14;
@@ -170,7 +158,7 @@ function payBlock(order, cls) {
     r.append(el("span", cls + "-key", k), el("strong", cls + "-val", v));
     txt.append(r);
   });
-  txt.append(el("div", cls + "-instant", PAY_INSTANT), el("div", cls + "-hint", PAY_HINT));
+  txt.append(el("div", cls + "-hint", PAY_HINT));
   box.append(qr, txt);
   return box;
 }
@@ -181,7 +169,7 @@ function payBlock(order, cls) {
    gespeichertes Bild, sonst lassen sich die Daten aus dem Text kopieren. */
 function payImageFile(order) {
   const p = payInfo(order);
-  const W = 900, QR = 780, H = QR + 210 + p.rows.length * 62;
+  const W = 900, QR = 780, H = QR + 150 + p.rows.length * 62;
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
   const g = cv.getContext("2d");
@@ -198,7 +186,6 @@ function payImageFile(order) {
     g.fillStyle = "#6a665a"; g.font = "28px Helvetica, Arial, sans-serif"; g.fillText(k, 50, y);
     g.fillStyle = "#111"; g.font = "bold 32px Helvetica, Arial, sans-serif"; g.fillText(v, 310, y, W - 350);
   });
-  g.fillText(PAY_INSTANT, 50, QR + 150 + p.rows.length * 62, W - 100);
   const bin = atob(cv.toDataURL("image/png").split(",")[1]);
   const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
   return new File([bytes], `Colline_QR-Code_${order.no}.png`, { type: "image/png" });
@@ -215,7 +202,7 @@ function sharePayImage(order) {
 
 function sharePayText(order) {
   if (!payReady(order)) return;
-  const text = "Colline degli Ulivi – " + PAY_TITLE + ":\n" + payInfo(order).rows.map(([k, v]) => `${k}: ${v}`).join("\n") + "\n" + PAY_INSTANT;
+  const text = "Colline degli Ulivi – " + PAY_TITLE + ":\n" + payInfo(order).rows.map(([k, v]) => `${k}: ${v}`).join("\n");
   const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
     .then(() => toast("Zahlungsdaten kopiert – jetzt einfügen, z. B. in WhatsApp"), () => toast("Kopieren geht hier nicht", "error"));
   if (navigator.share) navigator.share({ text }).catch(e => { if (!e || e.name !== "AbortError") copy(); });
@@ -357,26 +344,10 @@ function renderPay() {
   document.body.classList.toggle("pay-qr", qr);
   const line = document.getElementById("payAccount");
   line.classList.toggle("hidden", !qr);
-  document.getElementById("btnInstant").classList.toggle("hidden", !qr);
-  renderInstant();
   const short = bank ? `${bank.name} · … ${bank.iban.slice(-4)}` : "noch keines";
   line.textContent = `Geht auf das Konto: ${short}`;
   document.getElementById("bankShort").textContent = short;
 }
-
-function renderInstant() {
-  const b = document.getElementById("btnInstant"), on = instantOn();
-  b.classList.toggle("toggleOn", on);
-  b.setAttribute("aria-pressed", String(on));
-  document.getElementById("instantState").textContent = on ? "EIN" : "AUS";
-}
-
-document.getElementById("btnInstant").onclick = () => {
-  const on = !instantOn();
-  if (!storeSet(INSTANT_KEY, on ? "1" : "")) { toast("Speichern hat nicht geklappt", "error"); return; }
-  renderInstant();
-  toast(on ? "Echtzeitüberweisung EIN – bitte mit der Banking-App testen" : "Echtzeitüberweisung AUS – QR-Code wie bisher");
-};
 
 function setPayMode(mode) {
   payMode = mode === "qr" ? "qr" : "";
