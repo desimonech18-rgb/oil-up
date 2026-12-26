@@ -89,6 +89,11 @@
         </div>
       </div>
 
+      <button id="btnTransfers" class="btn-secondary btn-transfers" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Überweisungen</span>
+      </button>
+
       <div id="orderList" class="order-list"></div>
 
       <button id="btnDayReport" class="btn-primary btn-day-report" disabled>
@@ -162,6 +167,24 @@
           <button id="btnBank" class="btn-link" type="button">ändern</button>
         </div>
         <p class="menu-meta">Preisliste Stand: <span id="priceDate"></span></p>
+      </div>
+    </div>
+
+    <!-- Überweisungen: nur mit Kennwort (ueberweisungen.js) -->
+    <div id="menuTransferView" class="side-menu-body hidden">
+      <button id="btnTransferBack" class="btn-back" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Zurück zur Übersicht
+      </button>
+      <div class="order-stats">
+        <div class="order-stat"><span class="order-stat-label">Lieferscheine</span><span id="transferCount" class="order-stat-value">0</span></div>
+        <div class="order-stat"><span class="order-stat-label">Summe</span><span id="transferSum" class="order-stat-value">0,00 €</span></div>
+      </div>
+      <p class="menu-hint">Alle Lieferscheine mit QR-Code. Ob das Geld da ist, sieht man nur am Konto.</p>
+      <div id="transferList" class="order-list"></div>
+      <div class="menu-setting-row">
+        <span>Kennwort für diesen Bereich</span>
+        <button id="btnTransferPw" class="btn-link" type="button">ändern</button>
       </div>
     </div>
 
@@ -341,6 +364,7 @@
 
 <script src="./produkt-info.js"></script>
 <script src="./zahlen.js"></script>
+<script src="./ueberweisungen.js"></script>
 <script src="./app.js"></script>
 <script src="./bestellungen.js"></script>
 </body>

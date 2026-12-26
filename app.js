@@ -1707,7 +1707,7 @@ function deleteOrder(key) {
     if (!writeOrders(orders)) { toast("Löschen hat nicht geklappt – Speicher voll?", "error"); return; }
     renderOrders();
     renderEditBanner();
-    showOrderList();
+    backToList();
     toast("Lieferschein gelöscht", "warn");
 }
 
@@ -1752,6 +1752,7 @@ function closeMenu(fromHistory) {
     if (!sideMenu.classList.contains("open")) return;
     sideMenu.inert = true;   // geschlossen: per Tab nicht erreichbar
     if (!fromHistory) popLayer("menu");
+    lockTransfers();
     sideMenu.classList.remove("open");
     menuOverlay.classList.add("hidden");
     sideMenu.setAttribute("aria-hidden", "true");
@@ -1762,12 +1763,15 @@ function closeMenu(fromHistory) {
 function showOrderList() {
     menuListView.classList.remove("hidden");
     menuDetailView.classList.add("hidden");
+    transferView.classList.add("hidden");
     menuTitle.textContent = "Gespeicherte Lieferscheine";
 }
 
 function showOrderDetail(order) {
+    detailFromTransfer = false;
     renderOrderDetail(order);
     menuListView.classList.add("hidden");
+    transferView.classList.add("hidden");
     menuDetailView.classList.remove("hidden");
     menuTitle.textContent = `Lieferschein ${order.no}`;
     menuDetailView.scrollTop = 0;
@@ -1777,7 +1781,7 @@ btnMenu.onclick = () => (sideMenu.classList.contains("open") ? closeMenu() : ope
 btnCloseMenu.onclick = () => closeMenu();
 menuOverlay.onclick = () => closeMenu();
 sideMenu.inert = true;
-btnBackToList.onclick = showOrderList;
+btnBackToList.onclick = () => backToList();
 
 document.addEventListener("keydown", e => {
     if (e.key === "Escape" && sideMenu.classList.contains("open")) closeMenu();
@@ -1787,6 +1791,36 @@ document.addEventListener("keydown", e => {
 /* ══════════════════════════════════════════════════════════════════
    Belegliste und Detailansicht
    ══════════════════════════════════════════════════════════════════ */
+
+/** Eine Zeile der Belegliste (auch für „Überweisungen“, dort mit Datum) */
+function orderRow(o, open, withDate = false) {
+    const row = document.createElement("button");
+    row.className = "order-row";
+    row.type = "button";
+
+    const left = document.createElement("div");
+    const no = document.createElement("div");
+    no.className = "order-row-no";
+    no.textContent = `Nr. ${o.no}`;
+
+    const meta = document.createElement("div");
+    meta.className = "order-row-meta";
+    const time = new Date(o.ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+    meta.textContent = [withDate && new Date(o.ts).toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit", year: "numeric" }), time, `${o.items} ${o.items === 1 ? "Produkt" : "Produkte"}`, o.customer && o.customer.name, o.pay === "qr" && "Überweisung"]
+        .filter(Boolean).join(" · ");
+
+    left.appendChild(no);
+    left.appendChild(meta);
+
+    const total = document.createElement("div");
+    total.className = "order-row-total";
+    total.textContent = euro(Number(o.total) || 0);
+
+    row.appendChild(left);
+    row.appendChild(total);
+    row.onclick = open;
+    return row;
+}
 
 function renderOrders() {
     const orders = readOrders();
@@ -1805,6 +1839,7 @@ function renderOrders() {
     updateDayReportButton(orders);
     btnClearOrders.disabled = orders.length === 0;
     if (typeof renderFavs === "function") renderFavs(orders);
+    if (typeof renderTransfers === "function") renderTransfers(orders);
 
     orderList.innerHTML = "";
 
@@ -1841,32 +1876,7 @@ function renderOrders() {
         orderList.appendChild(heading);
 
         byDay[day].sort((a, b) => b.ts - a.ts).forEach(o => {
-            const row = document.createElement("button");
-            row.className = "order-row";
-            row.type = "button";
-
-            const left = document.createElement("div");
-            const no = document.createElement("div");
-            no.className = "order-row-no";
-            no.textContent = `Nr. ${o.no}`;
-
-            const meta = document.createElement("div");
-            meta.className = "order-row-meta";
-            const time = new Date(o.ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
-            meta.textContent = [time, `${o.items} ${o.items === 1 ? "Produkt" : "Produkte"}`, o.customer && o.customer.name, o.pay === "qr" && "Überweisung"]
-                .filter(Boolean).join(" · ");
-
-            left.appendChild(no);
-            left.appendChild(meta);
-
-            const total = document.createElement("div");
-            total.className = "order-row-total";
-            total.textContent = euro(Number(o.total) || 0);
-
-            row.appendChild(left);
-            row.appendChild(total);
-            row.onclick = () => showOrderDetail(o);
-            orderList.appendChild(row);
+            orderList.appendChild(orderRow(o, () => showOrderDetail(o)));
         });
     });
 }
