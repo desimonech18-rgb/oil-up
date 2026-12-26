@@ -1,0 +1,15 @@
+{
+  "name": "Colline degli Ulivi – Registrierkasse",
+  "short_name": "Kasse",
+  "description": "Registrierkasse für Colline degli Ulivi di Daniele De Simone",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#20281b",
+  "theme_color": "#3a1f17",
+  "icons": [
+    { "src": "img/icons/icon-192-baum.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icons/icon-512-baum.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

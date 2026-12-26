@@ -1,0 +1,78 @@
+/* Kassen-App: baut auf dem Stil der Lieferschein-App auf (style.css),
+   ist aber klar unterscheidbar: Terrakotta-Kopfzeile, Abzeichen „KASSE“. */
+.kasse-app .topbar { background: linear-gradient(180deg, #4a2418 0%, #3a1f17 100%); border-bottom: 3px solid var(--terra); }
+.kasse-badge {
+  display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.5rem; border-radius: 6px;
+  background: var(--terra); color: #fff; font-family: var(--sans); font-size: 0.7rem; font-weight: 800;
+  letter-spacing: 1.5px; vertical-align: middle;
+}
+.kasse-status { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+.kasse-status > span { padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+.kasse-test { background: #7a2e1d !important; color: #fff; font-weight: 700; border-color: var(--terra) !important; }
+.kasse-verbindung.is-off, .kasse-notfall { background: #f3d9a4 !important; color: #3a2a10; font-weight: 700; }
+.kasse-warn { background: #5a4a1a !important; color: #f3d9a4; }
+
+.kasse-karte { max-width: 520px; margin: 1.5rem auto; padding: 1.4rem; border-radius: var(--radius-lg); background: var(--card); border: 1px solid var(--line-strong); }
+.kasse-karte h2 { font-family: var(--serif); margin-top: 0; }
+.kasse-karte .field { margin: 0.8rem 0; }
+.kasse-karte .btn-main { width: 100%; }
+
+.kasse-wahl { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.kasse-wahl-label { min-width: 4.5rem; color: var(--muted); font-size: 0.9rem; }
+.kasse-summe { font-size: 1.5rem; }
+.kasse-kassieren { background: var(--terra); width: 100%; font-size: 1.15rem; }
+.kasse-kassieren:hover:not(:disabled) { background: var(--terra-hover); }
+.cart-actions .kasse-kassieren { grid-column: 1 / -1; }
+.kasse-tagwahl { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
+.menu-setting-row select { background: var(--card-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0.3rem; }
+
+.kasse-beleg-aktionen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 1rem 0 0.6rem; }
+.kasse-fertig { width: 100%; padding: 0.9rem; border-radius: var(--radius); font-size: 1.05rem; }
+
+/* Bon (Vorschau auf Papierfarbe) */
+.bon { background: #fff; color: #222; font-family: Helvetica, Arial, sans-serif; font-size: 13px; padding: 12px; border-radius: 8px; max-width: 340px; margin: 0 auto; }
+.bon .r { text-align: right; white-space: nowrap; }
+.bon-kopf { text-align: center; margin-bottom: 6px; }
+.bon-test { text-align: center; font-weight: 800; border: 2px dashed #a33; color: #a33; padding: 3px; margin: 6px 0; }
+.bon-titel { text-align: center; font-weight: 800; font-size: 15px; margin: 6px 0; }
+.bon-meta { text-align: center; font-size: 12px; margin-bottom: 6px; }
+.bon table { width: 100%; border-collapse: collapse; }
+.bon-pos td { padding: 3px 0; border-bottom: 1px dotted #bbb; vertical-align: top; }
+.bon-pos small { color: #555; }
+.bon-summe { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; border-top: 2px solid #222; margin-top: 6px; padding-top: 4px; }
+.bon-steuer { font-size: 11px; margin-top: 6px; }
+.bon-steuer th { text-align: right; font-weight: 600; } .bon-steuer th:first-child { text-align: left; }
+.bon-zahlung, .bon-dank { text-align: center; margin-top: 6px; }
+.bon-hinweis { text-align: center; font-weight: 800; margin-top: 6px; }
+.bon-qr { display: block; margin: 8px auto 0; width: 160px; height: 160px; image-rendering: pixelated; }
+
+/* Großanzeige für den Kunden */
+.kasse-zeigen { position: fixed; inset: 0; z-index: 600; background: #fff; overflow: auto; padding: 1rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.kasse-zeigen .bon { font-size: 16px; max-width: 480px; }
+.kasse-zeigen .bon-qr { width: 260px; height: 260px; }
+
+/* Druck: Bon statt A4 */
+@media print {
+  body[data-bon="80"] .print-sheet { width: 72mm; }
+  body[data-bon="58"] .print-sheet { width: 48mm; }
+  .print-sheet .bon { max-width: none; padding: 0; border-radius: 0; font-size: 9pt; }
+  body[data-bon="58"] .print-sheet .bon { font-size: 8pt; }
+  .print-sheet .bon-qr { width: 34mm; height: 34mm; }
+}
+@media print { @page { size: auto; margin: 3mm; } }
+.kasse-tagwahl input[type="date"] { background: var(--card-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0.3rem 0.5rem; color-scheme: dark; }
+html.theme-sun .kasse-tagwahl input[type="date"] { color-scheme: light; }
+
+/* Zu erledigen (Erinnerungen) */
+.kasse-aufgaben-btn { padding: 0.2rem 0.7rem; border-radius: 999px; border: 1px solid var(--terra); background: var(--terra); color: #fff; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
+.kasse-aufgaben-btn.is-erinnern { background: #f3d9a4; color: #3a2a10; border-color: #c9a85a; }
+.kasse-aufgaben-titel { font-family: var(--serif); margin: 0 0 0.8rem; }
+.kasse-aufgaben { display: flex; flex-direction: column; gap: 0.7rem; }
+.kasse-aufgabe { padding: 0.8rem; border-radius: var(--radius); background: var(--card-2); border: 1px solid var(--line); border-left: 5px solid #c9a85a; }
+.kasse-aufgabe.is-pflicht { border-left-color: var(--terra); }
+.kasse-aufgabe h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.kasse-aufgabe p { margin: 0 0 0.5rem; font-size: 0.9rem; line-height: 1.4; }
+.kasse-aufgabe-knoepfe { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.kasse-aufgaben-leer { color: var(--muted); }
+.kasse-aufgabe-knoepfe button { padding: 0.55rem 0.9rem; border-radius: 10px; font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; border: 1px solid var(--line-strong); background: var(--card); color: var(--text); }
+.kasse-aufgabe-knoepfe button.btn-primary { background: var(--terra); border-color: var(--terra); color: #fff; }
