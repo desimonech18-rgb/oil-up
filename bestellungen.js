@@ -72,27 +72,56 @@
     return d;
   }
 
-  async function verbinden() {
-    const link = (prompt("Link der Colline-App einfügen\n(aus WhatsApp: lange drücken → Kopieren)") || "").trim();
-    if (!link) return false;
-    const m = link.match(API_RE);
-    if (!m) { alert("Das ist nicht der Link der Colline-App.\nEr beginnt mit https://script.google.com/macros/s/… und endet mit ?k=…"); return false; }
-    const pw = prompt("PIN der Colline-App eingeben");
-    if (!pw) return false;
-    const url = "https://script.google.com/macros/s/" + m[1] + "/exec";
-    try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ k: m[2], a: "anmelden", pw }), credentials: "omit", redirect: "follow" });
-      const d = await res.json();
-      if (!d.ok) { alert(d.fehler || "Anmeldung nicht möglich"); return false; }
-      schreiben({ url, k: m[2], t: d.t });
-      toast("Mit den Bestellungen verbunden");
-      zeigeStatus();
-      return true;
-    } catch {
-      alert("Keine Verbindung – bitte Internet prüfen.");
-      return false;
-    }
+  /** Fenster für Link und PIN (der PIN ist beim Eintippen verdeckt). Ergibt true, wenn verbunden. */
+  function verbinden() {
+    return new Promise(fertig => {
+      let ok = false;
+      const { body, close } = payWindow("Mit den Bestellungen verbinden", () => fertig(ok));
+      const feld = (id, text, type, hinweis) => {
+        const f = document.createElement("div"); f.className = "field pay-field";
+        const l = document.createElement("label"); l.htmlFor = id; l.textContent = text;
+        const i = document.createElement("input");
+        i.id = id; i.type = type; i.autocomplete = "off"; i.autocapitalize = "none"; i.spellcheck = false; i.placeholder = hinweis;
+        f.append(l, i); body.append(f);
+        return i;
+      };
+      const link = feld("bestell-link", "Link der Colline-App", "text", "aus WhatsApp: lange drücken → Kopieren");
+      const pin = feld("bestell-pin", "PIN der Colline-App", "password", "");
+      const err = document.createElement("p");
+      err.className = "pay-error"; err.setAttribute("role", "alert");
+      const knopf = document.createElement("button");
+      knopf.type = "button"; knopf.className = "btn-primary pay-wide"; knopf.textContent = "Verbinden";
+      knopf.onclick = async () => {
+        if (knopf.disabled) return;
+        const m = link.value.trim().match(API_RE);
+        err.textContent = !m ? "Das ist nicht der Link der Colline-App. Er beginnt mit https://script.google.com/macros/s/… und endet mit ?k=…"
+          : !pin.value ? "Bitte den PIN eingeben." : "";
+        if (err.textContent) return;
+        knopf.disabled = true; knopf.textContent = "Wird verbunden …";
+        const url = "https://script.google.com/macros/s/" + m[1] + "/exec";
+        let d = null;
+        try {
+          const res = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ k: m[2], a: "anmelden", pw: pin.value }), credentials: "omit", redirect: "follow" });
+          d = await res.json();
+        } catch {}
+        if (!body.isConnected) return;   // inzwischen geschlossen
+        knopf.disabled = false; knopf.textContent = "Verbinden";
+        if (!d || !d.ok) {
+          err.textContent = d ? d.fehler || "Anmeldung nicht möglich" : "Keine Verbindung – bitte Internet prüfen.";
+          if (d) pin.select();
+          return;
+        }
+        schreiben({ url, k: m[2], t: d.t });
+        ok = true;
+        close();
+        toast("Mit den Bestellungen verbunden");
+        zeigeStatus();
+      };
+      [link, pin].forEach(i => { i.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); knopf.click(); } }; });
+      body.append(err, knopf);
+      link.focus();
+    });
   }
 
   async function mitVerbindung(fn) {
@@ -227,17 +256,35 @@
     });
   }
 
+  /** Schon gespeicherter Lieferschein zu dieser Vorbestellung (steht am Anfang der Notiz) */
+  function schonAngelegt(orders, nr) {
+    const kennung = "Vorbestellung Nr. " + nr;
+    return orders.find(o => {
+      const notiz = String(o.customer && o.customer.info || "");
+      return notiz === kennung || notiz.startsWith(kennung + " – ");
+    });
+  }
+
   function tourErstellen(t, stopps) {
     if (!stopps.length) { toast("Diese Tour hat keine offenen Stopps", "warn"); return; }
-    if (!confirm("Für Tour " + t.nr + " werden " + stopps.length + " Lieferscheine angelegt und zusammen gedruckt.\nWeiter?")) return;
+    // Was es schon gibt (Tour schon einmal gedruckt), wird nur noch einmal gedruckt, nie doppelt angelegt
+    const gespeichert = readOrders();
+    const vorhanden = stopps.map(s => schonAngelegt(gespeichert, s.nr)).filter(Boolean);
+    if (!vorhanden.every(payReady)) return;   // mit QR-Code gespeichert, aber kein Konto am Gerät: payReady sagt es
+    const alt = vorhanden.length, neu = stopps.length - alt;
+    if (!confirm(!alt ? "Für Tour " + t.nr + " werden " + neu + " Lieferscheine angelegt und zusammen gedruckt.\nWeiter?"
+      : "Tour " + t.nr + ": " + alt + " von " + stopps.length + " Lieferscheinen gibt es schon. Sie werden so gedruckt, wie sie gespeichert sind, und nicht doppelt angelegt.\n" +
+        (neu ? "Neu dazu: " + neu + ".\n" : "") + "Hat sich eine Bestellung geändert, den alten Lieferschein vorher löschen.\nWeiter?")) return;
     const fertig = [];
-    let fehlerZahl = 0;
+    let fehlerZahl = 0, neuZahl = 0;
     stopps.slice().sort((a, b) => (Number(a.folge) || 999) - (Number(b.folge) || 999)).forEach(s => {
+      const da = schonAngelegt(gespeichert, s.nr);
+      if (da) { fertig.push(da); return; }
       const fehlt = inWarenkorb({ nr: s.nr, name: s.name, tel: s.tel, bem: "Tour " + t.nr + (s.bem ? " – " + s.bem : ""), posten: s.posten }, s.adr);
       if (fehlt.length) fehlerZahl++;
       if (!Object.keys(cart).length) return;
       const o = altSpeichern({ quiet: true });
-      if (o) fertig.push(o);
+      if (o) { fertig.push(o); neuZahl++; }
     });
     resetSale();
     if (!fertig.length) { toast("Keine Lieferscheine erstellt", "warn"); return; }
@@ -251,7 +298,7 @@
     } else {
       downloadPDF({ output: () => blob }, name);
     }
-    toast(fertig.length + " Lieferscheine für Tour " + t.nr + " gespeichert" + (fehlerZahl ? " – ⚠ bei " + fehlerZahl + " fehlt ein Produkt (siehe Notiz)" : ""), fehlerZahl ? "warn" : "ok");
+    toast("Tour " + t.nr + ": " + fertig.length + " Lieferscheine bereit, davon " + neuZahl + " neu angelegt" + (fehlerZahl ? " – ⚠ bei " + fehlerZahl + " fehlt ein Produkt (siehe Notiz)" : ""), fehlerZahl ? "warn" : "ok");
   }
 
   /* ---------- Knöpfe im Menü ---------- */
