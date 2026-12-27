@@ -1,0 +1,613 @@
+[
+  {
+    "id": "OEL-NATUR-5000",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "5 L",
+    "price": 93.0,
+    "category": "oele",
+    "image": "img/frei/oel-natur-5l.png"
+  },
+  {
+    "id": "OEL-NATUR-1000",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "1 L",
+    "price": 19.0,
+    "category": "oele",
+    "image": "img/frei/oel-natur.png"
+  },
+  {
+    "id": "OEL-NATUR-750",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "750 ml",
+    "price": 16.0,
+    "category": "oele",
+    "image": "img/frei/oel-natur.png"
+  },
+  {
+    "id": "OEL-NATUR-500",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "500 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-natur.png"
+  },
+  {
+    "id": "OEL-NATUR-250",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "250 ml",
+    "price": 8.5,
+    "category": "oele",
+    "image": "img/frei/oel-natur.png"
+  },
+  {
+    "id": "OEL-NATUR-100",
+    "name": "Bio Olivenöl",
+    "variant": null,
+    "size": "100 ml",
+    "price": 5.0,
+    "category": "oele",
+    "image": "img/frei/oel-natur.png"
+  },
+  {
+    "id": "OEL-ZITRONE-750",
+    "name": "Bio Olivenöl",
+    "variant": "Zitrone",
+    "size": "750 ml",
+    "price": 25.0,
+    "category": "oele",
+    "image": "img/frei/oel-zitrone.png"
+  },
+  {
+    "id": "OEL-ZITRONE-250",
+    "name": "Bio Olivenöl",
+    "variant": "Zitrone",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-zitrone.png"
+  },
+  {
+    "id": "OEL-ZITRONE-100",
+    "name": "Bio Olivenöl",
+    "variant": "Zitrone",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-zitrone.png"
+  },
+  {
+    "id": "OEL-CHILI-250",
+    "name": "Bio Olivenöl",
+    "variant": "Chili",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-chili.png"
+  },
+  {
+    "id": "OEL-CHILI-100",
+    "name": "Bio Olivenöl",
+    "variant": "Chili",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-chili.png"
+  },
+  {
+    "id": "OEL-KNOBLAUCH-CHILI-250",
+    "name": "Bio Olivenöl",
+    "variant": "Knoblauch & Chili",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-knoblauch-chili.png"
+  },
+  {
+    "id": "OEL-KNOBLAUCH-CHILI-100",
+    "name": "Bio Olivenöl",
+    "variant": "Knoblauch & Chili",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-knoblauch-chili.png"
+  },
+  {
+    "id": "OEL-MANDARINE-250",
+    "name": "Bio Olivenöl",
+    "variant": "Mandarine",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-mandarine.png"
+  },
+  {
+    "id": "OEL-MANDARINE-100",
+    "name": "Bio Olivenöl",
+    "variant": "Mandarine",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-mandarine.png"
+  },
+  {
+    "id": "OEL-BERGAMOTTE-250",
+    "name": "Bio Olivenöl",
+    "variant": "Bergamotte",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-bergamotte.png"
+  },
+  {
+    "id": "OEL-BERGAMOTTE-100",
+    "name": "Bio Olivenöl",
+    "variant": "Bergamotte",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-bergamotte.png"
+  },
+  {
+    "id": "OEL-ROSMARIN-250",
+    "name": "Bio Olivenöl",
+    "variant": "Rosmarin",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-rosmarin.png"
+  },
+  {
+    "id": "OEL-ROSMARIN-100",
+    "name": "Bio Olivenöl",
+    "variant": "Rosmarin",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-rosmarin.png"
+  },
+  {
+    "id": "OEL-OREGANO-250",
+    "name": "Bio Olivenöl",
+    "variant": "Oregano",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-oregano.png"
+  },
+  {
+    "id": "OEL-OREGANO-100",
+    "name": "Bio Olivenöl",
+    "variant": "Oregano",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-oregano.png"
+  },
+  {
+    "id": "OEL-BASILIKUM-250",
+    "name": "Bio Olivenöl",
+    "variant": "Basilikum",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-basilikum.png"
+  },
+  {
+    "id": "OEL-BASILIKUM-100",
+    "name": "Bio Olivenöl",
+    "variant": "Basilikum",
+    "size": "100 ml",
+    "price": 5.5,
+    "category": "oele",
+    "image": "img/frei/oel-basilikum.png"
+  },
+  {
+    "id": "OEL-SCHWARZER-TRUEFFEL-250",
+    "name": "Bio Olivenöl",
+    "variant": "Schwarzer Trüffel",
+    "size": "250 ml",
+    "price": 17.0,
+    "category": "oele",
+    "image": "img/frei/oel-schwarzer-trueffel.png"
+  },
+  {
+    "id": "OEL-SCHWARZER-TRUEFFEL-100",
+    "name": "Bio Olivenöl",
+    "variant": "Schwarzer Trüffel",
+    "size": "100 ml",
+    "price": 9.0,
+    "category": "oele",
+    "image": "img/frei/oel-schwarzer-trueffel.png"
+  },
+  {
+    "id": "OEL-WEISSER-TRUEFFEL-250",
+    "name": "Bio Olivenöl",
+    "variant": "Weisser Trüffel",
+    "size": "250 ml",
+    "price": 24.0,
+    "category": "oele",
+    "image": "img/frei/oel-weisser-trueffel.png"
+  },
+  {
+    "id": "OEL-WEISSER-TRUEFFEL-100",
+    "name": "Bio Olivenöl",
+    "variant": "Weisser Trüffel",
+    "size": "100 ml",
+    "price": 12.0,
+    "category": "oele",
+    "image": "img/frei/oel-weisser-trueffel.png"
+  },
+  {
+    "id": "OEL-SAFRAN-250",
+    "name": "Bio Olivenöl",
+    "variant": "Safran",
+    "size": "250 ml",
+    "price": 21.0,
+    "category": "oele",
+    "image": "img/frei/oel-safran.png"
+  },
+  {
+    "id": "OEL-SAFRAN-100",
+    "name": "Bio Olivenöl",
+    "variant": "Safran",
+    "size": "100 ml",
+    "price": 10.0,
+    "category": "oele",
+    "image": "img/frei/oel-safran.png"
+  },
+  {
+    "id": "OEL-NOVELLO-500",
+    "name": "Bio Olivenöl",
+    "variant": "Novello",
+    "size": "500 ml",
+    "price": 17.0,
+    "category": "oele",
+    "image": "img/frei/oel-novello-500.png"
+  },
+  {
+    "id": "ORCIO-NOVELLO-250",
+    "name": "Bio Olivenöl",
+    "variant": "Orcio Novello",
+    "size": "250 ml",
+    "price": 22.0,
+    "category": "oele",
+    "image": "img/frei/oel-orcio-novello.png"
+  },
+  {
+    "id": "OEL-VIEDELLOLIO-750",
+    "name": "Bio Olivenöl",
+    "variant": "Vie dell'olio",
+    "size": "750 ml",
+    "price": 30.0,
+    "category": "oele",
+    "image": "img/frei/oel-vie-dell-olio.png"
+  },
+  {
+    "id": "BALS-WEISS-500",
+    "name": "Bio Balsamico",
+    "variant": "Weiss",
+    "size": "500 ml",
+    "price": 17.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-weiss.png"
+  },
+  {
+    "id": "BALS-WEISS-250",
+    "name": "Bio Balsamico",
+    "variant": "Weiss",
+    "size": "250 ml",
+    "price": 10.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-weiss.png"
+  },
+  {
+    "id": "BALS-SILVER6-250",
+    "name": "Bio Balsamico",
+    "variant": "Silver 6 Jahre",
+    "size": "250 ml",
+    "price": 22.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-silver.png"
+  },
+  {
+    "id": "BALS-SILVER6-100",
+    "name": "Bio Balsamico",
+    "variant": "Silver 6 Jahre",
+    "size": "100 ml",
+    "price": 10.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-silver.png"
+  },
+  {
+    "id": "BALS-GOLD10-250",
+    "name": "Bio Balsamico",
+    "variant": "Gold 10 Jahre",
+    "size": "250 ml",
+    "price": 32.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-gold.png"
+  },
+  {
+    "id": "BALS-GOLD10-100",
+    "name": "Bio Balsamico",
+    "variant": "Gold 10 Jahre",
+    "size": "100 ml",
+    "price": 16.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-gold.png"
+  },
+  {
+    "id": "BALS-SABA-500",
+    "name": "Bio Balsamico",
+    "variant": "Most (Saba)",
+    "size": "500 ml",
+    "price": 18.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-saba.png"
+  },
+  {
+    "id": "BALS-SABA-250",
+    "name": "Bio Balsamico",
+    "variant": "Most (Saba)",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-saba.png"
+  },
+  {
+    "id": "BALS-CREMA-250",
+    "name": "Bio Balsamico",
+    "variant": "Balsam Crema",
+    "size": "250 ml",
+    "price": 12.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-crema.png"
+  },
+  {
+    "id": "BALS-EXTRA25-100",
+    "name": "Bio Balsamico",
+    "variant": "Extra 25 Jahre",
+    "size": "100 ml",
+    "price": 110.0,
+    "category": "bals",
+    "image": "img/frei/balsamico-extra-25.png"
+  },
+  {
+    "id": "GIFT-A",
+    "name": "A Geschenkspackung",
+    "variant": "5 Sorten",
+    "size": null,
+    "price": 28.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-5er-b.png",
+    "contents": [
+      "Zitrone",
+      "Oregano",
+      "Olivenöl",
+      "Rosmarin",
+      "Knoblauch & Chili"
+    ]
+  },
+  {
+    "id": "GIFT-B",
+    "name": "B Geschenkspackung",
+    "variant": "5 Sorten",
+    "size": null,
+    "price": 28.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-5er-a.png",
+    "contents": [
+      "Mandarine",
+      "Chili",
+      "Olivenöl",
+      "Basilikum",
+      "Bergamotte"
+    ]
+  },
+  {
+    "id": "GIFT-F",
+    "name": "F Geschenkspackung",
+    "variant": "2 Sorten",
+    "size": null,
+    "price": 22.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-f.png",
+    "contents": [
+      "Balsamico Gold",
+      "Olivenöl"
+    ]
+  },
+  {
+    "id": "GIFT-E",
+    "name": "E Geschenkspackung",
+    "variant": "3 Sorten",
+    "size": null,
+    "price": 32.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-e.png",
+    "contents": [
+      "Balsamico Gold",
+      "Balsamico Silber",
+      "Olivenöl"
+    ]
+  },
+  {
+    "id": "GIFT-D",
+    "name": "D Geschenkspackung",
+    "variant": "2 Sorten",
+    "size": null,
+    "price": 12.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-2er.png"
+  },
+  {
+    "id": "GIFT-G",
+    "name": "G Geschenkspackung",
+    "variant": "2 Sorten",
+    "size": null,
+    "price": 15.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-2er.png"
+  },
+  {
+    "id": "GIFT-GROSS",
+    "name": "Geschenkspackung groß",
+    "variant": "5 Sorten",
+    "size": null,
+    "price": 65.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-gross.png",
+    "contents": [
+      "Rosmarin",
+      "Basilikum",
+      "Balsamico Weiss",
+      "Mandarine",
+      "Olivenöl"
+    ]
+  },
+  {
+    "id": "GIFT-C",
+    "name": "C Geschenkspackung",
+    "variant": "3 Sorten",
+    "size": null,
+    "price": 17.0,
+    "category": "gift",
+    "image": "img/frei/geschenk-3er.png"
+  },
+  {
+    "id": "NEKTAR-BERGAMOTTO-3000",
+    "name": "Nektar",
+    "variant": "Bergamotto",
+    "size": "3 L",
+    "price": 27.0,
+    "category": "feinkost",
+    "image": "img/frei/nektar-bergamotto-3l.png"
+  },
+  {
+    "id": "NEKTAR-BERGAMOTTO-750",
+    "name": "Nektar",
+    "variant": "Bergamotto",
+    "size": "750 ml",
+    "price": 10.0,
+    "category": "feinkost",
+    "image": "img/frei/nektar-bergamotto-750.png"
+  },
+  {
+    "id": "ORANGENMARMELADE",
+    "name": "Orangenmarmelade",
+    "variant": null,
+    "size": null,
+    "price": 5.0,
+    "category": "feinkost",
+    "image": "img/frei/orangenmarmelade.png"
+  },
+  {
+    "id": "ORANGENMARMELADE-GESCHENK",
+    "name": "Orangenmarmelade",
+    "variant": "Geschenk",
+    "size": null,
+    "price": 0.0,
+    "gift": true,
+    "category": "feinkost",
+    "image": "img/frei/orangenmarmelade.png"
+  },
+  {
+    "id": "NEKTAR-GRANATAPFEL-750",
+    "name": "Nektar",
+    "variant": "Granatapfel",
+    "size": "750 ml",
+    "price": 13.0,
+    "category": "feinkost",
+    "image": "img/frei/nektar-granatapfel-750.png"
+  },
+  {
+    "id": "KRAEUTERSALZ",
+    "name": "Kräutersalz",
+    "variant": null,
+    "size": null,
+    "price": 4.0,
+    "category": "feinkost",
+    "image": "img/frei/kraeutersalz.png"
+  },
+  {
+    "id": "NEKTAR-BERGA100-3000",
+    "name": "Nektar",
+    "variant": "Berga-nektar 100%",
+    "size": "3 L",
+    "price": 35.0,
+    "category": "feinkost",
+    "image": "img/frei/nektar-berga100-3l.png"
+  },
+  {
+    "id": "KISTE-OEL-1L-12",
+    "name": "12er Karton Öl",
+    "variant": null,
+    "size": "12*1L",
+    "price": 228.0,
+    "category": "boxes",
+    "image": "img/frei/kiste-oel-12.png"
+  },
+  {
+    "id": "KISTE-BALS-WEISS-500-6",
+    "name": "6er Karton Balsamico-Weiss",
+    "variant": null,
+    "size": "6*500ml",
+    "price": 102.0,
+    "category": "boxes",
+    "image": "img/frei/kiste-balsamico-weiss-6.png"
+  },
+  {
+    "id": "KISTE-OEL-ZITRONE-750-6",
+    "name": "6er Karton Zitronen-Öl",
+    "variant": null,
+    "size": "6*750ml",
+    "price": 150.0,
+    "category": "boxes",
+    "image": "img/frei/kiste-zitrone-6.png"
+  },
+  {
+    "id": "FRUIT-BIO-ORANGEN-8KG",
+    "name": "Bio-Orangen",
+    "variant": null,
+    "size": "8kg",
+    "price": 28.0,
+    "category": "fruits",
+    "image": "img/products/frucht-orangen.jpg",
+    "photo": "scene"
+  },
+  {
+    "id": "FRUIT-BIO-CLEMENTINEN-8KG",
+    "name": "Bio-Clementinen",
+    "variant": null,
+    "size": "8kg",
+    "price": 30.0,
+    "category": "fruits",
+    "image": "img/products/frucht-clementinen.jpg",
+    "photo": "scene"
+  },
+  {
+    "id": "FRUIT-BIO-ZITRONEN-8KG",
+    "name": "Bio-Zitronen",
+    "variant": null,
+    "size": "8kg",
+    "price": 32.0,
+    "category": "fruits",
+    "image": "img/products/frucht-zitronen.jpg",
+    "photo": "scene"
+  },
+  {
+    "id": "FRUIT-BIO-BERGAMOTTE-3KG",
+    "name": "Bio-Bergamotten",
+    "variant": null,
+    "size": "3kg",
+    "price": 15.0,
+    "category": "fruits",
+    "image": "img/products/frucht-bergamotten.jpg",
+    "photo": "scene"
+  }
+]

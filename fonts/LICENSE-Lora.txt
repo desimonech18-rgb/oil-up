@@ -1,0 +1,6 @@
+Lora (Schrift für Überschriften und Preise)
+Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic)
+
+Diese Schrift steht unter der SIL Open Font License, Version 1.1.
+Volltext: https://openfontlicense.org/open-font-license-official-text/
+Erlaubt: kostenlose Nutzung, Einbettung und Weitergabe, auch gewerblich.

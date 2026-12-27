@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <!-- Sicherheit: nur Dateien dieser App dürfen laden/ausführen (Schutz gegen eingeschleusten Code) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yulwXVL105AYueqZD5/evXSpA5NwjXOaxjRKipUhym8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Colline degli Ulivi – Lieferschein</title>
+  <meta name="theme-color" content="#1e2219" />
+  <!-- App-Symbol (Startbildschirm, Desktop-Verknüpfung, Browser-Tab) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="favicon.ico?v=5" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="img/icons/favicon-32-baum.png" />
+  <link rel="apple-touch-icon" href="img/icons/apple-touch-icon-baum.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Lieferschein" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <link rel="preload" href="fonts/lora-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="style.css" />
+  <script>try{if(localStorage.getItem("colline.theme.v1")==="hell"){document.documentElement.classList.add("theme-sun");var m=document.querySelector("meta[name=theme-color]");if(m)m.content="#f4efe2"}if(localStorage.getItem("colline.textSize.v1")==="gross")document.documentElement.classList.add("text-big")}catch(e){}</script>
+  <!-- jsPDF liegt im Projekt, damit PDF auch ohne Internet funktioniert -->
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <!-- Erzeugt den QR-Code zum Bezahlen, ebenfalls ohne Internet -->
+  <script src="vendor/qrcode.js"></script>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-logo" src="img/logo-baum.png" alt="" width="46" height="35" />
+        <div class="brand-text">
+          <h1>Colline degli Ulivi</h1>
+          <span class="brand-sub">Lieferschein · di Daniele De Simone</span>
+        </div>
+      </div>
+
+      <button id="btnMenu" class="btn-menu" aria-label="Gespeicherte Lieferscheine öffnen" aria-expanded="false" aria-controls="sideMenu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span class="btn-menu-label">Lieferscheine</span>
+        <span id="menuBadge" class="menu-badge hidden">0</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="menuOverlay" class="menu-overlay hidden"></div>
+
+  <aside id="sideMenu" class="side-menu" aria-hidden="true" aria-label="Gespeicherte Lieferscheine">
+    <div class="side-menu-head">
+      <h2 id="menuTitle">Gespeicherte Lieferscheine</h2>
+      <button id="btnCloseMenu" class="btn-icon" aria-label="Menü schließen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="menuListView" class="side-menu-body">
+      <div class="order-stats">
+        <div class="order-stat">
+          <span class="order-stat-label">Heute</span>
+          <span id="statToday" class="order-stat-value">0</span>
+        </div>
+        <div class="order-stat">
+          <span class="order-stat-label">Gesamt</span>
+          <span id="statAll" class="order-stat-value">0</span>
+        </div>
+        <div class="order-stat order-stat--total">
+          <span class="order-stat-label">Warenwert heute</span>
+          <span id="statRevenue" class="order-stat-value">0,00 €</span>
+        </div>
+      </div>
+
+      <button id="btnTransfers" class="btn-secondary btn-transfers" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Überweisungen</span>
+      </button>
+
+      <div id="orderList" class="order-list"></div>
+
+      <button id="btnSendOffice" class="btn-secondary btn-send-office" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
+        <span id="btnSendOfficeLabel">Tag ans Büro senden</span>
+      </button>
+      <p class="menu-hint">Am Abend antippen: schickt Tagesübersicht und Sicherung per Mail ins Büro.</p>
+
+      <details id="menuMore" class="menu-more">
+        <summary>PDF, Excel und Sicherung</summary>
+      <button id="btnDayReport" class="btn-primary btn-day-report" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+        <span id="btnDayReportLabel">Tagesübersicht als PDF</span>
+      </button>
+      <div class="menu-actions">
+        <button id="btnExportOrders" class="btn-secondary" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Liste für Excel (CSV)
+        </button>
+        <button id="btnBackup" class="btn-secondary" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+          </svg>
+          Sicherung speichern
+        </button>
+        <button id="btnRestore" class="btn-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          Sicherung laden
+        </button>
+        <input id="restoreFile" type="file" accept=".json,application/json,.txt,text/plain" hidden />
+        <button id="btnClearOrders" class="btn-danger" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          </svg>
+          Alle löschen
+        </button>
+      </div>
+
+      <details class="storage-note">
+        <summary><strong>Wichtig zum Speichern</strong> <span class="storage-more">antippen</span></summary>
+        <strong>Nur auf diesem Gerät gespeichert.</strong>
+        Die Lieferscheine liegen im Speicher dieses Browsers. Sie verschwinden, wenn du
+        die Browserdaten löschst, einen anderen Browser oder ein anderes Gerät
+        verwendest oder im privaten Modus surfst. Schließen des Browsers oder
+        Ausschalten des Geräts löscht nichts. <strong>Tipp für alle Geräte</strong>
+        (Handy, iPad, PC – Chrome, Safari usw.): die App zum Startbildschirm
+        hinzufügen (Teilen- bzw. Menü-Symbol → „Zum Home-Bildschirm“ oder
+        „App installieren“). Vor allem auf iPhone/iPad kann der Browser die Daten
+        sonst nach einiger Zeit ohne Benutzung löschen. Sichere regelmäßig mit
+        „Sicherung speichern“ – die App erinnert alle paar Tage daran.
+        Am einfachsten: abends „Tag ans Büro senden“ – dann liegt alles auch im Büro.
+      </details>
+
+      </details>
+
+      <details class="menu-more">
+        <summary>Einstellungen</summary>
+      <div class="menu-settings">
+        <button id="btnTheme" class="btn-secondary btn-theme" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <span id="btnThemeLabel">Sonnenmodus (hell)</span>
+        </button>
+        <button id="btnTextSize" class="btn-secondary btn-theme" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h8"/><path d="M18 8v6M15 11h6"/></svg>
+          <span id="btnTextSizeLabel">Schrift größer (A+)</span>
+        </button>
+        <button id="btnWake" class="btn-secondary btn-theme" type="button" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="M12 6v4M10 8h4"/></svg>
+          <span id="btnWakeLabel">Bildschirm bleibt an: AUS</span>
+        </button>
+        <div class="menu-setting-row">
+          <span>Gerätebuchstabe in der Nummer: <strong id="deviceLetter">noch keiner</strong></span>
+          <button id="btnDeviceLetter" class="btn-link" type="button">ändern</button>
+        </div>
+        <div class="menu-setting-row">
+          <span>Konto für den QR-Code: <strong id="bankShort">noch keines</strong></span>
+          <button id="btnBank" class="btn-link" type="button">ändern</button>
+        </div>
+        <p class="menu-meta">Preisliste Stand: <span id="priceDate"></span></p>
+      </div>
+      </details>
+    </div>
+
+    <!-- Überweisungen: nur mit Kennwort (ueberweisungen.js) -->
+    <div id="menuTransferView" class="side-menu-body hidden">
+      <button id="btnTransferBack" class="btn-back" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Zurück zur Übersicht
+      </button>
+      <div class="order-stats">
+        <div class="order-stat"><span class="order-stat-label">Lieferscheine</span><span id="transferCount" class="order-stat-value">0</span></div>
+        <div class="order-stat"><span class="order-stat-label">Summe</span><span id="transferSum" class="order-stat-value">0,00 €</span></div>
+      </div>
+      <p class="menu-hint">Alle Lieferscheine mit QR-Code. Ob das Geld da ist, sieht man nur am Konto.</p>
+      <div id="transferList" class="order-list"></div>
+      <div class="menu-setting-row">
+        <span>Kennwort für diesen Bereich</span>
+        <button id="btnTransferPw" class="btn-link" type="button">ändern</button>
+      </div>
+    </div>
+
+    <div id="menuDetailView" class="side-menu-body hidden">
+      <button id="btnBackToList" class="btn-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="19" y1="12" x2="5" y2="12"/>
+          <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        Zurück zur Übersicht
+      </button>
+      <div id="orderDetail" class="order-detail"></div>
+    </div>
+  </aside>
+
+  <main class="layout">
+
+    <!-- ── Produkte ── -->
+    <section class="shop products-panel" aria-label="Produkte">
+      <div class="hero">
+        <img class="hero-logo" src="img/logo-voll-hell.png" alt="Colline degli Ulivi – di Daniele De Simone" width="520" height="643" />
+        <div class="hero-text">
+          <span class="hero-kicker">Bio-Olivenöl &amp; Balsamico</span>
+          <strong class="hero-place">aus Rossano · Kalabrien</strong>
+        </div>
+        <img class="hero-map" src="img/karte.png" alt="Italienkarte mit Rossano in Kalabrien" width="349" height="420" />
+      </div>
+      <div class="shop-top">
+        <div class="search-wrap">
+          <span class="search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input id="productSearch" type="search" placeholder="Produkt suchen …" autocomplete="off" enterkeyhint="search" />
+          <span id="searchCount" class="search-count hidden"></span>
+          <button id="btnClearSearch" type="button" class="btn-clear-search hidden" aria-label="Suche löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <nav id="catTabs" class="cat-tiles" aria-label="Kategorien"></nav>
+      </div>
+
+      <div id="favRow" class="fav-row hidden" aria-label="Häufig verkaufte Produkte"></div>
+
+      <p id="noResults" class="no-results hidden">Nichts gefunden – anders schreiben oder Suche löschen.</p>
+
+      <div class="cats">
+        <section class="cat" data-cat="oele" data-label="Öle" data-img="img/frei/kat-oele.png" data-wide>
+          <h3 class="cat-title">Öle</h3>
+          <div class="menu" id="oele"></div>
+        </section>
+        <section class="cat" data-cat="bals" data-label="Balsamico" data-img="img/frei/kat-balsamico.png" data-wide>
+          <h3 class="cat-title">Balsamico</h3>
+          <div class="menu" id="bals"></div>
+        </section>
+        <section class="cat" data-cat="gift" data-label="Geschenke" data-img="img/frei/geschenk-5er-b.png">
+          <h3 class="cat-title">Geschenke</h3>
+          <div class="menu" id="gift"></div>
+        </section>
+        <section class="cat" data-cat="feinkost" data-label="Feinkost" data-img="img/frei/nektar-bergamotto-3l.png">
+          <h3 class="cat-title">Feinkost</h3>
+          <div class="menu" id="feinkost"></div>
+        </section>
+        <section class="cat" data-cat="boxes" data-label="Kartons" data-img="img/frei/kiste-oel-12.png">
+          <h3 class="cat-title">Kartons</h3>
+          <div class="menu" id="boxes"></div>
+        </section>
+        <section class="cat" data-cat="fruits" data-label="Früchte" data-img="img/kat-fruechte.jpg" data-scene>
+          <h3 class="cat-title">Früchte</h3>
+          <div class="menu" id="fruits"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── Lieferschein (Warenkorb) ── -->
+    <section id="cartPanel" class="cart cart-panel" aria-label="Lieferschein">
+      <div class="cart-head">
+        <button id="btnCloseCart" class="btn-icon cart-close" type="button" aria-label="Produkte (zurück zur Auswahl)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span class="btn-cap">Produkte</span></button>
+        <h2><span class="cart-title">Lieferschein</span> <span id="cartCount" class="cart-badge is-empty">0</span></h2>
+        <div class="cart-head-actions">
+          <button id="btnStepBack" class="btn-ghost btn-step" type="button" title="Einen Schritt zurück (bis zu 20 Schritte)" aria-label="Einen Schritt zurück" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg><span>Zurück</span><b id="stepBackCount" class="stepback-count" aria-hidden="true"></b></button>
+          <button id="btnStepFwd" class="btn-ghost btn-step btn-step-fwd" type="button" title="Wieder vorwärts (Zurück rückgängig machen)" aria-label="Wieder vorwärts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg><span>Vorwärts</span><b id="stepFwdCount" class="stepback-count" aria-hidden="true"></b></button>
+          <button id="btnClearCart" class="btn-ghost btn-ghost--danger" type="button" title="Alles entfernen – mit „Zurück“ wieder holbar" aria-label="Lieferschein leeren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Leeren</span></button>
+        </div>
+      </div>
+
+      <div class="cart-body">
+        <div id="editBanner" class="edit-banner hidden" role="status">
+          <span id="editBannerText"></span>
+          <button id="btnCancelEdit" class="edit-cancel" type="button">Abbrechen</button>
+        </div>
+        <div id="divCart" class="cart-items"></div>
+        <p class="cart-empty">Noch nichts eingetippt.<br/>Links (am Handy oben) auf ein Produkt tippen.</p>
+
+        <div class="totals">
+          <div class="summary-row abzug-row hidden" id="rowAbzug">
+            <span class="summary-label" id="lblAbzugLabel">Abzug</span>
+            <span id="lblAbzug" class="summary-value">−0,00 €</span>
+          </div>
+          <div class="summary-row total-row">
+            <span class="summary-label">Summe <span class="total-hint">antippen zum Ändern</span></span>
+            <div class="total-input-wrap">
+              <input id="lblTotal" class="summary-value total-editable" value="0,00 €" readonly inputmode="decimal" />
+              <button id="btnClearOverride" class="btn-clear-override hidden" type="button" title="Berechnete Summe wiederherstellen" aria-label="Berechnete Summe wiederherstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="btn-cap">Neu rechnen</span></button>
+            </div>
+          </div>
+          <div class="summary-row cash-row">
+            <label class="summary-label" for="given-money">Bar gegeben <span class="total-hint">nur Rechner, wird nicht gespeichert</span></label>
+            <input id="given-money" class="cash-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" />
+          </div>
+          <div class="summary-row change-row hidden" id="changeRow">
+            <span class="summary-label">Rückgeld</span>
+            <span id="lblChange" class="summary-value">0,00 €</span>
+          </div>
+        </div>
+
+        <div class="field field--customer">
+          <label for="customername">Kunde</label>
+          <input id="customername" type="text" placeholder="Name des Kunden" autocomplete="off" />
+        </div>
+
+        <div class="pay-choice" role="group" aria-label="Lieferschein mit oder ohne QR-Code zum Bezahlen">
+          <button id="btnPayNone" class="btn-chip toggleOn" type="button" aria-pressed="true">Ohne QR-Code<small>zahlt bar</small></button>
+          <button id="btnPayQr" class="btn-chip" type="button" aria-pressed="false">Mit QR-Code<small>zahlt per Überweisung</small></button>
+          <p id="payAccount" class="pay-account hidden"></p>
+        </div>
+
+        <details class="extras" id="extras">
+          <summary>
+            <span>Rabatt, Adresse &amp; mehr</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+          </summary>
+
+          <div class="discount-buttons">
+            <button id="btnDiscountZ" class="btn-chip" type="button" disabled title="Rabatt Z: 10 %">Z · −10 %</button>
+            <button id="btnDiscountF" class="btn-chip" type="button" disabled title="Rabatt F: 15 %">F · −15 %</button>
+            <button id="btnFreeItem" class="btn-chip" type="button" disabled>Letztes Produkt gratis</button>
+          </div>
+
+          <div class="summary-section">
+            <div class="summary-row"><span class="summary-label">Produkte</span><span id="lblItemCount" class="summary-value">0</span></div>
+            <div class="summary-row"><span class="summary-label">Zwischensumme</span><span id="lblSubTotal" class="summary-value">0,00 €</span></div>
+            <div id="divDiscounts" class="discount-items"></div>
+            <div class="summary-row discount-row"><span class="summary-label">Abzug</span><span id="lblDiscount" class="summary-value">0,00 €</span></div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field"><label for="customernumber">Telefon</label><input id="customernumber" type="tel" placeholder="+43 …" /></div>
+            <div class="field"><label for="reciptid">Lieferschein-Nr.</label><input id="reciptid" type="text" autocapitalize="characters" autocomplete="off" placeholder="kommt beim Speichern" /></div>
+            <div class="field field--wide"><label for="customeraddress">Adresse</label><input id="customeraddress" type="text" placeholder="Straße, PLZ Ort" /></div>
+            <div class="field field--wide"><label for="info">Notiz</label><textarea id="info" placeholder="Zusätzliche Infos für den Lieferschein"></textarea></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="cart-actions">
+        <button id="btnPrintPDF" class="btn-main" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Drucken &amp; speichern</span></button>
+        <button id="btnShareOrder" class="btn-second btn-share" type="button" disabled title="PDF an den Kunden senden (WhatsApp, Mail …)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg><span>Senden</span></button>
+        <button id="btnSaveOrder" class="btn-second" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Nur speichern</span></button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Handy: Leiste unten, öffnet den Lieferschein -->
+  <div id="cartBar" class="cart-bar hidden">
+    <button id="cartUndo" class="cart-bar-undo" type="button" aria-label="Einen Schritt zurück" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg><span>Zurück</span></button>
+    <button id="cartRedo" class="cart-bar-undo cart-bar-redo" type="button" aria-label="Wieder vorwärts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg><span>Vorwärts</span></button>
+    <button id="cartBarGo" class="cart-bar-main" type="button" aria-label="Lieferschein öffnen">
+      <span class="cart-bar-info"><span class="cart-bar-count"><span id="cartBarCount">0</span> <span id="cartBarUnit">Produkte</span></span><span class="cart-bar-total" id="cartBarTotal">0,00 €</span></span>
+      <span class="cart-bar-go">Lieferschein</span>
+    </button>
+  </div>
+
+  <!-- Druckblatt: nur beim Drucken sichtbar -->
+  <div id="printSheet" class="print-sheet" aria-hidden="true"></div>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <footer class="foot">
+    <small>Mr. D · Originalversion: <a href="https://breburda.at" target="_blank" rel="noopener noreferrer">Dejan Breburda</a></small>
+  </footer>
+
+<script src="./produkt-info.js"></script>
+<script src="./zahlen.js"></script>
+<script src="./ueberweisungen.js"></script>
+<script src="./app.js"></script>
+<script src="./bestellungen.js"></script>
+</body>
+</html>
