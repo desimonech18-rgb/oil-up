@@ -1,6 +1,6 @@
 /* Produkt-Infos für das „i“ bei jedem Produkt.
    Quellen: Prospekt und Website von Colline degli Ulivi, Etiketten (Fotos),
-   Angaben von Christopher. Was allgemeines Wissen ist, steht als „Richtwert“
+   eigene Angaben des Betriebs. Was allgemeines Wissen ist, steht als „Richtwert“
    oder „allgemein“ dabei. Was nicht bekannt ist, steht als „bitte ergänzen“. */
 "use strict";
 
