@@ -1,11 +1,19 @@
 /* ── Bestellungen 2027: Vorbestellungen aus der Colline-App in den Lieferschein holen
    und Touren (Transporter-Fahrten) als Sammel-Lieferschein drucken.
-   Verbindung: einmal den Link der Colline-App einfügen und den PIN eingeben.
-   Gespeichert wird nur die Verbindung auf diesem Gerät – nie der PIN. ── */
+   Verbindung: im Office auf „Lieferschein-App öffnen und verbinden“ tippen (oder den Link einfügen)
+   und den Zugangscode eingeben. Gespeichert wird nur die Verbindung auf diesem Gerät – nie der Code. ── */
 (function () {
   "use strict";
   const KEY = "colline.bestell.v1";
   const API_RE = /^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec\?k=([a-f0-9]{32,})$/;
+  // Fingerabdruck der Office-Adresse: ein fremder Link kann so nie nach dem Zugangscode fragen
+  const OFFICE_ID = "7350cddf3713dc3bdd8d871fcf2c1808b88d06bd94ab8bc8d5851dd19ce7620d";
+  async function istOffice(id) {
+    try {
+      const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id));
+      return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, "0")).join("") === OFFICE_ID;
+    } catch { return false; }
+  }
 
   // Produkt im Bestellformular (Name | Größe) → Produkt im Lieferschein
   const ZUORDNUNG = {
@@ -72,8 +80,9 @@
     return d;
   }
 
-  /** Fenster für Link und PIN (der PIN ist beim Eintippen verdeckt). Ergibt true, wenn verbunden. */
-  function verbinden() {
+  /** Fenster für Link und Zugangscode (beim Eintippen verdeckt). Ergibt true, wenn verbunden.
+      Kommt der Link schon aus dem Office mit, wird nur nach dem Code gefragt. */
+  function verbinden(vorgabe) {
     return new Promise(fertig => {
       let ok = false;
       const { body, close } = payWindow("Mit dem Office verbinden", () => fertig(ok));
@@ -85,8 +94,9 @@
         f.append(l, i); body.append(f);
         return i;
       };
-      const link = feld("bestell-link", "Link der Colline-App", "text", "aus WhatsApp: lange drücken → Kopieren");
-      const pin = feld("bestell-pin", "PIN der Colline-App", "password", "");
+      const link = feld("bestell-link", "Link vom Office", "text", "im Office: Mehr, Lieferscheine, Link kopieren");
+      const pin = feld("bestell-pin", "Zugangscode vom Office", "password", "");
+      if (vorgabe) { link.value = vorgabe; link.parentNode.style.display = "none"; }
       const err = document.createElement("p");
       err.className = "pay-error"; err.setAttribute("role", "alert");
       const knopf = document.createElement("button");
@@ -94,10 +104,15 @@
       knopf.onclick = async () => {
         if (knopf.disabled) return;
         const m = link.value.trim().match(API_RE);
-        err.textContent = !m ? "Das ist nicht der Link der Colline-App. Er beginnt mit https://script.google.com/macros/s/… und endet mit ?k=…"
-          : !pin.value ? "Bitte den PIN eingeben." : "";
+        err.textContent = !m ? "Das ist nicht der Link vom Office. Im Office unter „Mehr“, „Lieferscheine“ kopieren."
+          : !pin.value ? "Bitte den Zugangscode eingeben." : "";
         if (err.textContent) return;
         knopf.disabled = true; knopf.textContent = "Wird verbunden …";
+        if (!(await istOffice(m[1]))) {
+          knopf.disabled = false; knopf.textContent = "Verbinden";
+          err.textContent = "Dieser Link gehört nicht zu unserem Office. Es wurde nichts geschickt.";
+          return;
+        }
         const url = "https://script.google.com/macros/s/" + m[1] + "/exec";
         let d = null;
         try {
@@ -120,7 +135,7 @@
       };
       [link, pin].forEach(i => { i.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); knopf.click(); } }; });
       body.append(err, knopf);
-      link.focus();
+      (vorgabe ? pin : link).focus();
     });
   }
 
@@ -235,9 +250,14 @@
       merkeNr(null);
       if (confirm("Bestellung " + nr + " in der Liste als abgeholt markieren?")) {
         api("abgeholt", { nr }).then(() => toast("Bestellung " + nr + " ist als abgeholt markiert"))
-          .catch(() => toast("Abgeholt-Häkchen konnte nicht gesetzt werden – bitte in der Colline-App setzen", "error"));
+          .catch(() => toast("Abgeholt-Häkchen konnte nicht gesetzt werden – bitte im Office setzen", "error"));
       }
     }
+    // Anbieten, nie von selbst schicken
+    if (order && lesen()) setTimeout(() => {
+      const n = verkaufOffen().length;
+      if (n && !sendet && !document.querySelector(".toast-action")) toast(n === 1 ? "1 Verkauf ist noch nicht im Office." : n + " Verkäufe sind noch nicht im Office.", "ok", { label: "Senden", fn: verkaufSenden, ms: 9000 });
+    }, 1200);
     return order;
   };
 
@@ -305,7 +325,7 @@
   }
 
   /* ---------- 3) Verkäufe ans Office senden (nur auf Knopfdruck) ----------
-     Geschickt werden Datum, Nummer und Ware, keine Kundendaten. Jeder Lieferschein hat im
+     Geschickt werden Datum, Nummer, Ware und Endbetrag, keine Kundendaten. Jeder Lieferschein hat im
      Office genau eine Zeile: noch einmal geschickt heißt ersetzt, nie doppelt gezählt. */
   const SENT_KEY = "colline.verkauf.gesendet.v1";
   const KARTON = {   // Kartons zählen im Lager als einzelne Flaschen
@@ -331,7 +351,7 @@
       (menge[k] = menge[k] || { p: n.p, g: n.g, menge: 0 }).menge += (Number(l.qty) || 0) * mal;
     });
     const vb = String(o.customer && o.customer.info || "").match(/^Vorbestellung Nr\. (C\d\d-\d{3,5})/);
-    return { id: idVon(o.key, o.ts), ts: o.ts, nr: o.no, vorbestellung: vb ? vb[1] : "", posten: Object.values(menge) };
+    return { id: idVon(o.key, o.ts), ts: o.ts, nr: o.no, vorbestellung: vb ? vb[1] : "", betrag: Math.round((Number(o.total) || 0) * 100) / 100, posten: Object.values(menge) };
   }
 
   /** Was noch nicht (oder seit dem Senden geändert) im Office ist */
@@ -421,4 +441,26 @@
     zeigeStatus();
   }
   knoepfe();
+
+  /* ---------- Vom Office geöffnet: …/#office=<Link> ---------- */
+  function ausDemOffice() {
+    const m = location.hash.match(/^#office=(.+)$/);
+    if (!m) return;
+    history.replaceState(history.state, "", location.pathname + location.search);   // Link nie in der Adresse stehen lassen
+    let l = ""; try { l = decodeURIComponent(m[1]); } catch {}
+    const t = l.match(API_RE);
+    if (!t) { toast("Der Link vom Office ist nicht vollständig", "error"); return; }
+    istOffice(t[1]).then(gut => {
+      if (!gut) { toast("Dieser Link gehört nicht zu unserem Office", "error"); return; }
+      const v = lesen();
+      if (!v || v.k !== t[2] || v.url !== l.split("?")[0]) { verbinden(l); return; }
+      // Verbindung gibt es schon: kurz nachsehen, ob sie noch gilt
+      api("offen").then(() => toast("Schon mit dem Office verbunden"), e => {
+        if (e.message === "NICHT_VERBUNDEN") { zeigeStatus(); verbinden(l); }
+        else toast("Keine Verbindung – bitte Internet prüfen", "error");
+      });
+    });
+  }
+  ausDemOffice();
+  addEventListener("hashchange", ausDemOffice);
 })();
